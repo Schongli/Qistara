@@ -1,0 +1,12 @@
+# Turns tauri's tray icon on for the systems that depend on this crate (Windows and macOS, ../Cargo.toml), and does nothing
+# else. Asking for the feature in ../Cargo.toml itself would break the Linux packages: `tauri build` reads the features of a
+# dependency called "tauri" there whatever system it's for, and then wants a library that only a Linux tray icon needs.
+[package]
+name = "qistara-tray"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+tauri = { version = "2.12.5", default-features = false, features = ["tray-icon"] }

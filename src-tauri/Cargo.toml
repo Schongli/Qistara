@@ -67,7 +67,7 @@ tauri-plugin-single-instance = "2.5.5"
 
 # the tray icon (desktop.rs). Not on Linux: its desktops need an extra library for one, and some show none
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-tauri = { version = "2.12.5", features = ["protocol-asset", "tray-icon"] }
+qistara-tray = { path = "tray" }
 
 [dev-dependencies]
 tempfile = "3.27.0"

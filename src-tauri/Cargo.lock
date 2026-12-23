@@ -3804,6 +3804,7 @@ dependencies = [
  "log",
  "md5",
  "notify-debouncer-mini",
+ "qistara-tray",
  "rayon",
  "ring",
  "rusqlite",
@@ -3824,6 +3825,13 @@ dependencies = [
  "tempfile",
  "url",
  "walkdir",
+]
+
+[[package]]
+name = "qistara-tray"
+version = "0.0.0"
+dependencies = [
+ "tauri",
 ]
 
 [[package]]
