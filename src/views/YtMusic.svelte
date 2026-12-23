@@ -12,7 +12,7 @@
   import { warmUp } from '../lib/player.svelte'
   import { queue, type Kept } from '../lib/queue.svelte'
   import { revive, videoId } from '../lib/youtube.svelte'
-  import { saved } from '../lib/ytsaved.svelte'
+  import { forgetHeard, saved } from '../lib/ytsaved.svelte'
   import { seen } from '../lib/touch'
   import type { Track } from '../lib/library.svelte'
 
@@ -80,7 +80,7 @@
 
 {#if again.length}
   <section>
-    <h2 class="t-h2">Listen again</h2>
+    <div class="row"><h2 class="t-h2">Listen again</h2><button class="link" onclick={forgetHeard}>Clear</button></div>
     <RemoteGrid items={again} row onopen={openItem} onplay={(i) => playItem(i)} />
   </section>
 {/if}
@@ -139,6 +139,7 @@
   .chip.on { background: var(--accent); color: var(--on-accent); }
   section { margin-bottom: 30px; }
   section h2 { margin: 0 0 12px; }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .err { color: var(--signal-veil); }
   .note { margin-top: 10px; }
   .acts { display: flex; gap: 8px; margin-bottom: 14px; }

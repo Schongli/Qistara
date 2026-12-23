@@ -51,8 +51,10 @@ Phases and status: `ROADMAP.md`.
   command/set_property/init; options holding a path (script-opts, ytdl-raw-options, log/resume/screenshot dirs) are set in Rust.
   The hook's script-opts keep `ytdl_hook-exclude` for `127.0.0.1` (session URLs) and its raw options `ignore-config`.
   loadfile's per-file options are only `start=` and `ytdl-format=` + `VIDEO_FORMAT` (the same constant in mpv.rs and
-  player.svelte.ts `loadTrack`, the one way the queue loads files). `video-add` only takes a local path, https on
-  `*.googlevideo.com` or the session's `127.0.0.1:<port>`. A music video never replaces the song: the song stays the
+  player.svelte.ts `loadTrack`, the one way the queue loads files); Rust alone adds the engine's sound and chapters to a
+  YouTube picture (`with_parts`). loadfile is sent with mpv 0.38's index argument and again without it for older mpv
+  (Debian 12, Ubuntu 24.04). `video-add` only takes a local path or `http://127.0.0.1:<port>` (the engine, a session);
+  `sub-add` only the engine's own caption addresses. A music video never replaces the song: the song stays the
   main file (bit-perfect, stats, lyrics) and the video is a picture-only track (`musicvideo.svelte.ts`).
 - Tag writes: copy → write → re-read → atomic rename. Never write tags in place.
 - SQL: column names from fixed enums, values always bound.
@@ -87,15 +89,22 @@ Phases and status: `ROADMAP.md`.
   is on; never a path.
 - Updates (`update.rs`): the page gets only `update_check`/`update_install`, never the plugin's commands
   (`updater:default`); the endpoint is fixed in tauri.conf.json and `requireSignedVersion` stays on.
-- YouTube tracks keep `ytdl://<watch url>` as their path (their identity everywhere). Songs play from the streaming
-  engine (`loadTrack` → `ytstream_url`); videos, and songs the engine couldn't open (`engine.viaHook`), play through
-  mpv's ytdl hook (`ytdl_hook-all_formats=no`, bestaudio). Remote tracks (YouTube, server, radio) have negative ids,
-  so they never reach stats, playlists or the restored queue.
+- YouTube tracks keep `ytdl://<watch url>` as their path (their identity everywhere). Songs and videos play from the
+  streaming engine (`loadTrack` → `ytstream_url`); live streams, and what the engine couldn't open (`engine.viaHook`),
+  play through mpv's ytdl hook (`ytdl_hook-all_formats=no`, bestaudio). Remote tracks (YouTube, server, radio) have
+  negative ids, so they never reach stats or playlists. Of them only YouTube's are saved with the queue (`Kept`: never a
+  stream address) and in YT Music › Saved / Listen again (`ytsaved.svelte.ts`).
 - Streaming engine (`ytstream.rs`): guest InnerTube `player` requests from the fixed `CLIENTS` list, carrying only
   the video id and the client's description: no cookies, and YouTube's visitor id stays in memory for the run.
   Only https addresses on `*.googlevideo.com` are fetched (`youtube_media`). Its server listens on 127.0.0.1 and
-  answers only `Host: 127.0.0.1:<port>` with `/<run token>/yt/<11-char id>`. When the guest clients fail it falls
-  back to yt-dlp `-j` (`ytdlp::audio_stream`, with the user's sign-in), then the page falls back to the hook.
+  answers only `Host: 127.0.0.1:<port>` with `/<run token>/` + `yt/<11-char id>` (sound), `ytv/` (picture), `ytc/`
+  (chapters) or `yts/<id>/<n>` (captions). When the guest clients fail it falls back to yt-dlp `-j`
+  (`ytdlp::streams`, with the user's sign-in), then the page falls back to the hook. A slow start usually means YouTube
+  retired a client: compare `CLIENTS` with yt-dlp's `INNERTUBE_CLIENTS`; the log says why each one was refused.
+- Fetch ahead (`warm`) only after mpv's `playback-restart` for the current song: earlier, it slows that song's start.
+- YouTube search and public playlists (`ytweb.rs`): fixed InnerTube `WEB` endpoints, no cookies, playlist ids checked
+  (`valid_playlist`); yt-dlp stays the fallback and does channels, Liked Music and private playlists.
+- HTTP clients ask for gzip (reqwest's feature); one that downloads a file checked by size or hash needs `.no_gzip()`.
 - Rename: the data folder was `com.confluenceplayer.app`, before that `com.sonora.player` (`OLD_DATA` in lib.rs, newest
   first); `migrate()` copies the newest once and never deletes it, and `keys.rs` carries "Confluence Player …" and
   "Sonora …" Credential Manager entries over (and forgets all of them on sign-out).
@@ -112,7 +121,10 @@ Phases and status: `ROADMAP.md`.
   `node scripts/gen-icons.mjs`. Colours with a meaning use the signal tokens in `app.css` (`--signal-pure` = verified
   bit-perfect only); radii use `--r-*` (scaled by Settings › Corners) and blur uses `--blur`.
 - App state (settings, EQ, queue, radio) lives in the SQLite `kv` table via `src/lib/persist.ts`, never localStorage
-  (WebView2 loses recent localStorage writes when the process is killed). Load before saving.
+  (WebView2 loses recent localStorage writes when the process is killed). Load before saving. The queue is `queue`, its
+  position `queuePos` (every 5 s, so never the whole queue); where long YouTube videos were left is `ytLeft`.
+- Database changes are a new entry at the end of `MIGRATIONS` (db.rs); never edit an earlier one. A command that reads
+  files or the whole library is `#[tauri::command(async)]`: plain ones run on the window's thread.
 - Switching exclusive mode reopens the current file (`queue.reload()`): mpv may not reopen the device on its own.
 - Theme tokens use `light-dark()` in `app.css`; Appearance sets `color-scheme`/inline `--accent` (`appearance.svelte.ts`).
   A custom or artwork accent always goes through `readableAccent` (`color.ts`). Lyrics/Qur'an views are white on the

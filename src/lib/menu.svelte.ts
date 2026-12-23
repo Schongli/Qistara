@@ -119,15 +119,15 @@ export function playlistMenu(p: Playlist): MenuItem[] {
     ...(p.rules ? [{ label: 'Edit Rules…', action: () => (ui.editor = { id: p.id, name: p.name, rules: JSON.parse(p.rules!) as Rules }) }] : []),
     { label: 'Export as M3U8…', action: () => exportPlaylist(p.name, tracks), disabled: !tracks.length },
     'sep',
-    {
-      label: 'Delete Playlist…',
-      action: async () => {
-        if (!(await ask(`Delete “${p.name}”? Its songs stay in your library.`, { title: 'Delete Playlist', kind: 'warning', okLabel: 'Delete' }))) return
-        await deletePlaylist(p.id)
-        if (nav.route.name === 'playlist' && nav.route.id === p.id) nav.root({ name: 'albums' })
-      },
-    },
+    { label: 'Delete Playlist…', action: () => removePlaylist(p) },
   ])
+}
+
+/** Deletes a playlist once you say so. */
+export async function removePlaylist(p: Playlist) {
+  if (!(await ask(`Delete “${p.name}”? Its songs stay in your library.`, { title: 'Delete Playlist', kind: 'warning', okLabel: 'Delete' }))) return
+  await deletePlaylist(p.id)
+  if (nav.route.name === 'playlist' && nav.route.id === p.id) nav.root({ name: 'albums' })
 }
 
 /** For a group of songs with a page of their own: an artist, a composer, a genre. */

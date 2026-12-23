@@ -21,45 +21,52 @@
   // an open album, artist or playlist
   let detail = $state<{ title: string; sub: string; coverArt?: string; tracks?: Track[]; albums?: SAlbum[] } | null>(null)
 
-  async function guard(f: () => Promise<void>) {
+  // only the last thing asked for is shown: a slow answer mustn't land on the tab opened since
+  let turn = 0
+  async function guard<T>(get: () => Promise<T>, show: (v: T) => void) {
+    const mine = ++turn
     error = ''
     loading = true
     try {
-      await f()
+      const v = await get()
+      if (mine === turn) show(v)
     } catch (e) {
-      error = String(e)
+      if (mine === turn) error = String(e)
     } finally {
-      loading = false
+      if (mine === turn) loading = false
     }
   }
   function show(t: Tab) {
     tab = t
     detail = null
-    if (t === 'artists') guard(async () => void (artists = await getArtists()))
-    else if (t === 'playlists') guard(async () => void (playlists = await getPlaylists()))
-    else if (t !== 'search') guard(async () => void (albums = await albumList(t)))
+    if (t === 'artists') guard(getArtists, (v) => (artists = v))
+    else if (t === 'playlists') guard(getPlaylists, (v) => (playlists = v))
+    else if (t !== 'search') guard(() => albumList(t), (v) => (albums = v))
   }
-  const more = () => guard(async () => void (albums = [...albums, ...(await albumList(tab as 'newest', albums.length))]))
+  const more = () => guard(() => albumList(tab as 'newest', albums.length), (v) => (albums = [...albums, ...v]))
+  const open = (d: NonNullable<typeof detail>) => (detail = d)
   const openAlbum = (a: SAlbum) =>
     guard(async () => {
       const full = await getAlbum(a.id)
-      detail = { title: full.name, sub: [full.artist, full.year].filter(Boolean).join(' · '), coverArt: full.coverArt, tracks: await toTracks(full.song ?? []) }
-    })
+      return { title: full.name, sub: [full.artist, full.year].filter(Boolean).join(' · '), coverArt: full.coverArt, tracks: await toTracks(full.song ?? []) }
+    }, open)
   const openArtist = (a: SArtist) =>
     guard(async () => {
       const full = await getArtist(a.id)
-      detail = { title: full.name, sub: `${full.album?.length ?? 0} albums`, coverArt: full.coverArt, albums: full.album ?? [] }
-    })
+      return { title: full.name, sub: `${full.album?.length ?? 0} albums`, coverArt: full.coverArt, albums: full.album ?? [] }
+    }, open)
   const openPlaylist = (p: SPlaylist) =>
     guard(async () => {
       const full = await getPlaylist(p.id)
-      detail = { title: full.name, sub: `${full.entry?.length ?? 0} songs`, coverArt: full.coverArt, tracks: await toTracks(full.entry ?? []) }
-    })
+      return { title: full.name, sub: `${full.entry?.length ?? 0} songs`, coverArt: full.coverArt, tracks: await toTracks(full.entry ?? []) }
+    }, open)
   const find = () =>
     query.trim() &&
     guard(async () => {
       const r = await search(query)
-      found = { artists: r.artists, albums: r.albums, songs: await toTracks(r.songs) }
+      return { artists: r.artists, albums: r.albums, songs: await toTracks(r.songs) }
+    }, (v) => {
+      found = v
       tab = 'search'
       detail = null
     })

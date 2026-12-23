@@ -3,9 +3,10 @@
   import { exportPlaylist } from '../lib/playlistio'
   import Artwork from '../components/Artwork.svelte'
   import TrackTable from '../components/TrackTable.svelte'
-  import { deletePlaylist, lib, setPlaylistItems, updatePlaylist, type Track } from '../lib/library.svelte'
+  import { lib, setPlaylistItems, updatePlaylist, type Track } from '../lib/library.svelte'
+  import { removePlaylist } from '../lib/menu.svelte'
   import { evaluate, describe, type Rules } from '../lib/smart'
-  import { nav, ui } from '../lib/nav.svelte'
+  import { ui } from '../lib/nav.svelte'
   import { queue } from '../lib/queue.svelte'
   import { move } from '../lib/queue'
   import { plural, totalTime } from '../lib/format'
@@ -26,11 +27,6 @@
   function rename() {
     if (p && draft.trim()) updatePlaylist(p.id, draft.trim(), p.rules)
     renaming = false
-  }
-  async function remove() {
-    if (!p) return
-    await deletePlaylist(p.id)
-    nav.root({ name: 'albums' })
   }
 </script>
 
@@ -59,7 +55,7 @@
       {/if}
       <button class="icon-btn press" aria-label="Export playlist as M3U8" title="Export as M3U8" onclick={() => exportPlaylist(p?.name ?? title, tracks)} disabled={!tracks.length}><Icon name="Export" size={16} /></button>
       {#if p}
-        <button class="icon-btn press" aria-label="Delete playlist" title="Delete playlist" onclick={remove}><Icon name="Trash" size={16} /></button>
+        <button class="icon-btn press" aria-label="Delete playlist" title="Delete playlist" onclick={() => p && removePlaylist(p)}><Icon name="Trash" size={16} /></button>
       {/if}
     </div>
   </div>

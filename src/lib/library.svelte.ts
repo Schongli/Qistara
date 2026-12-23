@@ -78,7 +78,12 @@ class Library {
   byId = $derived(new Map(this.tracks.map((t) => [t.id, t])))
   composers = $derived.by(() => {
     const m = new Map<string, Track[]>()
-    for (const t of this.tracks) if (t.kind === 'audio' && t.composer) m.set(t.composer, [...(m.get(t.composer) ?? []), t])
+    for (const t of this.tracks) {
+      if (t.kind !== 'audio' || !t.composer) continue
+      const of = m.get(t.composer)
+      if (of) of.push(t)
+      else m.set(t.composer, [t])
+    }
     return [...m.entries()].sort((a, b) => byName(a[0], b[0])).map(([name, tracks]) => ({ name, tracks }))
   })
 
@@ -219,7 +224,9 @@ export function group(tracks: Track[]) {
     ar.albums.push(a)
     ar.art ??= a.art
     const g = a.genre || 'Unknown Genre'
-    genres.set(g, [...(genres.get(g) ?? []), a])
+    const of = genres.get(g)
+    if (of) of.push(a)
+    else genres.set(g, [a])
   }
   return {
     albums: list,

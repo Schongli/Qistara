@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import { mpv } from './player.svelte'
 import { queue } from './queue.svelte'
-import { patchTrack, type Track } from './library.svelte'
+import { lib, patchTrack, type Track } from './library.svelte'
 
 type Listener = (t: Track, startedAt: number) => void
 const onPlayed = new Set<Listener>()
@@ -12,6 +12,9 @@ export const whenPlayed = (f: Listener) => (onPlayed.add(f), () => onPlayed.dele
 
 /** A play counts at half the track or 4 minutes, whichever comes first (Last.fm's rule). */
 export const threshold = (duration: number) => Math.min(Math.max(duration, 30) / 2, 240)
+
+/** The library's own copy: the queue's stays as it was when the song was queued, counts included. */
+const now = (t: Track) => lib.byId.get(t.id) ?? t
 
 let cur: Track | null = null
 let heard = 0
@@ -23,7 +26,7 @@ function finish() {
   // left between 2 s and the play threshold: a skip
   if (cur && cur.id > 0 && !counted && heard > 2) {
     invoke('skipped', { id: cur.id }).catch(() => {})
-    patchTrack(cur.id, { skips: cur.skips + 1 })
+    patchTrack(cur.id, { skips: now(cur).skips + 1 })
   }
 }
 
@@ -61,7 +64,7 @@ $effect.root(() => {
         const t = cur
         if (t.id > 0) {
           invoke<number>('played', { id: t.id })
-            .then((at) => patchTrack(t.id, { plays: t.plays + 1, lastPlayed: at }))
+            .then((at) => patchTrack(t.id, { plays: now(t).plays + 1, lastPlayed: at }))
             .catch(() => {})
         }
         onPlayed.forEach((f) => f(t, startedAt))

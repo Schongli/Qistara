@@ -44,10 +44,12 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
 - **Discord.** Show what you're listening to on your Discord profile (off until you turn it on).
 - **Sources (Providers), all optional.**
   - **YT Music:** Home, search, albums, artists, playlists and radio, as a guest or signed in (your Home and your
-    Library: Liked Music, playlists, albums, artists). Songs play from Qistara's own streaming engine, which starts
-    them as the first bytes arrive and fetches the next ones ahead.
+    Library: Liked Music, playlists, albums, artists). Save songs without an account, paste a link to play it, and find
+    your queue again after a restart. Songs play from Qistara's own streaming engine, which starts them as the first
+    bytes arrive and fetches the next ones ahead.
   - **Navidrome / Subsonic:** browse and stream your own server; FLAC streams as stored, so it stays bit-perfect.
-  - **YouTube:** search and download through [yt-dlp](https://github.com/yt-dlp/yt-dlp). Sign in with Google in a
+  - **YouTube:** search, playlists and videos with captions and chapters; downloads through
+    [yt-dlp](https://github.com/yt-dlp/yt-dlp). Sign in with Google in a
     small window of Qistara's (or with Firefox's cookies or a cookies.txt file) for your library, age-restricted
     songs and Premium audio.
   - **Spotify, Apple Music, Tidal:** import your playlists as playlists of your own files, plus a Spotify Connect
@@ -133,8 +135,9 @@ Qistara has no account, no telemetry and no servers of its own. It only contacts
 | Radio Browser | you search for stations | your search text |
 | quran.com, GitHub (fawazahmed0 quran-api) | a Qur'an recitation plays | the surah number |
 | YouTube (Qistara's streaming engine) | a YouTube or YT Music song plays, is next, or your pointer rests on it | the video id; no cookies, no account |
-| YouTube (through yt-dlp) | you search or download, a song the engine can't open, Premium quality | your search text or link; your cookies only if you sign in |
-| YT Music (music.youtube.com) | you browse or search YT Music | your search text, or the album, artist or playlist id; your cookies only if you sign in |
+| YouTube (search and public playlists) | you search or open a playlist in Links & Videos | your search text or the playlist id; no cookies |
+| YouTube (through yt-dlp) | you download, open a channel, Liked Music or a private playlist, a song the engine can't open, Premium quality, a search YouTube didn't answer | the link or your search text; your cookies only if you sign in |
+| YT Music (music.youtube.com) | you browse or search YT Music | your search text (as you type, for suggestions), or the album, artist or playlist id; your cookies only if you sign in |
 | Google (sign-in window) | you choose Sign In with Google | what you type into Google's own page; Qistara only keeps the YouTube cookies it ends with |
 | GitHub releases | you install or update yt-dlp, ffmpeg or Deno; the daily update check (can be turned off) | nothing but the download |
 | Lindera.dev | you install the Japanese dictionary | nothing but the download |

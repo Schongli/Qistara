@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+- **YouTube songs start fast again.** In August 2026 YouTube began refusing the two guest clients Qistara asked for every
+  song, so each one waited for both to fail and then for yt-dlp to start. The engine now:
+  - asks clients that YouTube answers, and stops asking one that keeps being refused
+  - fetches the next songs only once the current one is playing, so they no longer slow its start
+  - keeps its connections open, and no longer fetches the start of a song twice
+- **YouTube videos play from the engine too** instead of waiting for yt-dlp. On Windows they come with YouTube's chapters
+  and captions (**V** for the next one), up to 1080p or the height you choose in Settings › Providers › YouTube. A video
+  longer than 10 minutes carries on where you left it.
+- **YouTube search and playlists answer without starting yt-dlp**, and YT Music pages arrive compressed: a long
+  playlist is 66 KB instead of about 1 MB.
+- **New in YT Music:**
+  - **Saved:** keep YouTube songs with the heart or **Ctrl+L**, without an account.
+  - **Listen again:** what you played lately, on Home.
+  - Suggestions and recent searches as you type.
+  - Long playlists and Home load the rest as you scroll, and **Play** plays the whole playlist.
+- **Paste a YouTube link** anywhere (**Ctrl+V**), or into the search field, to play it. A video, a playlist and a YT
+  Music link all work.
+- **Your queue comes back after a restart** with its YouTube songs, and clearing it or removing a song can be undone.
+- **A song that can't play is skipped, with the reason**, and playback stops after three in a row instead of running
+  through the whole queue.
+- Seek sliders show the time under the pointer, and pages show their layout while they load.
+- **Downloads:** Try Again on a failed or cancelled download, and Check for Update says what it found.
+- Fixed:
+  - Removing a folder of a few thousand songs could freeze the window for seconds.
+  - An error from your music server could show its address with your sign-in in it.
+  - Editing an MP3 that only had an old ID3v1 tag dropped the fields you didn't edit.
+  - In Get Info, what you typed could lose to what MusicBrainz found.
+  - Deleting a playlist from its own page didn't ask first.
+  - A Tidal playlist lost a song that was in it twice.
+  - A slow music server could show one tab's albums under another.
+  - Play did nothing when the song before it had failed, and Ctrl+L couldn't take a heart back.
+  - A song's play count could stay behind until the next scan when it played again.
+  - The position of a song could be saved with the wrong song.
+
 ## 0.6.0 (beta)
 
 - **YouTube and YT Music songs start much faster.** Songs now play from Qistara's own streaming engine instead of

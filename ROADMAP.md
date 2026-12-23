@@ -130,4 +130,17 @@ cleanly). This container can't reach YouTube, so these wait for the beta:
 - [ ] Signing in through the window on Windows (WebView2), macOS (WKWebView) and Linux (WebKitGTK)
 - [ ] Signed-in Home and Library; Liked Music; an age-restricted song; Premium quality with a Premium account
 
+After beta.2 (YouTube refused the engine's two guest clients, so every song waited for yt-dlp):
+- [x] Engine on guest clients YouTube answers, setting aside one that's refused; picture, chapters and captions; the next
+  songs fetched only once the current one plays; compressed replies over kept connections
+- [x] YouTube search and public playlists without yt-dlp (`ytweb.rs`); YT Music Saved, Listen again, suggestions, load more
+- [x] YouTube songs kept in the saved queue; undo for Clear and Remove; pasted links; unplayable songs skipped, with why
+- [x] Audit: database indexes, sign-in out of server error messages, old ID3v1 tags, Tidal repeats, slow disk reads off
+  the window's thread
+
+Checked with a fake YouTube (Rust tests, ffmpeg) and the page in a browser against a stand-in player. YouTube's player
+API refuses this container's address, so these wait for a real connection:
+- [ ] Settings › Playback › Streaming › Test names Qistara's engine, not yt-dlp
+- [ ] A YouTube video in the window on Windows, with chapters and captions; 1440p and 2160p
+
 Not planned: fake-lossless checker, native DSD/DoP (mpv converts DSD to PCM), playing or downloading DRM streams.

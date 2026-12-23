@@ -42,6 +42,8 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
 | `translate.rs`, `quran.rs` | Lyrics translation (Google, paced) and Qur'an text, through fixed endpoints |
 | `translate_local.rs` | Language packs for translating on this PC: Mozilla's registry and models, SHA-256-checked; the page's `mt.worker.ts` runs them (Bergamot WebAssembly) |
 | `ytdlp.rs` | yt-dlp, ffmpeg and Deno install (checksum-verified), the JavaScript runtime check, downloads with fixed Video/Audio choices, per-run cookie copies |
+| `ytstream.rs` | The streaming engine: YouTube's sound, picture, chapters and captions from guest clients, served to mpv on `127.0.0.1` (see Playback) |
+| `ytweb.rs` | YouTube's search and public playlists (InnerTube `WEB`), so the YouTube view doesn't start yt-dlp for them |
 | `ytmusic.rs` | YT Music as a guest (InnerTube `WEB_REMIX`): Home, search, albums, artists, playlists, radio; ids validated, thumbnails only from Google's image hosts |
 | `session.rs` | Listen together: the host's server and the guest's loopback proxy (see below) |
 | `discord.rs` | Discord Rich Presence over Discord's local IPC (named pipe / Unix socket), never the network |
@@ -71,12 +73,20 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
 - **Video in the window** is drawn by mpv under the transparent page, through the window's handle. That works on
   Windows only: on macOS and Linux (`SHOWS_VIDEO` in `os.ts`) mpv starts with `vid=no`, video files play their
   sound, and the video features are hidden.
-- **Video with music.** A YouTube song can play as video (`ytdl-format` per file, `loadTrack`). A music video over a
-  local song is a picture-only track added with `video-add` (`musicvideo.svelte.ts`); the song stays the main file,
+- **YouTube** keeps `ytdl://<watch url>` as a track's path. `loadTrack` asks the engine (`ytstream_url`) for a loopback
+  address instead: `/yt/<id>` is the sound, `/ytv/<id>` the picture, `/ytc/<id>` the chapters and `/yts/<id>/<n>` a
+  caption track. For a picture, `mpv.rs` (`with_parts`) adds the sound and the chapters to the same `loadfile`, so mpv
+  plays them as one file. The engine asks its guest clients in order, sets one aside once it's refused twice, then falls
+  back to yt-dlp; live streams and what the engine can't open go through mpv's ytdl hook. The next two songs are looked up
+  and their first megabyte fetched only after mpv says the current song has started (`playback-restart`).
+- **When a stream ends early** (`streamend.ts` decides) the song opens again where it stopped. One that can't play is
+  skipped, and three in a row stop the queue.
+- **Video with music.** A music video over a local song is a picture-only track added with `video-add` (`musicvideo.svelte.ts`); the song stays the main file,
   so the bit-perfect path, stats and lyrics are unchanged, and `audio-delay` keeps the two in step.
 - **Remote tracks** (YT Music, YouTube, your server, radio, a session) have negative ids, so they never reach play
-  stats, playlists or the restored queue. YouTube plays as `ytdl://` URLs through mpv's ytdl hook and Qistara's own
-  yt-dlp, which needs a JavaScript runtime: Deno from Downloads, or Node.js 20+.
+  stats or playlists. YouTube songs are kept with the saved queue (title, artist, cover, no stream address) and in YT
+  Music › Saved; the other remote tracks aren't, because a server's address carries your sign-in.
+- **yt-dlp** needs a JavaScript runtime for YouTube: Deno from Downloads, or Node.js 20+.
 
 ## Listen together
 
@@ -97,6 +107,7 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
 - The app data folder (`%LOCALAPPDATA%\com.qistara.app` on Windows) has `library.db`, which holds the library and, in its `kv` table, every piece of app state
   (settings, EQ, queue, radio). The page reaches it through `src/lib/persist.ts`, never through `localStorage`, which
   WebView2 can lose when the process is killed. State is loaded before it is saved, and a failed load stops saving.
+  The playing position is a key of its own (`queuePos`), so the queue isn't written again every few seconds.
 - Artwork, lyrics found online and video resume points sit in folders next to it. `bin/` holds yt-dlp, ffmpeg and
   Deno, and `dict/ipadic/` the optional Japanese dictionary.
 - **Streaming is kept apart** in `streaming/`: covers from your server and YT Music (`art/`, shown as `stream:` names),

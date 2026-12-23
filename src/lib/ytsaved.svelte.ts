@@ -37,8 +37,16 @@ export function toggleSaved(t: Track) {
 /** Love for whatever is playing: a library song is loved, a YouTube song is saved. */
 export const loveAny = (t: Track) => (t.id > 0 ? love(lib.byId.get(t.id) ?? t) : toggleSaved(t))
 
-whenPlayed((t) => {
-  if (!saved.loaded || !videoId(t)) return
-  saved.heard = [kept(t), ...saved.heard.filter((s) => s.path !== t.path)].slice(0, HEARD)
+const putHeard = (songs: Kept[]) => {
+  saved.heard = songs.slice(0, HEARD)
   kvSet('ytHeard', $state.snapshot(saved.heard))
+}
+whenPlayed((t) => {
+  if (saved.loaded && videoId(t)) putHeard([kept(t), ...saved.heard.filter((s) => s.path !== t.path)])
 })
+/** Empties Listen Again (which can be undone). */
+export function forgetHeard() {
+  const had = saved.heard
+  putHeard([])
+  toast('Listen Again is cleared.', { label: 'Undo', run: () => putHeard(had) })
+}

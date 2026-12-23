@@ -167,8 +167,10 @@ screenshots and resume where you left off. See [Keyboard shortcuts](#keyboard-sh
 Screenshots are saved to `Pictures\Qistara`.
 
 **YouTube with its video:** right-click a YouTube or YT Music song › **Watch Video**, or press the **Video** button in
-the player bar (Ctrl+Shift+V) while it plays: the same moment, now with the picture, up to 1080p. Press it again for
-sound only.
+the player bar (Ctrl+Shift+V) while it plays: the same moment, now with the picture. Press it again for sound only.
+YouTube's chapters and captions come along (**V** goes to the next one). **Settings › Providers › YouTube › Video quality**
+sets how sharp it gets (1080p unless you change it). A video longer than 10 minutes carries on where you left it, with
+**Start Over** beside the message.
 
 **Music videos for your own songs:** right-click a song › **Add Music Video…**, then paste a YouTube link, choose
 **Find on YouTube**, or pick a video from your library. When the song plays, its video shows over it, without the
@@ -196,21 +198,33 @@ Secret Service on Linux).
 
 **YT Music** in the sidebar browses YouTube Music: Home shelves, search by songs, albums, artists or playlists, and
 album, artist and playlist pages. Signed in (below), Home is yours and **Library** shows Liked Music, your playlists,
-saved albums and the artists you follow. **Start Radio** (in a YT Music or YouTube song's menu) keeps playing similar
+saved albums and the artists you follow. Long playlists and Home load the rest as you scroll, and **Play** plays the
+whole playlist.
+
+- **Search** suggests as you type and remembers your last searches (the ✕ beside one forgets it).
+- **Saved** keeps YouTube songs on this computer, without an account: press the heart beside a song, or **Ctrl+L** while
+  it plays.
+- **Listen again**, on Home, has the YouTube songs you played lately. **Clear** empties it.
+
+**Start Radio** (in a YT Music or YouTube song's menu) keeps playing similar
 songs, and Autoplay ∞ does the same when the queue ends. Covers and lyrics for these songs go to the streaming cache
 (Settings › General › Storage). **Links & Videos** keeps the YouTube search, links and Liked Music.
 
 **How songs play:** Qistara's own streaming engine asks YouTube for the song's sound and starts playing as the first
-bytes arrive; it sends YouTube only the video id. The next songs in the queue, a song your pointer rests on and the
-first song of an album or playlist you open are fetched ahead, so they start at once. A ring around Play shows while a
-song opens. If the engine can't open a song (an age-restricted one, say), yt-dlp plays it instead, signed in if you
-are. **Settings › Playback › Streaming › Test** shows how fast YouTube answers from your connection, and which way
+bytes arrive; it sends YouTube only the video id. Once a song is playing, the next two are fetched ahead; so are a song
+your pointer rests on and the first song of an album or playlist you open. A ring around Play shows while a song opens.
+If the engine can't open a song (an age-restricted one, say), yt-dlp plays it instead, signed in if you are. A song that
+can't play at all is skipped, with the reason; after three in a row, playback stops. **Settings › Playback › Streaming › Test** shows how fast YouTube answers from your connection, and which way
 the song came.
 
 ### YouTube
 
-Search and download through [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Qistara downloads from yt-dlp's
-GitHub release (unpacked, so it starts quickly) and checks against the release's SHA-256 list. You can use YouTube
+**Paste a link** (a video, a playlist, or a YT Music link) with **Ctrl+V** anywhere, or into the search field at the top,
+to play it.
+
+**Links & Videos** in YT Music searches YouTube itself and opens public playlists, without yt-dlp. Channels, Liked Music,
+private playlists and downloads go through [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Qistara downloads from
+yt-dlp's GitHub release (unpacked, so it starts quickly) and checks against the release's SHA-256 list. You can use YouTube
 as a guest, or sign in for your YT Music library, Liked Music, age-restricted songs and, with Premium, 256 kbps audio.
 
 **Sign In with Google** (Settings › Providers › YouTube) opens Google's own sign-in page in a small window of
@@ -309,6 +323,8 @@ highest quality published, and the size of each choice. Choose **Video** or **Au
 The first time, choose **Get yt-dlp**: Qistara fetches the official build from its GitHub release and checks it
 against the published SHA-256.
 
+**Try Again** (the arrows beside a failed or cancelled download) starts it again.
+
 The folder, the choice and **Add downloads to the library** are remembered, and quick downloads (a song's menu) use them. The default folder is
 `Music\Qistara Downloads`. Download only what you have the right to keep.
 
@@ -352,11 +368,12 @@ those for while a video plays) are Windows-only for now.
 | Ctrl+↓ | Volume down |
 | Ctrl+S | Shuffle on / off |
 | Ctrl+R | Repeat: off, all, one |
-| Ctrl+L | Love the playing song |
+| Ctrl+L | Love the playing song (YouTube: save it) |
 | Ctrl+Shift+V | Show the playing song’s video |
 | Ctrl+F | Search (in Settings: search settings) |
 | Ctrl+N | New playlist |
 | Ctrl+O | Open files |
+| Ctrl+V | Open a copied YouTube link |
 | Ctrl+I | Get Info for the playing song |
 | Alt+← | Back |
 | Alt+→ | Forward |
