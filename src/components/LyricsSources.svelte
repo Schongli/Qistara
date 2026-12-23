@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Settings › Lyrics: the sources in the order they are asked. Drag a row, or focus its grip and press ↑/↓.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
@@ -20,7 +21,7 @@
   }
 </script>
 
-<ol class="sources" bind:this={list} aria-label="Lyrics sources, asked in this order">
+<ol class="sources" bind:this={list} aria-label={tx('Lyrics sources, asked in this order')}>
   {#each settings.lyricsSources as s, i (s.id)}
     <li
       class="src drop-line"
@@ -30,9 +31,9 @@
     >
       <button
         class="grip"
-        aria-label="Move {SOURCES[s.id].label}, {i + 1} of {settings.lyricsSources.length}"
+        aria-label={tx('Move {0}, {1} of {2}', SOURCES[s.id].label, i + 1, settings.lyricsSources.length)}
         aria-keyshortcuts="ArrowUp ArrowDown"
-        title="Drag, or press ↑ or ↓"
+        title={tx('Drag, or press ↑ or ↓')}
         onkeydown={(e) => {
           if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
           e.preventDefault()
@@ -41,10 +42,10 @@
       ><Icon name="DotsSixVertical" size={14} weight="bold" /></button>
       <span class="n" aria-hidden="true">{i + 1}</span>
       <span class="txt">
-        <span>{SOURCES[s.id].label}</span>
-        <span class="hint">{SOURCES[s.id].hint}</span>
+        <span>{tx(SOURCES[s.id].label)}</span>
+        <span class="hint">{tx(SOURCES[s.id].hint)}</span>
       </span>
-      <Switch bind:checked={s.on} label="Use {SOURCES[s.id].label}" />
+      <Switch bind:checked={s.on} label={tx('Use {0}', SOURCES[s.id].label)} />
     </li>
   {/each}
 </ol>

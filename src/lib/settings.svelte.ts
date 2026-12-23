@@ -7,12 +7,13 @@ import { kvLoad, kvSet } from './persist'
 import type { AudioQ, VideoQ } from './downloads.svelte'
 import { normalizeSources } from './lyricsources'
 import { RENAMED, type ThemeId } from './themes'
+import { lang, systemLanguage, type Language } from './i18n.svelte'
 
 // lyricsLanguage '' = the Windows display language
 // quranTranslations: ids from quran.svelte.ts TRANSLATIONS, shown under each ayah
 const defaults = {
   bitPerfect: true, soundCheck: false, passthrough: false, hwdec: true, translateLyrics: false, lyricsLanguage: '', learnLyrics: false,
-  // quranLang: what Qur'an mode speaks and the language of word meanings ('auto' = the system's)
+  // quranLang: what Qur'an mode speaks and the language of word meanings ('auto' = the interface's)
   quranTranslations: ['kemenag'] as string[], quranTranslit: true, quranLang: 'auto' as 'auto' | 'en' | 'id',
   // Settings › Lyrics: where lyrics come from, in order; preferWordSync keeps asking for word timing
   lyricsSources: normalizeSources(undefined), preferWordSync: false,
@@ -26,6 +27,8 @@ const defaults = {
   // the art cache), behind the app; backdropDim: how much of the theme lies over it
   playerBar: 'bar' as 'bar' | 'card', backdrop: '' as '' | 'cover' | 'picture', backdropArt: '', backdropDim: 0.8,
   hiddenNav: [] as string[],
+  // the interface's language (i18n.svelte.ts); 'auto' = the system's
+  language: 'auto' as 'auto' | Language,
   // your own keys for shortcuts (shortcuts.ts): its keys there → yours, '' = none
   keys: {} as Record<string, string>,
   // Discord Rich Presence (discord.svelte.ts): off until turned on; local covers looked up on MusicBrainz
@@ -112,6 +115,10 @@ export function nudgeVolume(by: number) {
 }
 
 $effect.root(() => {
+  $effect(() => {
+    lang.now = settings.language === 'auto' ? systemLanguage() : settings.language
+    document.documentElement.lang = lang.now
+  })
   $effect(() => {
     const snapshot = $state.snapshot(settings)
     if (!state.loaded) return

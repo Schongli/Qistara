@@ -1,4 +1,5 @@
 // Playlists, Favorites and History hold library songs and YouTube songs side by side: their entries as tracks.
+import { tx } from './i18n.svelte'
 import { entryOf, createPlaylist, lib, setPlaylistItems, type Entry, type Playlist, type Track } from './library.svelte'
 import { plural } from './format'
 import { nav, toast } from './nav.svelte'
@@ -21,10 +22,10 @@ export const playlistTracks = (p: Playlist): Track[] =>
 /** Adds songs to a playlist, at the end or before entry `at`. */
 export async function addTo(p: Playlist, tracks: Track[], at = p.items.length) {
   const entries = tracks.map(entryOf).filter((e): e is Entry => e !== null)
-  if (!entries.length) return toast('Only songs from your library and YouTube can go in a playlist.')
+  if (!entries.length) return toast(tx('Only songs from your library and YouTube can go in a playlist.'))
   const before = p.items
   await setPlaylistItems(p.id, before.toSpliced(at, 0, ...entries), tracks)
-  toast(`Added ${plural(entries.length, 'song')} to “${p.name}”.`, { label: 'Undo', run: () => setPlaylistItems(p.id, before) })
+  toast(tx('Added {0} to “{1}”.', plural(entries.length, 'song'), p.name), { label: tx('Undo'), run: () => setPlaylistItems(p.id, before) })
 }
 
 /** A new playlist of these songs, opened. */

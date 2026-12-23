@@ -1,5 +1,6 @@
 // YouTube songs you saved and the ones you played lately, in kv like the rest of the app state (YT Music › Saved and
 // Listen Again). They aren't in the library: they have no file, so no plays, ratings or tags.
+import { tx } from './i18n.svelte'
 import { kvLoad, kvSet } from './persist'
 import { lib, love, type Track } from './library.svelte'
 import type { Kept } from './queue.svelte'
@@ -31,7 +32,7 @@ export function toggleSaved(t: Track) {
   const at = saved.songs.findIndex((s) => s.path === t.path)
   if (at < 0) return put([kept(t), ...saved.songs])
   put(saved.songs.toSpliced(at, 1))
-  toast(`Removed “${t.title}” from your saved songs.`, { label: 'Undo', run: () => put(saved.songs.toSpliced(at, 0, kept(t))) })
+  toast(tx('Removed “{0}” from your saved songs.', t.title), { label: tx('Undo'), run: () => put(saved.songs.toSpliced(at, 0, kept(t))) })
 }
 
 /** Love for whatever is playing: a library song is loved, a YouTube song is saved. */
@@ -48,5 +49,5 @@ whenPlayed((t) => {
 export function forgetHeard() {
   const had = saved.heard
   putHeard([])
-  toast('Listen Again is cleared.', { label: 'Undo', run: () => putHeard(had) })
+  toast(tx('Listen Again is cleared.'), { label: tx('Undo'), run: () => putHeard(had) })
 }

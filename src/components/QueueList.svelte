@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lang, tx } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
   import Artwork from './Artwork.svelte'
   import Playing from './Playing.svelte'
@@ -21,15 +22,15 @@
 
   /** The queue as a new playlist, opened to be named. */
   async function saveAsPlaylist() {
-    const on = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    const on = new Date().toLocaleDateString(lang.now, { day: 'numeric', month: 'short' })
     ui.nowPlaying = false
-    await newPlaylistOf(`Queue, ${on}`, queue.items)
+    await newPlaylistOf(tx('Queue, {0}', on), queue.items)
   }
 </script>
 
 <div class="q" class:dark {@attach dropzone({ takes: (d) => d.tracks.length > 0 && d.list !== LIST, drop: (d) => queue.playLater(d.tracks) })}>
   {#if queue.current}
-    <div class="label">Now Playing</div>
+    <div class="label">{tx('Now Playing')}</div>
     <div class="item cur">
       <Artwork art={queue.current.art} size="40px" radius="4px" shadow={false} />
       <span class="txt"><span class="ellipsis">{queue.current.title}</span><span class="sub ellipsis">{queue.current.artist}</span></span>
@@ -38,18 +39,18 @@
   {/if}
 
   <div class="label row">
-    <span>Up Next {#if queue.shuffle}<span class="sub">· Shuffled</span>{/if}</span>
+    <span>{tx('Up Next')} {#if queue.shuffle}<span class="sub">{tx('· Shuffled')}</span>{/if}</span>
     <span class="acts">
-      <button class="auto" class:on={queue.autoplay} aria-pressed={queue.autoplay} title="Autoplay: keep playing similar songs when Up Next ends" onclick={() => queue.toggleAutoplay()}>
-        <Icon name="Infinity" size={14} weight="bold" /> Autoplay
+      <button class="auto" class:on={queue.autoplay} aria-pressed={queue.autoplay} title={tx('Autoplay: keep playing similar songs when Up Next ends')} onclick={() => queue.toggleAutoplay()}>
+        <Icon name="Infinity" size={14} weight="bold" /> {tx('Autoplay')}
       </button>
-      {#if queue.items.filter((t) => entryOf(t) !== null).length > 1}<button class="clear" title="Save the queue as a playlist" onclick={saveAsPlaylist}>Save</button>{/if}
-      {#if queue.upNext.length}<button class="clear" onclick={() => queue.clearUpNext()}>Clear</button>{/if}
+      {#if queue.items.filter((t) => entryOf(t) !== null).length > 1}<button class="clear" title={tx('Save the queue as a playlist')} onclick={saveAsPlaylist}>{tx('Save')}</button>{/if}
+      {#if queue.upNext.length}<button class="clear" onclick={() => queue.clearUpNext()}>{tx('Clear')}</button>{/if}
     </span>
   </div>
   <div data-rows>
   <VirtualList items={queue.upNext} rowHeight={ROW} page overscan={6}>
-    {#snippet empty()}<p class="sub empty">{queue.current ? 'Nothing up next. Use Play Next or Play Later on any song or album.' : 'Play something to fill Up Next.'}</p>{/snippet}
+    {#snippet empty()}<p class="sub empty">{queue.current ? tx('Nothing up next. Use Play Next or Play Later on any song or album.') : tx('Play something to fill Up Next.')}</p>{/snippet}
     {#snippet row(t: Track, i: number)}
     {@const at = base + i}
     <div
@@ -70,7 +71,7 @@
       <span class="grip"><Icon name="DotsSixVertical" size={14} weight="bold" /></span>
       <Artwork art={t.art} size="40px" radius="4px" shadow={false} />
       <span class="txt"><span class="ellipsis">{t.title}</span><span class="sub ellipsis">{t.artist}</span></span>
-      <button class="rm" aria-label="Remove {t.title}" onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button>
+      <button class="rm" aria-label={tx('Remove {0}', t.title)} onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button>
     </div>
     {/snippet}
   </VirtualList>

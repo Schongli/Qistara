@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Artwork from './Artwork.svelte'
@@ -12,27 +13,27 @@
   const icy = $derived(mpv.metadata?.['icy-title'] ?? '')
 </script>
 
-<div class="mini" data-tauri-drag-region role="region" aria-label="MiniPlayer">
-  <button class="art press" aria-label="Back to the full player" onclick={exitMini}>
+<div class="mini" data-tauri-drag-region role="region" aria-label={tx('MiniPlayer')}>
+  <button class="art press" aria-label={tx('Back to the full player')} onclick={exitMini}>
     <Artwork art={t?.art ?? null} size="76px" radius="6px" />
   </button>
   <div class="body" data-tauri-drag-region>
     <div class="txt" data-tauri-drag-region>
-      <div class="title ellipsis">{icy || t?.title || 'Not Playing'}</div>
+      <div class="title ellipsis">{icy || t?.title || tx('Not Playing')}</div>
       <div class="sub ellipsis">{t ? [t.artist, t.album].filter(Boolean).join(' — ') : 'Qistara'}</div>
     </div>
     <div class="row">
-      <button class="icon-btn press" aria-label="Previous" onclick={() => queue.prev()} disabled={!t}><Icon name="SkipBack" size={16} weight="fill" /></button>
-      <button class="icon-btn press play ring" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={playing() && t ? 'Pause' : 'Play'} onclick={togglePause} disabled={!t}>
+      <button class="icon-btn press" aria-label={tx('Previous')} onclick={() => queue.prev()} disabled={!t}><Icon name="SkipBack" size={16} weight="fill" /></button>
+      <button class="icon-btn press play ring" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={playing() && t ? tx('Pause') : tx('Play')} onclick={togglePause} disabled={!t}>
         {#if !playing() || !t}<Icon name="Play" size={20} weight="fill" />{:else}<Icon name="Pause" size={20} weight="fill" />{/if}
       </button>
-      <button class="icon-btn press" aria-label="Next" onclick={() => queue.next()} disabled={!t}><Icon name="SkipForward" size={16} weight="fill" /></button>
+      <button class="icon-btn press" aria-label={tx('Next')} onclick={() => queue.next()} disabled={!t}><Icon name="SkipForward" size={16} weight="fill" /></button>
       <span class="sp" data-tauri-drag-region></span>
-      <button class="icon-btn press" aria-label="Back to the full player" title="Full player" onclick={exitMini}><Icon name="ArrowsOut" size={15} /></button>
-      <button class="icon-btn press" aria-label="Close Qistara" onclick={() => getCurrentWindow().close()}><Icon name="X" size={14} weight="bold" /></button>
+      <button class="icon-btn press" aria-label={tx('Back to the full player')} title={tx('Full player')} onclick={exitMini}><Icon name="ArrowsOut" size={15} /></button>
+      <button class="icon-btn press" aria-label={tx('Close Qistara')} onclick={() => getCurrentWindow().close()}><Icon name="X" size={14} weight="bold" /></button>
     </div>
   </div>
-  {#if t && duration}<div class="scrub"><Slider label="Seek" value={mpv.time} max={duration} onchange={seek} /></div>{/if}
+  {#if t && duration}<div class="scrub"><Slider label={tx('Seek')} value={mpv.time} max={duration} onchange={seek} /></div>{/if}
 </div>
 
 <style>

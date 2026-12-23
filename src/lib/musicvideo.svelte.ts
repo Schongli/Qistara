@@ -1,6 +1,7 @@
 // Music videos over local songs. The song keeps playing from its own file (lossless, bit-perfect, with its play
 // count and lyrics); the video, from YouTube or from your library, is added on top as a picture-only track
 // (mpv.rs video-add) and kept in step by an offset you set. The same switch shows a YouTube song's own video.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { cmd, engine, mpv, onMpvEvent, set } from './player.svelte'
 import { queue } from './queue.svelte'
@@ -55,13 +56,13 @@ async function attach(t: Track) {
   mv.busy = true
   try {
     const src = link.yt ? await streamOf(link.yt) : lib.byId.get(link.video ?? 0)?.path
-    if (!src) throw new Error('The linked video is no longer in your library.')
+    if (!src) throw new Error(tx('The linked video is no longer in your library.'))
     if (mine !== attaching || queue.current !== t) return
     await set('audio-delay', link.offset)
     await cmd('video-add', src, 'select')
     mv.showing = true
   } catch (e) {
-    toast(`Couldn't show the music video: ${e instanceof Error ? e.message : e}`)
+    toast(tx("Couldn't show the music video: {0}", e instanceof Error ? e.message : e))
   } finally {
     if (mine === attaching) mv.busy = false
   }

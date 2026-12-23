@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Lyrics (or the Qur'an view for a recitation) or Up Next, white on a dark backdrop. Shared by the
   // Now Playing sheet and the pane docked beside the library.
   import Icon from './Icon.svelte'
@@ -31,8 +32,8 @@
           class="icon-btn press"
           class:on={settings.learnLyrics}
           aria-pressed={settings.learnLyrics}
-          aria-label="Learn mode"
-          title={settings.learnLyrics ? learn.error || 'Learn mode: tap any word for its meaning' : 'Learn: readings, romaji and word meanings'}
+          aria-label={tx('Learn mode')}
+          title={settings.learnLyrics ? learn.error || tx('Learn mode: tap any word for its meaning') : tx('Learn: readings, romaji and word meanings')}
           onclick={() => (settings.learnLyrics = !settings.learnLyrics)}
         ><Icon name="GraduationCap" size={18} weight={settings.learnLyrics ? 'bold' : 'regular'} /></button>
         {#if !settings.learnLyrics}
@@ -41,8 +42,8 @@
             class:on={settings.translateLyrics}
             class:busy={tr.busy}
             aria-pressed={settings.translateLyrics}
-            aria-label="Translate lyrics to {lang}"
-            title={!settings.translateLyrics ? `Translate to ${lang}` : tr.error || (tr.same ? `These lyrics are already in ${lang}` : `Translated to ${lang} by Google`)}
+            aria-label={tx('Translate lyrics to {0}', lang)}
+            title={!settings.translateLyrics ? tx('Translate to {0}', lang) : tr.error || (tr.same ? tx('These lyrics are already in {0}', lang) : tx('Translated to {0} by Google', lang))}
             onclick={() => (settings.translateLyrics = !settings.translateLyrics)}
           ><Icon name="Translate" size={18} weight={settings.translateLyrics ? 'bold' : 'regular'} /></button>
         {/if}

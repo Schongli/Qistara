@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { FILE_MANAGER } from '../lib/os'
   import { revealItemInDir } from '@tauri-apps/plugin-opener'
   import Icon from '../components/Icon.svelte'
@@ -11,13 +12,12 @@
   const extra = $derived(groups.reduce((n, g) => n + g.length - 1, 0))
 </script>
 
-<h1 class="t-title">Duplicates</h1>
+<h1 class="t-title">{tx('Duplicates')}</h1>
 <p class="t-sub">
   {#if groups.length}
-    {groups.length === 1 ? '1 song exists' : `${groups.length} songs exist`} in more than one file ({extra} extra {extra === 1 ? 'copy' : 'copies'}). The
-    best-quality copy is listed first. Qistara never deletes files; use Show in {FILE_MANAGER} to tidy up.
+    {tx('{0} in more than one file ({1} extra {2}). The best-quality copy is listed first. Qistara never deletes files; use Show in {3} to tidy up.', groups.length === 1 ? tx('1 song exists') : `${groups.length} songs exist`, extra, extra === 1 ? tx('copy') : tx('copies'), FILE_MANAGER)}
   {:else}
-    No duplicate songs found. Songs match when artist, title and length agree (remaster and version tags are ignored).
+    {tx('No duplicate songs found. Songs match when artist, title and length agree (remaster and version tags are ignored).')}
   {/if}
 </p>
 
@@ -27,11 +27,11 @@
     {#each g as t, i (t.id)}
       {@const q = quality(t)}
       <div class="row">
-        <span class="tag" class:best={i === 0}>{i === 0 ? 'Best' : 'Copy'}</span>
+        <span class="tag" class:best={i === 0}>{i === 0 ? tx('Best') : tx('Copy')}</span>
         <span class="q">{q.detail || t.codec}</span>
         <span class="path t-sub ellipsis" title={t.path}>{t.path}</span>
-        <button class="icon-btn" aria-label="Play this copy" onclick={() => queue.play([t])}><Icon name="Play" size={14} weight="fill" /></button>
-        <button class="icon-btn" aria-label="Show in {FILE_MANAGER}" title="Show in {FILE_MANAGER}" onclick={() => revealItemInDir(t.path)}><Icon name="FolderOpen" size={15} /></button>
+        <button class="icon-btn" aria-label={tx('Play this copy')} onclick={() => queue.play([t])}><Icon name="Play" size={14} weight="fill" /></button>
+        <button class="icon-btn" aria-label={tx('Show in {0}', FILE_MANAGER)} title={tx('Show in {0}', FILE_MANAGER)} onclick={() => revealItemInDir(t.path)}><Icon name="FolderOpen" size={15} /></button>
       </div>
     {/each}
   </section>

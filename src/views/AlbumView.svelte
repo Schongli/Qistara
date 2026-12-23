@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import Artwork from '../components/Artwork.svelte'
   import Playing from '../components/Playing.svelte'
@@ -23,23 +24,23 @@
   <header class="head">
     <Artwork art={a.art} size="220px" />
     <div class="info">
-      <div class="kicker">Album{#if q?.badge}<span class="badge">{q.badge}</span>{/if}</div>
+      <div class="kicker">{tx('Album')}{#if q?.badge}<span class="badge">{q.badge}</span>{/if}</div>
       <h1 class="t-title">{a.title}</h1>
       <div class="meta">
         <button class="artist" onclick={() => nav.go({ name: 'artists', artist: a.artist })}>{a.artist}</button>
         {#each [a.genre, a.year, plural(a.tracks.length, 'song'), totalTime(a.duration)].filter(Boolean) as m, i (i)}<span class="dot">{m}</span>{/each}
       </div>
       <div class="actions">
-        <button class="btn primary press" onclick={() => queue.play(a.tracks)}><Icon name="Play" size={14} weight="fill" />Play</button>
-        <button class="btn press" onclick={() => queue.play(a.tracks, Math.floor(Math.random() * a.tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />Shuffle</button>
-        <button class="icon-btn press" aria-label="More for {a.title}" onclick={(e) => openMenu(e, trackMenu(a.tracks, { album: a }))}><Icon name="DotsThree" size={20} weight="bold" /></button>
+        <button class="btn primary press" onclick={() => queue.play(a.tracks)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+        <button class="btn press" onclick={() => queue.play(a.tracks, Math.floor(Math.random() * a.tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />{tx('Shuffle')}</button>
+        <button class="icon-btn press" aria-label={tx('More for {0}', a.title)} onclick={(e) => openMenu(e, trackMenu(a.tracks, { album: a }))}><Icon name="DotsThree" size={20} weight="bold" /></button>
       </div>
     </div>
   </header>
 
   <div class="list" role="list" data-rows>
     {#each a.tracks as t, i (t.id)}
-      {#if discs && (i === 0 || t.disc !== a.tracks[i - 1].disc)}<div class="disc t-sub">Disc {t.disc ?? 1}</div>{/if}
+      {#if discs && (i === 0 || t.disc !== a.tracks[i - 1].disc)}<div class="disc t-sub">{tx('Disc {0}', t.disc ?? 1)}</div>{/if}
       {@const on = queue.current?.id === t.id}
       <div
         class="row"
@@ -51,13 +52,13 @@
         <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{t.track ?? ''}{/if}</span>
         <span class="ttl ellipsis">{t.title}{#if mixed && t.artist !== a.artist}<span class="t-sub">{' — '}{t.artist}</span>{/if}</span>
         <span class="tm">{time(t.duration)}</span>
-        <button class="more icon-btn" aria-label="More for {t.title}" onclick={(e) => openMenu(e, trackMenu([t], { from: { list: a.tracks, index: i } }))}><Icon name="DotsThree" size={18} weight="bold" /></button>
+        <button class="more icon-btn" aria-label={tx('More for {0}', t.title)} onclick={(e) => openMenu(e, trackMenu([t], { from: { list: a.tracks, index: i } }))}><Icon name="DotsThree" size={18} weight="bold" /></button>
       </div>
     {/each}
   </div>
   {#if q?.detail}<p class="t-sub foot">{q.detail}</p>{/if}
 {:else}
-  <p class="t-sub">This album is no longer in your library.</p>
+  <p class="t-sub">{tx('This album is no longer in your library.')}</p>
 {/if}
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import Playing from '../components/Playing.svelte'
   import { addStation, isUrl, playUrl, radio, removeStation, searchStations, type FoundStation } from '../lib/radio.svelte'
@@ -16,10 +17,10 @@
   async function find(e: SubmitEvent) {
     e.preventDefault()
     if (!q.trim()) return
-    searching = 'Searching…'
+    searching = tx('Searching…')
     try {
       found = await searchStations(q)
-      searching = found.length ? '' : 'No stations found.'
+      searching = found.length ? '' : tx('No stations found.')
     } catch (err) {
       searching = String(err)
     }
@@ -34,21 +35,21 @@
   }
 </script>
 
-<h1 class="t-title">Radio & Streams</h1>
-<p class="t-sub">Play internet radio (Icecast, SHOUTcast, HLS) or any stream address: the same URLs VLC opens.</p>
+<h1 class="t-title">{tx('Radio & Streams')}</h1>
+<p class="t-sub">{tx('Play internet radio (Icecast, SHOUTcast, HLS) or any stream address: the same URLs VLC opens.')}</p>
 
 <form class="add" onsubmit={add}>
-  <input bind:value={name} placeholder="Station name (optional)" aria-label="Station name" />
-  <input bind:value={url} placeholder="https://… stream address" aria-label="Stream address" class:bad={url && !valid} spellcheck="false" />
-  <button class="btn press" type="button" disabled={!valid} onclick={() => playUrl(url, name)}><Icon name="Play" size={14} weight="fill" />Play</button>
-  <button class="btn primary press" type="submit" disabled={!valid}>Save Station</button>
+  <input bind:value={name} placeholder={tx('Station name (optional)')} aria-label={tx('Station name')} />
+  <input bind:value={url} placeholder="https://… stream address" aria-label={tx('Stream address')} class:bad={url && !valid} spellcheck="false" />
+  <button class="btn press" type="button" disabled={!valid} onclick={() => playUrl(url, name)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+  <button class="btn primary press" type="submit" disabled={!valid}>{tx('Save Station')}</button>
 </form>
 
-<h2 class="t-h2">Find Stations</h2>
+<h2 class="t-h2">{tx('Find Stations')}</h2>
 <form class="find" onsubmit={find}>
-  <label class="search"><Icon name="MagnifyingGlass" size={14} weight="bold" /><input bind:value={q} placeholder="Station, genre or city" aria-label="Find stations" /></label>
-  <button class="btn press" type="submit" disabled={!q.trim()}>Search</button>
-  <span class="t-sub">from radio-browser.info</span>
+  <label class="search"><Icon name="MagnifyingGlass" size={14} weight="bold" /><input bind:value={q} placeholder={tx('Station, genre or city')} aria-label={tx('Find stations')} /></label>
+  <button class="btn press" type="submit" disabled={!q.trim()}>{tx('Search')}</button>
+  <span class="t-sub">{tx('from radio-browser.info')}</span>
 </form>
 {#if searching}<p class="t-sub">{searching}</p>{/if}
 {#if found.length}
@@ -61,7 +62,7 @@
           <span class="ellipsis">{s.name}</span>
           <span class="t-sub ellipsis">{[s.country, s.codec && `${s.codec}${s.bitrate ? ` ${s.bitrate} kbps` : ''}`, s.tags.split(',').slice(0, 3).join(', ')].filter(Boolean).join(' · ')}</span>
         </button>
-        <button class="icon-btn" aria-label={saved(s.url) ? `${s.name} is saved` : `Save ${s.name}`} disabled={saved(s.url)} onclick={() => addStation(s.name, s.url)}>
+        <button class="icon-btn" aria-label={saved(s.url) ? tx('{0} is saved', s.name) : tx('Save {0}', s.name)} disabled={saved(s.url)} onclick={() => addStation(s.name, s.url)}>
           {#if saved(s.url)}<Icon name="Check" size={15} weight="bold" />{:else}<Icon name="Plus" size={15} weight="bold" />{/if}
         </button>
       </div>
@@ -69,7 +70,7 @@
   </div>
 {/if}
 
-<h2 class="t-h2 mine">Your Stations</h2>
+<h2 class="t-h2 mine">{tx('Your Stations')}</h2>
 <div class="list">
   {#each radio.stations as s (s.url)}
     {@const on = queue.current?.path === s.url}
@@ -77,12 +78,12 @@
       <span class="ic">{#if on}<Playing paused={mpv.pause} />{:else}<Icon name="Radio" size={18} />{/if}</span>
       <button class="txt" onclick={() => playUrl(s.url, s.name)}>
         <span class="ellipsis">{s.name}</span>
-        <span class="t-sub ellipsis">{on && icy ? `Now: ${icy}` : s.url}</span>
+        <span class="t-sub ellipsis">{on && icy ? tx('Now: {0}', icy) : s.url}</span>
       </button>
-      <button class="icon-btn" aria-label="Remove {s.name}" onclick={() => removeStation(s.url)}><Icon name="Trash" size={15} /></button>
+      <button class="icon-btn" aria-label={tx('Remove {0}', s.name)} onclick={() => removeStation(s.url)}><Icon name="Trash" size={15} /></button>
     </div>
   {:else}
-    <p class="t-sub empty">No saved stations yet. Paste a stream address above.</p>
+    <p class="t-sub empty">{tx('No saved stations yet. Paste a stream address above.')}</p>
   {/each}
 </div>
 

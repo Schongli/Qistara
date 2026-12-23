@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import { lib, type Track } from '../lib/library.svelte'
   import { queue } from '../lib/queue.svelte'
@@ -12,10 +13,10 @@
 
 <h1 class="t-title">{title} <span class="t-sub count">{plural(videos.length, 'video')}</span></h1>
 {#if !videos.length}
-  <p class="t-sub">Video files in your library folders show up here: MKV, MP4, MOV, AVI, WebM, TS and more.</p>
+  <p class="t-sub">{tx('Video files in your library folders show up here: MKV, MP4, MOV, AVI, WebM, TS and more.')}</p>
 {/if}
 {#if !SHOWS_VIDEO}
-  <p class="t-sub note">On {SYSTEM}, videos play their sound for now: showing the picture in Qistara's window comes in a later version.</p>
+  <p class="t-sub note">{tx("On {0}, videos play their sound for now: showing the picture in Qistara's window comes in a later version.", SYSTEM)}</p>
 {/if}
 <div class="grid">
   {#each videos as v, i (v.id)}

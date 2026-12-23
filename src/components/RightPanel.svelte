@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // The pane docked beside the library: lyrics (the Qur'an view for a recitation) or Up Next, over the
   // blurred cover like Now Playing, so the same views read well in light and dark mode alike.
   import Icon from './Icon.svelte'
@@ -18,15 +19,15 @@
   const tabs = [['lyrics', 'Lyrics'], ['queue', 'Up Next'], ['session', 'Session']] as const
 </script>
 
-<aside class="panel" aria-label={ui.panel === 'queue' ? 'Up Next' : ui.panel === 'session' ? 'Session' : 'Lyrics'}>
+<aside class="panel" aria-label={ui.panel === 'queue' ? tx('Up Next') : ui.panel === 'session' ? tx('Session') : tx('Lyrics')}>
   <div class="backdrop" aria-hidden="true">{#if bg}<img src={bg} alt="" />{/if}</div>
   <header data-tauri-drag-region>
-    <div class="tabs" role="tablist" aria-label="Pane">
+    <div class="tabs" role="tablist" aria-label={tx('Pane')}>
       {#each tabs as [id, label] (id)}
-        <button role="tab" class="tab press" class:on={ui.panel === id} aria-selected={ui.panel === id} onclick={() => (ui.panel = id)}>{label}</button>
+        <button role="tab" class="tab press" class:on={ui.panel === id} aria-selected={ui.panel === id} onclick={() => (ui.panel = id)}>{tx(label)}</button>
       {/each}
     </div>
-    <button class="icon-btn press close" aria-label="Close pane" onclick={() => (ui.panel = '')}><Icon name="X" size={14} weight="bold" /></button>
+    <button class="icon-btn press close" aria-label={tx('Close pane')} onclick={() => (ui.panel = '')}><Icon name="X" size={14} weight="bold" /></button>
   </header>
   <div class="body">
     {#if ui.panel === 'session'}
@@ -34,7 +35,7 @@
     {:else if queue.current || ui.panel === 'queue'}
       <PanelContent mode={ui.panel === 'queue' ? 'queue' : 'lyrics'} />
     {:else}
-      <p class="empty">Lyrics show here while a song plays.</p>
+      <p class="empty">{tx('Lyrics show here while a song plays.')}</p>
     {/if}
   </div>
 </aside>

@@ -1,5 +1,6 @@
 // Bit-perfect verdict: compares what the decoder produced with what the output (WASAPI, CoreAudio, ALSA) receives.
 
+import { tx } from './i18n.svelte'
 export type Os = 'windows' | 'macos' | 'linux'
 export const osOf = (ua: string): Os => (/Windows/.test(ua) ? 'windows' : /Macintosh|Mac OS X/.test(ua) ? 'macos' : 'linux')
 /** The one output per OS that can skip the system mixer: WASAPI exclusive, CoreAudio hog mode, ALSA hw:. */
@@ -56,31 +57,32 @@ export function bitsOf(format: string): number {
 export function verdict(s: SignalInput): Verdict {
   const issues: string[] = []
   const { audioIn: a, audioOut: o } = s
-  if (!a || !o) return { bitPerfect: false, issues: ['Nothing playing'] }
+  if (!a || !o) return { bitPerfect: false, issues: [tx('Nothing playing')] }
   // S/PDIF/HDMI bitstream: the encoded stream reaches the receiver untouched
   if (o.format.startsWith('spdif')) return { bitPerfect: true, issues: [] }
 
   const direct = s.ao === 'wasapi' ? s.exclusive : s.ao === 'coreaudio_exclusive' || (s.ao === 'alsa' && /^alsa\/(hw|iec958|hdmi):/.test(s.device ?? ''))
   if (!direct) issues.push(
-    s.ao === 'wasapi' ? 'Shared mode: Windows mixer may resample'
-    : s.ao?.startsWith('coreaudio') ? 'Shared mode: macOS may resample'
-    : s.ao === 'alsa' ? 'Not a hw: device: ALSA or PipeWire may resample'
-    : 'Shared mode: the system mixer may resample',
+    s.ao === 'wasapi' ? tx('Shared mode: Windows mixer may resample')
+    : s.ao?.startsWith('coreaudio') ? tx('Shared mode: macOS may resample')
+    : s.ao === 'alsa' ? tx('Not a hw: device: ALSA or PipeWire may resample')
+    : tx('Shared mode: the system mixer may resample'),
   )
-  if (a.samplerate !== o.samplerate) issues.push(`Resampled ${khz(a.samplerate)} → ${khz(o.samplerate)}`)
+  if (a.samplerate !== o.samplerate) issues.push(tx('Resampled {0} → {1}', khz(a.samplerate), khz(o.samplerate)))
   // Mono sent to both speakers copies samples unchanged, so it stays bit-perfect.
+  const down = a['channel-count'] > o['channel-count']
   const monoToStereo = a['channel-count'] === 1 && o['channel-count'] === 2
   if (a['channel-count'] !== o['channel-count'] && !monoToStereo)
-    issues.push(`${a['channel-count'] > o['channel-count'] ? 'Downmixed' : 'Upmixed'} ${a['channel-count']}ch → ${o['channel-count']}ch`)
-  if (s.filters > 0) issues.push('Processed (EQ)')
-  if (s.replayGain) issues.push('Sound Check changes level')
-  if (Math.round(s.volume) !== 100) issues.push('Software volume')
-  if (s.speed !== 1) issues.push('Playback speed changed')
+    issues.push(tx(down ? 'Downmixed {0}ch → {1}ch' : 'Upmixed {0}ch → {1}ch', a['channel-count'], o['channel-count']))
+  if (s.filters > 0) issues.push(tx('Processed (EQ)'))
+  if (s.replayGain) issues.push(tx('Sound Check changes level'))
+  if (Math.round(s.volume) !== 100) issues.push(tx('Software volume'))
+  if (s.speed !== 1) issues.push(tx('Playback speed changed'))
 
   const fin = a.format.replace(/p$/, ''), fout = o.format.replace(/p$/, '')
-  if (isFloat(fin) !== isFloat(fout)) issues.push(`Converted ${fin} → ${fout}`)
-  else if (isFloat(fin) && bitsOf(fout) < bitsOf(fin)) issues.push(`Truncated ${fin} → ${fout}`)
-  else if (!isFloat(fin) && bitsOf(fout) < (s.sourceBits ?? bitsOf(fin))) issues.push(`Truncated to ${bitsOf(fout)}-bit`)
+  if (isFloat(fin) !== isFloat(fout)) issues.push(tx('Converted {0} → {1}', fin, fout))
+  else if (isFloat(fin) && bitsOf(fout) < bitsOf(fin)) issues.push(tx('Truncated {0} → {1}', fin, fout))
+  else if (!isFloat(fin) && bitsOf(fout) < (s.sourceBits ?? bitsOf(fin))) issues.push(tx('Truncated to {0}-bit', bitsOf(fout)))
 
   return { bitPerfect: issues.length === 0, issues }
 }

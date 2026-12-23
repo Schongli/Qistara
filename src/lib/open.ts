@@ -1,3 +1,4 @@
+import { tx } from './i18n.svelte'
 import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { fileTrack, mediaExtensions, type Track } from './library.svelte'
@@ -15,8 +16,8 @@ export async function openFiles() {
   const { audio, video } = await mediaExtensions()
   const f = await open({
     multiple: true,
-    title: 'Open media',
-    filters: [{ name: 'Audio and video', extensions: [...audio, ...video] }, { name: 'All files', extensions: ['*'] }],
+    title: tx('Open media'),
+    filters: [{ name: tx('Audio and video'), extensions: [...audio, ...video] }, { name: tx('All files'), extensions: ['*'] }],
   })
   if (f) await playPaths(Array.isArray(f) ? f : [f])
 }

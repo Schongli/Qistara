@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { account } from '../lib/account.svelte'
   import Icon from '../components/Icon.svelte'
   import Skeleton from '../components/Skeleton.svelte'
@@ -14,7 +15,7 @@
   if (!dl.tools) refreshTools()
   warmUp()
   const signedIn = $derived(
-    settings.ytCookies === 'account' ? (account.info ? `your Google account (${account.info.name})` : '') : settings.ytCookies === 'firefox' ? 'Firefox' : settings.ytCookies ? 'a cookies file' : '',
+    settings.ytCookies === 'account' ? (account.info ? tx('your Google account ({0})', account.info.name) : '') : settings.ytCookies === 'firefox' ? 'Firefox' : settings.ytCookies ? tx('a cookies file') : '',
   )
   const urls = () => yt.tracks.map((t) => t.path.replace(/^ytdl:\/\//, ''))
 </script>
@@ -22,38 +23,38 @@
 <header class="head">
   <h1 class="t-title">YouTube</h1>
   <p class="t-sub">
-    Songs and videos from YouTube. {signedIn ? `Signed in with ${signedIn}.` : 'As a guest.'}
-    <button class="link" onclick={() => nav.root({ name: 'providers' })}>{signedIn ? 'Change' : 'Sign in for Liked Music and Premium audio'}</button>
+    {tx('Songs and videos from YouTube. {0}', signedIn ? `Signed in with ${signedIn}.` : tx('As a guest.'))}
+    <button class="link" onclick={() => nav.root({ name: 'providers' })}>{signedIn ? tx('Change') : tx('Sign in for Liked Music and Premium audio')}</button>
   </p>
 </header>
 
 <form class="search" onsubmit={(e) => (e.preventDefault(), text.trim() && lookUp(text))}>
   <Icon name="MagnifyingGlass" size={15} weight="bold" />
-  <input bind:value={text} placeholder="Search YouTube, or paste a video, playlist or album link" aria-label="Search YouTube" spellcheck="false" />
-  <button class="btn primary press" disabled={!text.trim() || yt.loading}>{yt.loading ? 'Searching…' : 'Search'}</button>
+  <input bind:value={text} placeholder={tx('Search YouTube, or paste a video, playlist or album link')} aria-label={tx('Search YouTube')} spellcheck="false" />
+  <button class="btn primary press" disabled={!text.trim() || yt.loading}>{yt.loading ? tx('Searching…') : tx('Search')}</button>
 </form>
 {#if signedIn}
-  <button class="btn press liked" onclick={likedMusic} disabled={yt.loading}><Icon name="Heart" size={14} weight="fill" />Liked Music</button>
+  <button class="btn press liked" onclick={likedMusic} disabled={yt.loading}><Icon name="Heart" size={14} weight="fill" />{tx('Liked Music')}</button>
 {/if}
 
 {#if dl.tools && !dl.tools.ytdlp}
-  <p class="t-sub">Liked Music, links to other sites and downloads need yt-dlp: <button class="link" onclick={() => nav.root({ name: 'downloads' })}>get it in Downloads</button>.</p>
+  <p class="t-sub">{tx('Liked Music, links to other sites and downloads need yt-dlp:')} <button class="link" onclick={() => nav.root({ name: 'downloads' })}>{tx('get it in Downloads')}</button>.</p>
 {/if}
 
 {#if yt.error}<p class="err">{yt.error}</p>{/if}
 {#if yt.loading}
-  <div class="wait"><Skeleton rows={8} label="Searching YouTube" /></div>
+  <div class="wait"><Skeleton rows={8} label={tx('Searching YouTube')} /></div>
 {:else if yt.tracks.length}
   <div class="bar">
     <h2 class="t-h2">{yt.title}</h2>
     <div class="actions">
-      <button class="btn primary press" onclick={() => queue.play(yt.tracks)}><Icon name="Play" size={14} weight="fill" />Play</button>
-      <button class="btn press" onclick={() => quickDownload(urls())}><Icon name="DownloadSimple" size={14} weight="bold" />Download All</button>
+      <button class="btn primary press" onclick={() => queue.play(yt.tracks)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+      <button class="btn press" onclick={() => quickDownload(urls())}><Icon name="DownloadSimple" size={14} weight="bold" />{tx('Download All')}</button>
     </div>
   </div>
   <TrackTable tracks={yt.tracks} />
 {:else if yt.title}
-  <p class="t-sub">Nothing found.</p>
+  <p class="t-sub">{tx('Nothing found.')}</p>
 {/if}
 
 <style>

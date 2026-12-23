@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { untrack } from 'svelte'
   import { openUrl } from '@tauri-apps/plugin-opener'
   import Icon from '../components/Icon.svelte'
@@ -27,16 +28,16 @@
 
 {#if !spotify.user}
   <h1 class="t-title">Spotify</h1>
-  <p class="t-sub">Sign in to Spotify in Providers to import playlists and control Spotify from here.</p>
-  <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>Open Providers</button>
+  <p class="t-sub">{tx('Sign in to Spotify in Providers to import playlists and control Spotify from here.')}</p>
+  <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>{tx('Open Providers')}</button>
 {:else}
   <div class="title-row">
     <h1 class="t-title">Spotify</h1>
-    <span class="t-sub">Signed in as {spotify.user}</span>
+    <span class="t-sub">{tx('Signed in as {0}', spotify.user)}</span>
   </div>
 
   <section>
-    <h2 class="t-h2">Playing on Spotify</h2>
+    <h2 class="t-h2">{tx('Playing on Spotify')}</h2>
     {#if p?.title}
       <div class="card">
         <div class="art">
@@ -47,27 +48,27 @@
           <div class="t-sub ellipsis">{p.artists}{p.album ? ` — ${p.album}` : ''}</div>
           <div class="scrub">
             <span>{time(progress)}</span>
-            <Slider label="Position on Spotify" value={progress} max={p.duration || 1} onchange={(v) => control({ kind: 'seek', ms: Math.round(v * 1000) })} />
+            <Slider label={tx('Position on Spotify')} value={progress} max={p.duration || 1} onchange={(v) => control({ kind: 'seek', ms: Math.round(v * 1000) })} />
             <span>-{time(Math.max(0, p.duration - progress))}</span>
           </div>
           <div class="controls">
-            <button class="icon-btn press" aria-label="Previous on Spotify" onclick={() => control({ kind: 'previous' })}><Icon name="SkipBack" size={20} weight="fill" /></button>
-            <button class="icon-btn press play" aria-label={p.playing ? 'Pause Spotify' : 'Play Spotify'} onclick={() => control({ kind: p.playing ? 'pause' : 'play' })}>
+            <button class="icon-btn press" aria-label={tx('Previous on Spotify')} onclick={() => control({ kind: 'previous' })}><Icon name="SkipBack" size={20} weight="fill" /></button>
+            <button class="icon-btn press play" aria-label={p.playing ? tx('Pause Spotify') : tx('Play Spotify')} onclick={() => control({ kind: p.playing ? 'pause' : 'play' })}>
               {#if p.playing}<Icon name="Pause" size={24} weight="fill" />{:else}<Icon name="Play" size={24} weight="fill" />{/if}
             </button>
-            <button class="icon-btn press" aria-label="Next on Spotify" onclick={() => control({ kind: 'next' })}><Icon name="SkipForward" size={20} weight="fill" /></button>
+            <button class="icon-btn press" aria-label={tx('Next on Spotify')} onclick={() => control({ kind: 'next' })}><Icon name="SkipForward" size={20} weight="fill" /></button>
             {#if p.volume !== null}
-              <div class="vol"><Icon name="SpeakerHigh" size={15} /><Slider label="Spotify volume" value={p.volume} max={100} wheel={5} onchange={setRemoteVolume} /></div>
+              <div class="vol"><Icon name="SpeakerHigh" size={15} /><Slider label={tx('Spotify volume')} value={p.volume} max={100} wheel={5} onchange={setRemoteVolume} /></div>
             {/if}
           </div>
           <div class="foot t-sub">
-            <span class="dev"><Icon name="SpotifyLogo" size={14} weight="fill" />Playing on {p.device}</span>
-            {#if p.url}<button class="link" onclick={() => openUrl(p.url!)}>Open in Spotify <Icon name="ArrowSquareOut" size={12} /></button>{/if}
+            <span class="dev"><Icon name="SpotifyLogo" size={14} weight="fill" />{tx('Playing on {0}', p.device)}</span>
+            {#if p.url}<button class="link" onclick={() => openUrl(p.url!)}>{tx('Open in Spotify')} <Icon name="ArrowSquareOut" size={12} /></button>{/if}
           </div>
         </div>
       </div>
     {:else}
-      <p class="t-sub">Nothing is playing. Start something in the Spotify app on any of your devices to control it here.</p>
+      <p class="t-sub">{tx('Nothing is playing. Start something in the Spotify app on any of your devices to control it here.')}</p>
     {/if}
     {#if spotify.remoteError}<p class="err">{spotify.remoteError}</p>{/if}
   </section>
@@ -83,7 +84,7 @@
   />
   {#if spotify.error}<p class="err">{spotify.error}</p>{/if}
 
-  <p class="attr t-sub"><Icon name="SpotifyLogo" size={14} weight="fill" />Playlists, songs and artwork from Spotify.</p>
+  <p class="attr t-sub"><Icon name="SpotifyLogo" size={14} weight="fill" />{tx('Playlists, songs and artwork from Spotify.')}</p>
 {/if}
 
 <style>

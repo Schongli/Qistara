@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Song list for playlists, Favorites, History, Your Top, YouTube and server songs. Manual playlists can reorder and remove.
   import Icon from './Icon.svelte'
   import Artwork from './Artwork.svelte'
@@ -30,7 +31,7 @@
 
 <div class="table" class:counts class:removable={!!onremove} role="list" data-rows>
   <VirtualList items={tracks} {rowHeight} page overscan={8}>
-    {#snippet empty()}<p class="t-sub empty">No songs here yet.</p>{/snippet}
+    {#snippet empty()}<p class="t-sub empty">{tx('No songs here yet.')}</p>{/snippet}
     {#snippet row(t: Track, i: number)}
     {@const on = queue.current?.id === t.id}
     <!-- a YouTube or server song isn't in the library: no ratings or Love (YouTube's can be saved) -->
@@ -54,23 +55,23 @@
       {#if counts}<span class="plays t-sub">{plural(counts.get(t.id) ?? 0, "play")}</span>{/if}
       {#if remote && videoId(t)}
         <span class="rate">
-          {#if SHOWS_VIDEO}<button class="watch" aria-label="Watch the video of {t.title}" title="Watch video" onclick={() => queue.play([watchTrack(t)!])}><Icon name="FilmStrip" size={15} /></button>{/if}
+          {#if SHOWS_VIDEO}<button class="watch" aria-label={tx('Watch the video of {0}', t.title)} title={tx('Watch video')} onclick={() => queue.play([watchTrack(t)!])}><Icon name="FilmStrip" size={15} /></button>{/if}
         </span>
         {@const saved = isSaved(t)}
-        <button class="heart" class:loved={saved} aria-label={saved ? 'Remove from saved songs' : 'Save'} title={saved ? 'Remove from saved songs' : 'Save'} aria-pressed={saved} onclick={() => toggleSaved(t)}>
+        <button class="heart" class:loved={saved} aria-label={saved ? tx('Remove from saved songs') : tx('Save')} title={saved ? tx('Remove from saved songs') : tx('Save')} aria-pressed={saved} onclick={() => toggleSaved(t)}>
           <Icon name="Heart" size={14} weight={saved ? 'fill' : 'regular'} />
         </button>
       {:else if remote}
         <span></span><span></span>
       {:else}
         <span class="rate"><Stars value={t.rating} onchange={(v) => rate(t, v)} /></span>
-        <button class="heart" class:loved={t.loved} aria-label={t.loved ? 'Unlove' : 'Love'} aria-pressed={t.loved} onclick={() => love(t)}>
+        <button class="heart" class:loved={t.loved} aria-label={t.loved ? tx('Unlove') : tx('Love')} aria-pressed={t.loved} onclick={() => love(t)}>
           <Icon name="Heart" size={14} weight={t.loved ? 'fill' : 'regular'} />
         </button>
       {/if}
       <span class="tm t-sub">{time(t.duration)}</span>
       {#if onremove}
-        <button class="rm" aria-label="Remove {t.title} from playlist" onclick={() => onremove([i])}><Icon name="X" size={12} weight="bold" /></button>
+        <button class="rm" aria-label={tx('Remove {0} from playlist', t.title)} onclick={() => onremove([i])}><Icon name="X" size={12} weight="bold" /></button>
       {/if}
     </div>
     {/snippet}

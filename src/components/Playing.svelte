@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Three bars that move while playing, a still icon when paused (or with reduced motion).
   let { paused }: { paused: boolean } = $props()
 </script>
 
-<span class="eq" class:paused aria-label={paused ? 'Paused' : 'Now playing'}><i></i><i></i><i></i></span>
+<span class="eq" class:paused aria-label={paused ? tx('Paused') : tx('Now playing')}><i></i><i></i><i></i></span>
 
 <style>
   .eq { display: inline-flex; align-items: flex-end; gap: 2px; width: 12px; height: 11px; }

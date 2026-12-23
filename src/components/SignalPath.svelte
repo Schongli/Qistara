@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
   import { mpv } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
@@ -13,13 +14,13 @@
 
   const t = $derived(queue.current)
   const v = $derived(signal.verdict)
-  const ch = (n?: number) => (n === 1 ? 'Mono' : n === 2 ? 'Stereo' : n ? `${n} ch` : '')
+  const ch = (n?: number) => (n === 1 ? 'Mono' : n === 2 ? 'Stereo' : n ? tx('{0} ch', n) : '')
   const fmt = (f?: string) => (f ? f.replace(/p$/, '').replace(/^s(\d+)$/, '$1-bit int').replace(/^float$/, '32-bit float').replace(/^double$/, '64-bit float').replace(/^spdif-(.+)$/, '$1 bitstream') : '')
-  const device = $derived(mpv.device === 'auto' ? 'System default device' : (mpv.devices.find((d) => d.name === mpv.device)?.description ?? mpv.device))
+  const device = $derived(mpv.device === 'auto' ? tx('System default device') : (mpv.devices.find((d) => d.name === mpv.device)?.description ?? mpv.device))
   // 24-bit FLAC decodes into a 32-bit container; say so rather than imply 32-bit audio
   const carried = (f?: string) => {
     const n = f ? bitsOf(f) : 0
-    return t?.bitDepth && n > t.bitDepth && !f!.startsWith('float') ? `${t.bitDepth}-bit in ${n}-bit int` : fmt(f)
+    return t?.bitDepth && n > t.bitDepth && !f!.startsWith('float') ? tx('{0}-bit in {1}-bit int', t.bitDepth, n) : fmt(f)
   }
 
   // below its button, or above it when the button sits low (the player bar)
@@ -38,41 +39,41 @@
 />
 
 {#if open && t}
-  <div bind:this={el} class="pop" role="dialog" aria-label="Signal path" style:left="{pos.left}px" style:top={pos.top === undefined ? null : `${pos.top}px`} style:bottom={pos.bottom === undefined ? null : `${pos.bottom}px`}>
+  <div bind:this={el} class="pop" role="dialog" aria-label={tx('Signal path')} style:left="{pos.left}px" style:top={pos.top === undefined ? null : `${pos.top}px`} style:bottom={pos.bottom === undefined ? null : `${pos.bottom}px`}>
     <div class="verdict" class:ok={v.bitPerfect}>
       {#if v.bitPerfect}<Icon name="CheckCircle" size={20} weight="fill" />{:else}<Icon name="WarningCircle" size={20} weight="fill" />{/if}
       <div>
-        <div class="vt">{v.bitPerfect ? (mpv.audioOut?.format.startsWith('spdif') ? 'Bitstream passthrough' : 'Bit-perfect') : 'Not bit-perfect'}</div>
-        <div class="vs">{v.bitPerfect ? 'Your DAC receives the exact samples in the file.' : v.issues.join(' · ')}</div>
+        <div class="vt">{v.bitPerfect ? (mpv.audioOut?.format.startsWith('spdif') ? tx('Bitstream passthrough') : tx('Bit-perfect')) : tx('Not bit-perfect')}</div>
+        <div class="vs">{v.bitPerfect ? tx('Your DAC receives the exact samples in the file.') : v.issues.join(' · ')}</div>
       </div>
     </div>
 
     <ol class="path">
       <li>
-        <span class="k">Source</span>
+        <span class="k">{tx('Source')}</span>
         <span class="val">{quality(t).detail || t.codec}{t.channels ? ` · ${ch(t.channels)}` : ''}</span>
       </li>
       <li class="arrow"><Icon name="ArrowDown" size={12} /></li>
       <li>
-        <span class="k">Decoder</span>
+        <span class="k">{tx('Decoder')}</span>
         <span class="val">{mpv.codec?.toUpperCase() ?? '—'} → {carried(mpv.audioIn?.format)}{mpv.audioIn ? ` · ${khz(mpv.audioIn.samplerate)} · ${ch(mpv.audioIn['channel-count'])}` : ''}</span>
       </li>
       <li class="arrow"><Icon name="ArrowDown" size={12} /></li>
       <li>
-        <span class="k">Processing</span>
-        <span class="val">{[mpv.af.length && 'Equalizer', !settings.bitPerfect && settings.soundCheck && 'Sound Check', Math.round(mpv.volume) !== 100 && `Volume ${Math.round(mpv.volume)}%`, mpv.speed !== 1 && `Speed ${mpv.speed}×`].filter(Boolean).join(', ') || 'None'}</span>
+        <span class="k">{tx('Processing')}</span>
+        <span class="val">{[mpv.af.length && tx('Equalizer'), !settings.bitPerfect && settings.soundCheck && tx('Sound Check'), Math.round(mpv.volume) !== 100 && tx('Volume {0}%', Math.round(mpv.volume)), mpv.speed !== 1 && tx('Speed {0}×', mpv.speed)].filter(Boolean).join(', ') || tx('None')}</span>
       </li>
       <li class="arrow"><Icon name="ArrowDown" size={12} /></li>
       <li>
-        <span class="k">Output</span>
+        <span class="k">{tx('Output')}</span>
         <span class="val">{outputLabel(mpv.ao, settings.bitPerfect, mpv.device ?? '')} · {carried(mpv.audioOut?.format)}{mpv.audioOut ? ` · ${khz(mpv.audioOut.samplerate)}` : ''}</span>
       </li>
       <li class="dev t-sub ellipsis">{device}</li>
     </ol>
     {#if !settings.bitPerfect}
-      <button class="fix" onclick={() => { settings.bitPerfect = true; open = false }}>Turn on Bit-Perfect mode</button>
+      <button class="fix" onclick={() => { settings.bitPerfect = true; open = false }}>{tx('Turn on Bit-Perfect mode')}</button>
     {:else}
-      <button class="fix ghost" onclick={() => { open = false; nav.root({ name: 'settings', tab: 'playback' }) }}>Audio Settings…</button>
+      <button class="fix ghost" onclick={() => { open = false; nav.root({ name: 'settings', tab: 'playback' }) }}>{tx('Audio Settings…')}</button>
     {/if}
   </div>
 {/if}

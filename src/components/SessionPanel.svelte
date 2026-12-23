@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Listening together, in the side pane (white on the blurred cover like lyrics and Up Next): start or join a
   // session, the invite, who's here, and the chat.
   import Icon from './Icon.svelte'
@@ -31,63 +32,63 @@
 
 <div class="sess">
   {#if !session.role}
-    <h3>Listen together</h3>
-    <p class="sub">Everyone hears the same song at the same moment, with a chat beside it. Your PC is the host: guests on your network, your VPN (Tailscale, ZeroTier) or through a forwarded port join with the invite. Your own files play for them too.</p>
-    <label class="field"><span>Your name</span><input bind:value={name} maxlength="32" placeholder="Shown to everyone" /></label>
+    <h3>{tx('Listen together')}</h3>
+    <p class="sub">{tx('Everyone hears the same song at the same moment, with a chat beside it. Your PC is the host: guests on your network, your VPN (Tailscale, ZeroTier) or through a forwarded port join with the invite. Your own files play for them too.')}</p>
+    <label class="field"><span>{tx('Your name')}</span><input bind:value={name} maxlength="32" placeholder={tx('Shown to everyone')} /></label>
 
     <div class="card">
-      <b>Host</b>
-      <label class="field"><span>Port</span><input bind:value={port} inputmode="numeric" placeholder="47800" /></label>
-      <button class="go press" disabled={session.busy} onclick={() => host(name.trim() || 'Host', Number(port) || null)}><Icon name="Users" size={15} />Start a Session</button>
-      <p class="sub small">Your system may ask to let Qistara accept connections: allow it for private networks.</p>
+      <b>{tx('Host')}</b>
+      <label class="field"><span>{tx('Port')}</span><input bind:value={port} inputmode="numeric" placeholder="47800" /></label>
+      <button class="go press" disabled={session.busy} onclick={() => host(name.trim() || 'Host', Number(port) || null)}><Icon name="Users" size={15} />{tx('Start a Session')}</button>
+      <p class="sub small">{tx('Your system may ask to let Qistara accept connections: allow it for private networks.')}</p>
     </div>
 
     <div class="card">
-      <b>Join</b>
-      <label class="field"><span>Invite</span><input bind:value={session.invited} placeholder="qistara://session/…" spellcheck="false" /></label>
-      <button class="go press" disabled={session.busy || !session.invited.trim()} onclick={() => join(session.invited, name.trim())}><Icon name="Play" size={14} weight="fill" />Join</button>
+      <b>{tx('Join')}</b>
+      <label class="field"><span>{tx('Invite')}</span><input bind:value={session.invited} placeholder="qistara://session/…" spellcheck="false" /></label>
+      <button class="go press" disabled={session.busy || !session.invited.trim()} onclick={() => join(session.invited, name.trim())}><Icon name="Play" size={14} weight="fill" />{tx('Join')}</button>
     </div>
     {#if session.error}<p class="err">{session.error}</p>{/if}
   {:else}
     <div class="top">
       <div>
-        <h3>{session.role === 'host' ? 'Your session' : `${session.host}'s session`}</h3>
-        <span class="sub">{session.guests.length} {session.guests.length === 1 ? 'guest' : 'guests'}{session.role === 'guest' ? ' · you follow the host' : ''}</span>
+        <h3>{session.role === 'host' ? tx('Your session') : tx("{0}'s session", session.host)}</h3>
+        <span class="sub">{session.guests.length} {session.guests.length === 1 ? tx('guest') : tx('guests')}{session.role === 'guest' ? tx(' · you follow the host') : ''}</span>
       </div>
-      <button class="leave press" onclick={leave}>{session.role === 'host' ? 'End' : 'Leave'}</button>
+      <button class="leave press" onclick={leave}>{session.role === 'host' ? tx('End') : tx('Leave')}</button>
     </div>
 
     {#if session.role === 'host'}
       <div class="invites">
         {#each session.invites as inv, i (inv)}
-          <button class="invite press" onclick={() => copy(i)} title="Copy">
-            <span class="code">{inv.replace(/#.*/, '#…')}</span><span class="copy">{copied === i ? 'Copied' : 'Copy'}</span>
+          <button class="invite press" onclick={() => copy(i)} title={tx('Copy')}>
+            <span class="code">{inv.replace(/#.*/, '#…')}</span><span class="copy">{copied === i ? tx('Copied') : tx('Copy')}</span>
           </button>
         {/each}
-        <p class="sub small">The part after # is the key: share the invite only with people you'd let in.</p>
+        <p class="sub small">{tx("The part after # is the key: share the invite only with people you'd let in.")}</p>
       </div>
     {/if}
 
     <div class="people">
       {#if session.role === 'guest'}<span class="who host">{session.host}</span>{/if}
       {#each session.guests as g (g.id)}
-        <span class="who">{g.name}{#if session.role === 'host'}<button class="x" aria-label="Remove {g.name}" title="Remove {g.name}" onclick={() => kick(g.id)}><Icon name="X" size={10} weight="bold" /></button>{/if}</span>
+        <span class="who">{g.name}{#if session.role === 'host'}<button class="x" aria-label={tx('Remove {0}', g.name)} title={tx('Remove {0}', g.name)} onclick={() => kick(g.id)}><Icon name="X" size={10} weight="bold" /></button>{/if}</span>
       {/each}
     </div>
     {#if session.role === 'guest' && queue.current}
-      <p class="sub now">Now: <b>{queue.current.title}</b>{queue.current.artist ? ` · ${queue.current.artist}` : ''}</p>
+      <p class="sub now">{tx('Now:')} <b>{queue.current.title}</b>{queue.current.artist ? ` · ${queue.current.artist}` : ''}</p>
     {/if}
 
     <div class="chat" bind:this={list} aria-live="polite">
       {#each session.chat as m, i (i)}
         <p class="msg" class:me={m.me}><b>{m.from}</b> <span>{m.text}</span> <time>{time(m.at)}</time></p>
       {:else}
-        <p class="sub">Say hello.</p>
+        <p class="sub">{tx('Say hello.')}</p>
       {/each}
     </div>
     <form class="say" onsubmit={(e) => (e.preventDefault(), send())}>
-      <input bind:value={text} maxlength="500" placeholder="Message" aria-label="Message" />
-      <button class="send press" aria-label="Send" disabled={!text.trim()}><Icon name="ChatCircle" size={16} weight="fill" /></button>
+      <input bind:value={text} maxlength="500" placeholder={tx('Message')} aria-label={tx('Message')} />
+      <button class="send press" aria-label={tx('Send')} disabled={!text.trim()}><Icon name="ChatCircle" size={16} weight="fill" /></button>
     </form>
   {/if}
 </div>

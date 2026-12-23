@@ -1,6 +1,7 @@
 // Translates the shown lyrics: with Google Translate's free endpoint (only the lyric lines are sent), or on this PC
 // with a downloaded language pack (mt.svelte.ts, nothing is sent), or Google first and this PC when Google is busy.
 // Results are cached per lyrics, language and engine, so a song is translated once.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import { lyr } from './lyrics.svelte'
@@ -146,9 +147,9 @@ async function run(data: Lyrics | null, on: boolean, tl: string) {
         const want = await needed(from, mozCode(tl))
         if (mine !== seq) return
         if (want?.length) tr.missing = want
-        else tr.error = "Mozilla doesn't offer a language pack between these two languages yet."
+        else tr.error = tx("Mozilla doesn't offer a language pack between these two languages yet.")
       } catch (err) {
-        if (mine === seq) tr.error = `Couldn't get the list of language packs: ${err}`
+        if (mine === seq) tr.error = tx("Couldn't get the list of language packs: {0}", err)
       }
       return
     }

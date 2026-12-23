@@ -1,6 +1,7 @@
 // YouTube: search results, pasted links and Liked Music (ytweb.rs, or yt-dlp for what it can't read) become tracks
 // whose path is ytdl://<watch url>. The streaming engine plays them (player.svelte.ts loadTrack); mpv's ytdl hook
 // with our yt-dlp plays what the engine can't.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { remoteTrack } from './radio.svelte'
 import { ytCookies } from './downloads.svelte'
@@ -75,8 +76,8 @@ async function run(title: string, cmd: string, args: Record<string, string>) {
 
 /** Searches, or opens the text as a link when it is one. */
 export const lookUp = (text: string) =>
-  /^https?:\/\//i.test(text.trim()) ? run('From your link', 'youtube_list', { url: text.trim() }) : run(`Results for “${text.trim()}”`, 'youtube_search', { query: text })
-export const likedMusic = () => run('Liked Music', 'youtube_list', { url: 'liked' })
+  /^https?:\/\//i.test(text.trim()) ? run(tx('From your link'), 'youtube_list', { url: text.trim() }) : run(tx('Results for “{0}”', text.trim()), 'youtube_search', { query: text })
+export const likedMusic = () => run(tx('Liked Music'), 'youtube_list', { url: 'liked' })
 
 // the same sign-in for playback as for search and downloads: the streaming engine's yt-dlp fallback, and mpv.rs
 // sets the hook's yt-dlp options
@@ -145,7 +146,7 @@ async function failed(t: Track, id: string, fileError: unknown) {
     failures = 0
     await cmd('stop')
   }
-  toast(`${last ? 'Stopped: couldn’t' : 'Couldn’t'} play “${t.title}”. ${why}`)
+  toast(tx(last ? 'Stopped: couldn’t play “{0}”. {1}' : 'Couldn’t play “{0}”. {1}', t.title, why))
 }
 let failures = 0 // in a row
 

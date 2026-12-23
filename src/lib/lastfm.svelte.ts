@@ -1,4 +1,5 @@
 // Last.fm and ListenBrainz: "now playing" when a song starts, a scrobble once it counts as played (stats.svelte.ts).
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import { queue } from './queue.svelte'
@@ -77,6 +78,6 @@ export async function finish() {
     lastfm.waiting = false
     lastfm.error = ''
   } catch (e) {
-    lastfm.error = `${e}. Approve Qistara on the Last.fm page first, then try again.`
+    lastfm.error = tx('{0}. Approve Qistara on the Last.fm page first, then try again.', e)
   }
 }

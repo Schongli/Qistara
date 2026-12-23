@@ -1,6 +1,8 @@
 // Qur'an mode's own words in English and Indonesian (the rest of the app is English for now). The language
 // follows the system unless Settings › Lyrics › Qur'an says otherwise.
 
+import { lang } from './i18n.svelte'
+
 export type QLang = 'en' | 'id'
 
 export const QURAN_TEXT = {
@@ -25,5 +27,5 @@ export const QURAN_TEXT = {
 } satisfies Record<QLang, Record<string, string>>
 
 /** The language Qur'an mode speaks: the setting, or the system's when it's Automatic. */
-export const quranLang = (setting: string, system = typeof navigator === 'undefined' ? 'en' : navigator.language): QLang =>
+export const quranLang = (setting: string, system: string = lang.now): QLang =>
   setting === 'id' || setting === 'en' ? setting : system.toLowerCase().startsWith('id') ? 'id' : 'en'

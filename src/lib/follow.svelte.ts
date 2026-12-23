@@ -1,5 +1,6 @@
 // Artists you follow on YT Music, kept on this computer (no account needed), and their new albums and singles. Once a
 // day each artist's page is read again, one at a time; the shelf is on Home and in YT Music.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { compare, merge, releasesOn, type Followed, type Release } from './follow'
 import { kvLoad, kvSet } from './persist'
@@ -30,10 +31,10 @@ export function toggleFollow(id: string, p: Pick<Page, 'title' | 'thumb' | 'shel
   if (follows(id)) {
     follow.artists = follow.artists.filter((a) => a.id !== id)
     follow.releases = follow.releases.filter((r) => r.from !== id)
-    toast(`You no longer follow ${p.title}.`, { label: 'Undo', run: () => (Object.assign(follow, before), save()) })
+    toast(tx('You no longer follow {0}.', p.title), { label: tx('Undo'), run: () => (Object.assign(follow, before), save()) })
   } else {
     follow.artists = [...follow.artists, { id, name: p.title, thumb: p.thumb, known: releasesOn(p as Page).map((i) => i.id) }]
-    toast(`Following ${p.title}. New albums and singles show up on Home.`)
+    toast(tx('Following {0}. New albums and singles show up on Home.', p.title))
   }
   save()
 }
@@ -61,10 +62,10 @@ async function check() {
   follow.releases = merge($state.snapshot(follow.releases) as Release[], fresh, Date.now())
   save()
   if (failed < 3) kvSet('ytFollowChecked', Date.now())
-  if (fresh.length) toast(fresh.length === 1 ? `New from ${fresh[0].item.artists[0]?.name}: ${fresh[0].item.title}` : `${fresh.length} new releases from artists you follow.`)
+  if (fresh.length) toast(fresh.length === 1 ? tx('New from {0}: {1}', fresh[0].item.artists[0]?.name, fresh[0].item.title) : tx('{0} new releases from artists you follow.', fresh.length))
 }
 
 export const newReleases = (): Item[] => follow.releases.map(({ item }) => ({ ...item, subtitle: [item.artists[0]?.name, item.subtitle].filter(Boolean).join(' · ') }))
 /** The followed artists as cards. */
 export const followed = (): Item[] =>
-  follow.artists.map((a) => ({ kind: 'artist', id: a.id, title: a.name, subtitle: 'Artist', artists: [], album: null, duration: null, thumb: a.thumb }))
+  follow.artists.map((a) => ({ kind: 'artist', id: a.id, title: a.name, subtitle: tx('Artist'), artists: [], album: null, duration: null, thumb: a.thumb }))

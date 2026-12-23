@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // "Music Video…" on a song: link a video to it, from YouTube (a pasted link or a search) or from your library.
   // The song keeps playing from its own file; the video shows over it (musicvideo.svelte.ts).
   import { invoke } from '@tauri-apps/api/core'
@@ -42,25 +43,24 @@
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mv-title" tabindex="-1" bind:this={sheet} onkeydown={(e) => e.key === 'Escape' && onclose()}>
-  <h2 class="t-h2" id="mv-title">Music Video</h2>
+  <h2 class="t-h2" id="mv-title">{tx('Music Video')}</h2>
   <p class="t-sub">
-    For “{track.title}”. The song plays from your own file, as it always does, and the video shows over it without its
-    own sound. Set the sync in the video's controls if it starts earlier or later.
+    {tx("For “{0}”. The song plays from your own file, as it always does, and the video shows over it without its own sound. Set the sync in the video's controls if it starts earlier or later.", track.title)}
   </p>
 
   {#if link}
     <div class="now">
-      <span>Linked: {link.yt ? 'a YouTube video' : (lib.byId.get(link.video ?? 0)?.title ?? 'a video no longer in your library')}{link.offset ? ` · sync ${link.offset > 0 ? '+' : ''}${link.offset} s` : ''}</span>
-      <button class="btn press" onclick={() => { setLink(track, null); onclose() }}>Remove</button>
+      <span>{tx('Linked: {0}{1}', link.yt ? tx('a YouTube video') : (lib.byId.get(link.video ?? 0)?.title ?? tx('a video no longer in your library')), link.offset ? ` · sync ${link.offset > 0 ? '+' : ''}${link.offset} s` : '')}</span>
+      <button class="btn press" onclick={() => { setLink(track, null); onclose() }}>{tx('Remove')}</button>
     </div>
   {/if}
 
-  <h3>From YouTube</h3>
+  <h3>{tx('From YouTube')}</h3>
   <div class="row">
-    <input class="field" placeholder="Paste a YouTube link" aria-label="YouTube link" bind:value={pasted} onkeydown={(e) => e.key === 'Enter' && pastedId && pick({ yt: pastedId })} />
-    <button class="btn primary press" disabled={!pastedId} onclick={() => pastedId && pick({ yt: pastedId })}>Use Link</button>
+    <input class="field" placeholder={tx('Paste a YouTube link')} aria-label={tx('YouTube link')} bind:value={pasted} onkeydown={(e) => e.key === 'Enter' && pastedId && pick({ yt: pastedId })} />
+    <button class="btn primary press" disabled={!pastedId} onclick={() => pastedId && pick({ yt: pastedId })}>{tx('Use Link')}</button>
   </div>
-  <button class="btn press find" disabled={busy} onclick={find}>{busy ? 'Searching…' : `Find “${track.title}” on YouTube`}</button>
+  <button class="btn press find" disabled={busy} onclick={find}>{busy ? tx('Searching…') : tx('Find “{0}” on YouTube', track.title)}</button>
   {#if error}<p class="t-sub bad">{error}</p>{/if}
   {#if found}
     <div class="list">
@@ -70,15 +70,15 @@
           <span class="txt"><span class="ellipsis">{v.title}</span><span class="t-sub ellipsis">{v.channel}{v.duration ? ` · ${time(v.duration)}` : ''}</span></span>
         </button>
       {:else}
-        <p class="t-sub">Nothing found.</p>
+        <p class="t-sub">{tx('Nothing found.')}</p>
       {/each}
     </div>
   {/if}
 
   {#if lib.videos.length}
-    <h3>From your videos</h3>
-    <select aria-label="A video from your library" onchange={(e) => e.currentTarget.value && pick({ video: Number(e.currentTarget.value) })}>
-      <option value="">Choose a video…</option>
+    <h3>{tx('From your videos')}</h3>
+    <select aria-label={tx('A video from your library')} onchange={(e) => e.currentTarget.value && pick({ video: Number(e.currentTarget.value) })}>
+      <option value="">{tx('Choose a video…')}</option>
       {#each lib.videos as v (v.id)}<option value={v.id}>{v.title}</option>{/each}
     </select>
   {/if}

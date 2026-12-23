@@ -1,4 +1,5 @@
 // Downloads with yt-dlp (ytdlp.rs): the tools, and this session's jobs with their progress.
+import { tx } from './i18n.svelte'
 import { isUnder } from './paths'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -19,7 +20,7 @@ export const AUDIO_Q: { id: AudioQ; label: string; hint: string }[] = [
   { id: 'mp3-192', label: 'MP3 192', hint: 'Converted to MP3 at 192 kbps.' },
   { id: 'mp3-128', label: 'MP3 128', hint: 'Converted to MP3 at 128 kbps: small files.' },
 ]
-export const videoLabel = (q: VideoQ) => (q === 'best' ? 'Best' : `${q}p`)
+export const videoLabel = (q: VideoQ) => (q === 'best' ? tx('Best') : `${q}p`)
 export const needsFfmpeg = (c: Choice) => c.kind === 'audio' && c.quality.startsWith('mp3')
 /** The choice saved in Settings, which quick downloads use too. */
 export const savedChoice = (): Choice =>
@@ -27,8 +28,8 @@ export const savedChoice = (): Choice =>
 /** "1080p MKV", "MP3 320 kbps", "Original audio": the Download button's summary. */
 export function choiceLabel(c: Choice, ffmpeg: boolean): string {
   if (c.kind === 'video') return `${videoLabel(c.quality)} ${ffmpeg ? 'MKV' : 'video'}`
-  if (c.quality === 'original') return 'Original audio'
-  if (c.quality === 'm4a') return 'M4A audio'
+  if (c.quality === 'original') return tx('Original audio')
+  if (c.quality === 'm4a') return tx('M4A audio')
   return `MP3 ${c.quality.slice(4)} kbps`
 }
 
@@ -156,7 +157,7 @@ export const clearFinished = () => (dl.jobs = dl.jobs.filter((j) => j.status ===
 /** "Download" from a track's menu: the format and quality last chosen in Downloads, into its folder. */
 export async function quickDownload(urls: string[]) {
   await add(urls, savedChoice(), await downloadFolder(), settings.downloadToLibrary)
-  toast(dl.error || (urls.length > 1 ? `Downloading ${urls.length} songs…` : 'Downloading…'))
+  toast(dl.error || (urls.length > 1 ? tx('Downloading {0} songs…', urls.length) : tx('Downloading…')))
 }
 
 /** Settings › YouTube sign-in, as ytdlp.rs takes it. */

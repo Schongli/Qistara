@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // A search field over a short list, driven from the keyboard: Quick Search and Add to Playlist.
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
@@ -89,7 +90,7 @@
         </div>
       {/each}
     {:else}
-      <p class="t-sub none">Nothing found.</p>
+      <p class="t-sub none">{tx('Nothing found.')}</p>
     {/each}
   </div>
   <div class="hint t-sub">{hint}</div>

@@ -54,15 +54,16 @@
 </script>
 
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Logo from './Logo.svelte'
   const shown = (it: Item) => !settings.hiddenNav.includes(it.id) && (!it.when || it.when())
 
   const newMenu = (e: MouseEvent) =>
     openMenu(e, [
-      { label: 'New Playlist', action: newPlaylist, keys: 'Ctrl+N' },
-      { label: 'New Smart Playlist…', action: () => (ui.editor = { name: 'New Smart Playlist' }) },
+      { label: tx('New Playlist'), action: newPlaylist, keys: 'Ctrl+N' },
+      { label: tx('New Smart Playlist…'), action: () => (ui.editor = { name: tx('New Smart Playlist') }) },
       'sep',
-      { label: 'Import Playlist (M3U)…', action: importPlaylist },
+      { label: tx('Import Playlist (M3U)…'), action: importPlaylist },
     ])
   // album pages belong to the Albums destination, YT Music's pages and its Links & Videos view to YT Music
   const section = $derived(nav.route.name === 'album' ? 'albums' : /^(ytm|youtube)/.test(nav.route.name) ? 'ytm' : nav.route.name)
@@ -110,7 +111,7 @@
   </button>
 {/snippet}
 
-<nav class="side" class:open={ui.drawer} aria-label="Library">
+<nav class="side" class:open={ui.drawer} aria-label={tx('Library')}>
   <div class="brand" data-tauri-drag-region>
     <Logo size={22} />
     <span data-tauri-drag-region>Qistara</span>
@@ -122,13 +123,13 @@
       {#if items.length}
         {#if g.group}
           <button class="head press" aria-expanded={!closed[g.group]} onclick={() => (closed[g.group] = !closed[g.group])}>
-            {g.group}<span class="caret" class:shut={closed[g.group]}><Icon name="CaretDown" size={10} weight="bold" /></span>
+            {tx(g.group)}<span class="caret" class:shut={closed[g.group]}><Icon name="CaretDown" size={10} weight="bold" /></span>
           </button>
         {/if}
         {#if !closed[g.group]}
           {#each items as it (it.id)}
-            <button class="item press" class:sel={selected(it.route)} title={it.label} aria-label={it.label} onclick={() => (nav.root(it.route), it.id === 'search' && ui.search++)}>
-              <span class="ic"><Icon name={it.icon} size={17} /></span>{it.label}
+            <button class="item press" class:sel={selected(it.route)} title={tx(it.label)} aria-label={tx(it.label)} onclick={() => (nav.root(it.route), it.id === 'search' && ui.search++)}>
+              <span class="ic"><Icon name={it.icon} size={17} /></span>{tx(it.label)}
             </button>
           {/each}
         {/if}
@@ -137,9 +138,9 @@
 
     <div class="head row">
       <button class="press grow" aria-expanded={!closed.Playlists} onclick={() => (closed.Playlists = !closed.Playlists)}>
-        Playlists<span class="caret" class:shut={closed.Playlists}><Icon name="CaretDown" size={10} weight="bold" /></span>
+        {tx('Playlists')}<span class="caret" class:shut={closed.Playlists}><Icon name="CaretDown" size={10} weight="bold" /></span>
       </button>
-      <button class="add" aria-label="New playlist" onclick={newMenu}><Icon name="Plus" size={12} weight="bold" /></button>
+      <button class="add" aria-label={tx('New playlist')} onclick={newMenu}><Icon name="Plus" size={12} weight="bold" /></button>
     </div>
     {#if !closed.Playlists}
       {#each tree as f (f.folder || f.lists[0].id)}
@@ -161,7 +162,7 @@
     {/if}
 
     {#if pins.items.length}
-      <div class="head">Pinned</div>
+      <div class="head">{tx('Pinned')}</div>
       {#each pins.items as p (p.key)}
         <button
           class="pin press"
@@ -173,7 +174,7 @@
           }}
         >
           <Artwork art={p.art} size="34px" radius="5px" shadow={false} />
-          <span class="pt"><span class="ellipsis">{p.title}</span><span class="t-sub">Album</span></span>
+          <span class="pt"><span class="ellipsis">{p.title}</span><span class="t-sub">{tx('Album')}</span></span>
         </button>
       {/each}
     {/if}
@@ -181,13 +182,13 @@
 
   {#if lib.scan}
     <div class="scan" aria-live="polite">
-      <div class="t-sub">Scanning {lib.scan.done.toLocaleString()} of {lib.scan.total.toLocaleString()}</div>
+      <div class="t-sub">{tx('Scanning {0} of {1}', lib.scan.done.toLocaleString(), lib.scan.total.toLocaleString())}</div>
       <div class="bar"><div style:width="{(lib.scan.done / Math.max(1, lib.scan.total)) * 100}%"></div></div>
     </div>
   {/if}
   <div class="foot">
-    <button class="item press" onclick={openFiles} title={shownKeys('Ctrl+O')}><span class="ic"><Icon name="FolderOpen" size={17} /></span>Open File…</button>
-    <button class="item press" class:sel={section === 'settings'} onclick={() => nav.root({ name: 'settings' })}><span class="ic"><Icon name="Gear" size={17} /></span>Settings</button>
+    <button class="item press" onclick={openFiles} title={shownKeys('Ctrl+O')}><span class="ic"><Icon name="FolderOpen" size={17} /></span>{tx('Open File…')}</button>
+    <button class="item press" class:sel={section === 'settings'} onclick={() => nav.root({ name: 'settings' })}><span class="ic"><Icon name="Gear" size={17} /></span>{tx('Settings')}</button>
   </div>
 </nav>
 

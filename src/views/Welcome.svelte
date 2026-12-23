@@ -1,22 +1,23 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { nav } from '../lib/nav.svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import Icon from '../components/Icon.svelte'
   import { addFolder } from '../lib/library.svelte'
 
   async function pick() {
-    const dir = await open({ directory: true, multiple: false, title: 'Choose your music folder' })
+    const dir = await open({ directory: true, multiple: false, title: tx('Choose your music folder') })
     if (typeof dir === 'string') await addFolder(dir)
   }
 </script>
 
 <div class="welcome">
   <img class="mark" src="/favicon.svg" alt="" width="84" height="84" />
-  <h1 class="t-title">Your music, in true balance.</h1>
-  <p class="t-sub">Add the folder where your music and videos live. Qistara plays FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Opus and nearly every video format, and sends lossless audio to your DAC bit-perfect, in exclusive mode. Your Navidrome server, YouTube Music and playlists from Spotify, Apple Music and Tidal join it from Providers.</p>
+  <h1 class="t-title">{tx('Your music, in true balance.')}</h1>
+  <p class="t-sub">{tx('Add the folder where your music and videos live. Qistara plays FLAC, ALAC, WAV, AIFF, APE, WavPack, MP3, AAC, Opus and nearly every video format, and sends lossless audio to your DAC bit-perfect, in exclusive mode. Your Navidrome server, YouTube Music and playlists from Spotify, Apple Music and Tidal join it from Providers.')}</p>
   <div class="start">
-    <button class="btn primary press" onclick={pick}><Icon name="FolderSimplePlus" size={16} />Add Music Folder…</button>
-    <button class="btn press" onclick={() => nav.root({ name: 'ytm' })}><Icon name="YoutubeLogo" size={16} />Just Stream: YT Music</button>
+    <button class="btn primary press" onclick={pick}><Icon name="FolderSimplePlus" size={16} />{tx('Add Music Folder…')}</button>
+    <button class="btn press" onclick={() => nav.root({ name: 'ytm' })}><Icon name="YoutubeLogo" size={16} />{tx('Just Stream: YT Music')}</button>
   </div>
 </div>
 

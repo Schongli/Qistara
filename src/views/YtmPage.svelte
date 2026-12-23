@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // A YT Music album, playlist or artist: the header with Play, Shuffle and Radio, the songs, then the shelves.
   import Icon from '../components/Icon.svelte'
   import Artwork from '../components/Artwork.svelte'
@@ -37,12 +38,12 @@
   <p class="err">{err}</p>
 {:else if !p}
   <div class="wait"><span class="skel"></span></div>
-  <Skeleton rows={8} label="Loading {LABEL[kind].toLowerCase()}" />
+  <Skeleton rows={8} label={tx('Loading {0}', LABEL[kind].toLowerCase())} />
 {:else}
   <header class="hero" class:artist={kind === 'artist'}>
     <Artwork art={p.thumb} size="200px" radius={kind === 'artist' ? '50%' : undefined} />
     <div class="meta">
-      <span class="kind">{LABEL[kind]}</span>
+      <span class="kind">{tx(LABEL[kind])}</span>
       <h1 class="t-title">{p.title}</h1>
       {#if p.artists.length && kind !== 'artist'}
         <div class="by">
@@ -51,23 +52,23 @@
       {/if}
       {#if p.subtitle}<div class="t-sub">{p.subtitle}</div>{/if}
       <div class="acts">
-        <button class="btn primary press" disabled={!tracks.length} onclick={() => play()}><Icon name="Play" size={15} weight="fill" />Play</button>
-        <button class="btn press" disabled={!tracks.length} onclick={() => play(true)}><Icon name="Shuffle" size={15} />Shuffle</button>
-        {#if tracks.length}<button class="btn press" onclick={() => startRadio(tracks[0])}><Icon name="Radio" size={15} />Radio</button>{/if}
+        <button class="btn primary press" disabled={!tracks.length} onclick={() => play()}><Icon name="Play" size={15} weight="fill" />{tx('Play')}</button>
+        <button class="btn press" disabled={!tracks.length} onclick={() => play(true)}><Icon name="Shuffle" size={15} />{tx('Shuffle')}</button>
+        {#if tracks.length}<button class="btn press" onclick={() => startRadio(tracks[0])}><Icon name="Radio" size={15} />{tx('Radio')}</button>{/if}
         {#if kind === 'artist'}
           {@const on = follows(id)}
-          <button class="btn press" aria-pressed={on} title={on ? 'Stop following' : 'See new albums and singles on Home'} onclick={() => p && toggleFollow(id, p)}><Icon name={on ? 'Check' : 'Plus'} size={14} weight="bold" />{on ? 'Following' : 'Follow'}</button>
+          <button class="btn press" aria-pressed={on} title={on ? tx('Stop following') : tx('See new albums and singles on Home')} onclick={() => p && toggleFollow(id, p)}><Icon name={on ? 'Check' : 'Plus'} size={14} weight="bold" />{on ? tx('Following') : tx('Follow')}</button>
         {/if}
-        <button class="btn press" aria-label="More" title="More" onclick={(e) => p && openMenu(e, ytmMenu({ kind, id, title: p.title, subtitle: p.subtitle, artists: p.artists, album: null, duration: null, thumb: p.thumb }, openItem))}><Icon name="DotsThree" size={18} weight="bold" /></button>
+        <button class="btn press" aria-label={tx('More')} title={tx('More')} onclick={(e) => p && openMenu(e, ytmMenu({ kind, id, title: p.title, subtitle: p.subtitle, artists: p.artists, album: null, duration: null, thumb: p.thumb }, openItem))}><Icon name="DotsThree" size={18} weight="bold" /></button>
       </div>
     </div>
   </header>
 
   {#if tracks.length}
     <section>
-      {#if kind === 'artist'}<h2 class="t-h2">Top songs</h2>{/if}
+      {#if kind === 'artist'}<h2 class="t-h2">{tx('Top songs')}</h2>{/if}
       <TrackTable {tracks} />
-      {#if p.more}{#key p.more}<div use:seen={more}><Skeleton rows={4} label="Loading more songs" /></div>{/key}{/if}
+      {#if p.more}{#key p.more}<div use:seen={more}><Skeleton rows={4} label={tx('Loading more songs')} /></div>{/key}{/if}
     </section>
   {/if}
   {#each p.shelves as s, n (n + s.title)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import Artwork from '../components/Artwork.svelte'
   import type { Album } from '../lib/library.svelte'
@@ -15,10 +16,10 @@
   {#each albums as a (a.key)}
     <div class="tile" data-key={a.key} oncontextmenu={(e) => openMenu(e, trackMenu(a.tracks, { album: a }))} role="listitem">
       <div class="cover">
-        <button class="open press" aria-label="Open {a.title}" onclick={() => nav.go({ name: 'album', key: a.key })}>
+        <button class="open press" aria-label={tx('Open {0}', a.title)} onclick={() => nav.go({ name: 'album', key: a.key })}>
           <Artwork art={a.art} />
         </button>
-        <button class="play press" aria-label="Play {a.title}" onclick={() => queue.play(a.tracks)}><Icon name="Play" size={16} weight="fill" /></button>
+        <button class="play press" aria-label={tx('Play {0}', a.title)} onclick={() => queue.play(a.tracks)}><Icon name="Play" size={16} weight="fill" /></button>
       </div>
       <button class="name ellipsis" onclick={() => nav.go({ name: 'album', key: a.key })}>{a.title}</button>
       {#if showArtist}

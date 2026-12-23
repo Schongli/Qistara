@@ -1,5 +1,6 @@
 // Qistara beyond its window (desktop.rs): files and invites opened from outside, and the tray icon that keeps the music
 // playing once the window is closed.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { exitMini } from './mini'
@@ -23,7 +24,7 @@ export async function takeOpened() {
     ui.nowPlaying = false
     session.invited = invite
     ui.panel = 'session'
-    if (session.role) toast('Leave this session first to join another one.')
+    if (session.role) toast(tx('Leave this session first to join another one.'))
   }
   if (files.length) await playPaths(files)
 }
@@ -33,7 +34,7 @@ if (TRAY) {
   settingsLoaded.then(() =>
     $effect.root(() => {
       $effect(() => {
-        const labels = settings.closeToTray ? { play: 'Play / Pause', next: 'Next', previous: 'Previous', show: 'Show Qistara', quit: 'Quit Qistara' } : null
+        const labels = settings.closeToTray ? { play: tx('Play / Pause'), next: tx('Next'), previous: tx('Previous'), show: tx('Show Qistara'), quit: tx('Quit Qistara') } : null
         invoke('tray_set', { labels }).catch((e) => toast(`Couldn’t add the tray icon: ${e}`))
       })
     }),

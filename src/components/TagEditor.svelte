@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Get Info: edit tags for one or many songs. Fields that differ show "Mixed" and stay as they are
   // unless you type in them. MusicBrainz fills album fields, per-track titles/numbers and artwork.
   import { untrack } from 'svelte'
@@ -41,7 +42,7 @@
   let errors = $state<string[]>([])
 
   async function chooseImage() {
-    const f = await open({ multiple: false, filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png'] }] })
+    const f = await open({ multiple: false, filters: [{ name: tx('Images'), extensions: ['jpg', 'jpeg', 'png'] }] })
     if (typeof f !== 'string') return
     try {
       cover = await invoke<string>('stage_image', { path: f })
@@ -53,16 +54,16 @@
   let results = $state<Release[]>([])
   let looking = $state('')
   async function lookup() {
-    looking = 'Searching MusicBrainz…'
+    looking = tx('Searching MusicBrainz…')
     try {
       results = await searchReleases(values.album || files[0].album, values.albumArtist || values.artist || files[0].artist)
-      looking = results.length ? '' : 'No releases found. Edit the album or artist name and search again.'
+      looking = results.length ? '' : tx('No releases found. Edit the album or artist name and search again.')
     } catch (e) {
       looking = String(e)
     }
   }
   async function pick(r: Release) {
-    looking = `Loading “${r.title}”…`
+    looking = tx('Loading “{0}”…', r.title)
     try {
       const d = await release(r.id)
       const set = (f: F, v: string) => v && ((values[f] = v), touch(f))
@@ -75,9 +76,9 @@
       // one song: into the fields, to be reviewed like the rest
       if (single) for (const [f, v] of Object.entries(found[0])) set(f as F, v)
       else perTrack = Object.fromEntries(files.map((t, i) => [t.path, found[i]]))
-      looking = `Matched ${plural(m.filter(Boolean).length, 'track')}. Fetching artwork…`
+      looking = tx('Matched {0}. Fetching artwork…', plural(m.filter(Boolean).length, 'track'))
       cover = await invoke<string>('fetch_cover', { url: coverUrl(r.id) }).catch(() => cover)
-      looking = `Applied “${d.title}”. Review, then Save.`
+      looking = tx('Applied “{0}”. Review, then Save.', d.title)
       tab = 'details'
     } catch (e) {
       looking = String(e)
@@ -102,19 +103,19 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label="Get info" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<div class="sheet" role="dialog" aria-modal="true" aria-label={tx('Get info')} tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onclose()}>
   <header>
     <span class="cov">
       {#if cover}<Artwork art={null} src={convertFileSrc(cover)} size="56px" radius="6px" />{:else}<Artwork art={cover === '' ? null : files[0].art} size="56px" radius="6px" />{/if}
     </span>
     <div class="ttl">
       <div class="t-h2 ellipsis">{single ? files[0].title : `${plural(files.length, 'song')}`}</div>
-      <div class="t-sub ellipsis">{single ? `${files[0].artist} — ${files[0].album}` : values.album || 'Multiple albums'}</div>
+      <div class="t-sub ellipsis">{single ? `${files[0].artist} — ${files[0].album}` : values.album || tx('Multiple albums')}</div>
     </div>
   </header>
   <div class="tabs" role="tablist">
     {#each [['details', 'Details'], ['artwork', 'Artwork'], ['lookup', 'MusicBrainz'], ['file', 'File']] as [k, label] (k)}
-      <button role="tab" aria-selected={tab === k} class:sel={tab === k} onclick={() => { tab = k as typeof tab; if (k === 'lookup' && !results.length && !looking) lookup() }}>{label}</button>
+      <button role="tab" aria-selected={tab === k} class:sel={tab === k} onclick={() => { tab = k as typeof tab; if (k === 'lookup' && !results.length && !looking) lookup() }}>{tx(label)}</button>
     {/each}
   </div>
 
@@ -123,29 +124,29 @@
       <div class="grid">
         {#each shown as [f, label] (f)}
           <label class:short={f === 'year' || f === 'track' || f === 'disc'}>
-            <span>{label}</span>
+            <span>{tx(label)}</span>
             <input
               bind:value={values[f]}
-              placeholder={mixed[f] && !dirty.includes(f) ? 'Mixed' : ''}
+              placeholder={mixed[f] && !dirty.includes(f) ? tx('Mixed') : ''}
               inputmode={f === 'year' || f === 'track' || f === 'disc' ? 'numeric' : 'text'}
               oninput={() => typed(f)}
             />
           </label>
         {/each}
       </div>
-      {#if Object.keys(perTrack).length}<p class="t-sub">Titles and track numbers come from MusicBrainz for each song.</p>{/if}
+      {#if Object.keys(perTrack).length}<p class="t-sub">{tx('Titles and track numbers come from MusicBrainz for each song.')}</p>{/if}
     {:else if tab === 'artwork'}
       <div class="art">
         {#if cover}<Artwork art={null} src={convertFileSrc(cover)} size="220px" />{:else if cover === ''}<Artwork art={null} size="220px" />{:else}<Artwork art={files[0].art} size="220px" />{/if}
         <div class="col">
-          <button class="btn press" onclick={chooseImage}>Choose Image…</button>
-          <button class="btn press" onclick={() => (cover = '')}>Remove Artwork</button>
-          <p class="t-sub">The image is embedded in every selected file as the front cover.</p>
+          <button class="btn press" onclick={chooseImage}>{tx('Choose Image…')}</button>
+          <button class="btn press" onclick={() => (cover = '')}>{tx('Remove Artwork')}</button>
+          <p class="t-sub">{tx('The image is embedded in every selected file as the front cover.')}</p>
         </div>
       </div>
     {:else if tab === 'lookup'}
       <div class="lookup">
-        <button class="btn press" onclick={lookup}><Icon name="MagnifyingGlass" size={14} />Search “{values.album || files[0].album}”</button>
+        <button class="btn press" onclick={lookup}><Icon name="MagnifyingGlass" size={14} />{tx('Search “{0}”', values.album || files[0].album)}</button>
         {#if looking}<p class="t-sub">{looking}</p>{/if}
         <div class="results">
           {#each results as r (r.id)}
@@ -155,15 +156,15 @@
             </button>
           {/each}
         </div>
-        <p class="t-sub credit">Data from MusicBrainz and the Cover Art Archive.</p>
+        <p class="t-sub credit">{tx('Data from MusicBrainz and the Cover Art Archive.')}</p>
       </div>
     {:else}
       <dl>
         {#each files.slice(0, 1) as t (t.id)}
-          <dt>Path</dt><dd class="path">{t.path}</dd>
-          <dt>Format</dt><dd>{q.detail || t.codec}{t.channels ? ` · ${t.channels} ch` : ''}</dd>
-          <dt>Duration</dt><dd>{time(t.duration)}</dd>
-          <dt>Plays</dt><dd>{t.plays} · {t.skips} skips</dd>
+          <dt>{tx('Path')}</dt><dd class="path">{t.path}</dd>
+          <dt>{tx('Format')}</dt><dd>{q.detail || t.codec}{t.channels ? tx(' · {0} ch', t.channels) : ''}</dd>
+          <dt>{tx('Duration')}</dt><dd>{time(t.duration)}</dd>
+          <dt>{tx('Plays')}</dt><dd>{tx('{0} · {1} skips', t.plays, t.skips)}</dd>
         {/each}
       </dl>
     {/if}
@@ -173,9 +174,9 @@
     <div class="errors" role="alert">{#each errors as e, i (i)}<div>{e}</div>{/each}</div>
   {/if}
   <footer>
-    <span class="t-sub">Files are written safely: if anything fails, the original stays as it was.</span>
-    <button class="btn press" onclick={onclose}>Cancel</button>
-    <button class="btn primary press" onclick={save} disabled={busy || !changes}>{busy ? 'Saving…' : 'Save'}</button>
+    <span class="t-sub">{tx('Files are written safely: if anything fails, the original stays as it was.')}</span>
+    <button class="btn press" onclick={onclose}>{tx('Cancel')}</button>
+    <button class="btn primary press" onclick={save} disabled={busy || !changes}>{busy ? tx('Saving…') : tx('Save')}</button>
   </footer>
 </div>
 

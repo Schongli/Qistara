@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // YT Music's search field: suggestions while you type, and what you searched for lately when it's empty.
   import Icon from './Icon.svelte'
   import Artwork from './Artwork.svelte'
@@ -56,14 +57,14 @@
 <form class="search" bind:this={el} onsubmit={(e) => (e.preventDefault(), go())} onfocusout={(e) => !el.contains(e.relatedTarget as Node) && (open = false)}>
   <Icon name="MagnifyingGlass" size={15} />
   <input
-    bind:value={q} type="search" placeholder="Songs, albums, artists, playlists" aria-label="Search YT Music" spellcheck="false" autocomplete="off"
+    bind:value={q} type="search" placeholder={tx('Songs, albums, artists, playlists')} aria-label={tx('Search YT Music')} spellcheck="false" autocomplete="off"
     role="combobox" aria-expanded={shown} aria-controls="ytm-suggest" aria-autocomplete="list" aria-activedescendant={shown && at >= 0 ? `ytm-s${at}` : undefined}
     oninput={typing} onfocus={() => (open = true)} onclick={() => (open = true)} onkeydown={key}
   />
-  {#if busy}<span class="t-sub" role="status">Searching…</span>{/if}
+  {#if busy}<span class="t-sub" role="status">{tx('Searching…')}</span>{/if}
   {#if shown}
     <!-- pointerdown keeps the focus in the field, so the list doesn't close before the click lands -->
-    <div class="list" id="ytm-suggest" role="listbox" aria-label={typed ? 'Suggestions' : 'Recent searches'} tabindex="-1" onpointerdown={(e) => e.preventDefault()}>
+    <div class="list" id="ytm-suggest" role="listbox" aria-label={typed ? tx('Suggestions') : tx('Recent searches')} tabindex="-1" onpointerdown={(e) => e.preventDefault()}>
       {#each options as o, i (i)}
         <div class="opt" class:on={i === at} class:item={!!o.item} id="ytm-s{i}" role="option" aria-selected={i === at} tabindex="-1" onpointerenter={() => (at = i)} onclick={() => choose(o)} onkeydown={key}>
           {#if o.item}
@@ -73,7 +74,7 @@
             <span class="ic"><Icon name={o.recent ? 'ClockCounterClockwise' : 'MagnifyingGlass'} size={14} /></span>
             <span class="txt ellipsis">{o.text}</span>
             {#if o.recent}
-              <button type="button" class="rm" tabindex="-1" aria-label="Forget “{o.text}”" onclick={(e) => (e.stopPropagation(), remember(o.text, false))}><Icon name="X" size={11} weight="bold" /></button>
+              <button type="button" class="rm" tabindex="-1" aria-label={tx('Forget “{0}”', o.text)} onclick={(e) => (e.stopPropagation(), remember(o.text, false))}><Icon name="X" size={11} weight="bold" /></button>
             {/if}
           {/if}
         </div>

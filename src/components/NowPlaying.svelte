@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { OS } from '../lib/os'
   import { Spring } from 'svelte/motion'
   import { untrack } from 'svelte'
@@ -83,7 +84,7 @@
     class="sheet"
     role="dialog"
     aria-modal="true"
-    aria-label="Now Playing"
+    aria-label={tx('Now Playing')}
     tabindex="-1"
     style:transform="translateY({Math.max(-40, y.current)}px)"
     onpointerdown={down}
@@ -94,7 +95,7 @@
     <div class="backdrop" aria-hidden="true">
       {#if cover}<img src={cover} alt="" />{/if}
     </div>
-    <button class="close icon-btn press" class:mac={OS === 'macos'} aria-label="Close Now Playing" onclick={() => (ui.nowPlaying = false)}><Icon name="CaretDown" size={20} weight="bold" /></button>
+    <button class="close icon-btn press" class:mac={OS === 'macos'} aria-label={tx('Close Now Playing')} onclick={() => (ui.nowPlaying = false)}><Icon name="CaretDown" size={20} weight="bold" /></button>
 
     <div class="stage" class:with-side={ui.lyrics || ui.queue}>
       <div class="player">
@@ -106,7 +107,7 @@
           <div class="artist ellipsis">{t.artist}{t.album ? ` — ${t.album}` : ''}</div>
         </div>
         <div class="scrub">
-          <Slider label="Seek" value={mpv.time} max={duration} tip={time} onchange={seek} />
+          <Slider label={tx('Seek')} value={mpv.time} max={duration} tip={time} onchange={seek} />
           <div class="times">
             <span>{time(mpv.time)}</span>
             {#if q?.badge}<span class="badge light" title={q.detail}>{q.badge}</span>{/if}
@@ -114,31 +115,31 @@
           </div>
         </div>
         <div class="transport">
-          <button class="icon-btn press" class:on={queue.shuffle} aria-label="Shuffle" onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={18} weight="bold" /></button>
-          <button class="icon-btn press big" aria-label="Previous" onclick={() => queue.prev()}><Icon name="SkipBack" size={30} weight="fill" /></button>
-          <button class="icon-btn press big play ring" class:loading={mpv.loading} aria-busy={mpv.loading} aria-label={playing() ? 'Pause' : 'Play'} onclick={togglePause}>
+          <button class="icon-btn press" class:on={queue.shuffle} aria-label={tx('Shuffle')} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={18} weight="bold" /></button>
+          <button class="icon-btn press big" aria-label={tx('Previous')} onclick={() => queue.prev()}><Icon name="SkipBack" size={30} weight="fill" /></button>
+          <button class="icon-btn press big play ring" class:loading={mpv.loading} aria-busy={mpv.loading} aria-label={playing() ? tx('Pause') : tx('Play')} onclick={togglePause}>
             {#if !playing()}<Icon name="Play" size={42} weight="fill" />{:else}<Icon name="Pause" size={42} weight="fill" />{/if}
           </button>
-          <button class="icon-btn press big" aria-label="Next" onclick={() => queue.next()}><Icon name="SkipForward" size={30} weight="fill" /></button>
-          <button class="icon-btn press" class:on={queue.repeat !== 'off'} aria-label="Repeat {queue.repeat}" onclick={() => queue.cycleRepeat()}>
+          <button class="icon-btn press big" aria-label={tx('Next')} onclick={() => queue.next()}><Icon name="SkipForward" size={30} weight="fill" /></button>
+          <button class="icon-btn press" class:on={queue.repeat !== 'off'} aria-label={queue.repeat === 'one' ? tx('Repeat: one') : queue.repeat === 'all' ? tx('Repeat: all') : tx('Repeat: off')} onclick={() => queue.cycleRepeat()}>
             {#if queue.repeat === 'one'}<Icon name="RepeatOnce" size={18} weight="bold" />{:else}<Icon name="Repeat" size={18} weight="bold" />{/if}
           </button>
         </div>
         <div class="bottom">
-          <div class="vol"><Icon name="SpeakerHigh" size={16} /><Slider label="Volume" value={volume()} max={100} live wheel={5} onchange={setVolume} /></div>
+          <div class="vol"><Icon name="SpeakerHigh" size={16} /><Slider label={tx('Volume')} value={volume()} max={100} live wheel={5} onchange={setVolume} /></div>
           <button
             class="icon-btn press sleep"
             class:on={sleep.until || sleep.endOfSong}
-            aria-label="Sleep timer{sleepLabel() ? `: ${sleepLabel()}` : ''}"
-            title="Sleep timer"
+            aria-label={tx('Sleep timer{0}', sleepLabel() ? `: ${sleepLabel()}` : '')}
+            title={tx('Sleep timer')}
             onclick={(e) => openMenu(e, [
               { label: 'Off', action: () => setSleep(null), disabled: !sleep.until && !sleep.endOfSong },
               { label: 'End of Current Song', action: () => setSleep('song') },
               ...[15, 30, 45, 60, 90].map((m) => ({ label: `${m} Minutes`, action: () => setSleep(m) })),
             ])}
           ><Icon name="Moon" size={17} weight={sleep.until || sleep.endOfSong ? 'fill' : 'regular'} />{#if sleepLabel()}<span class="sl">{sleepLabel()}</span>{/if}</button>
-          <button class="icon-btn press" class:on={ui.lyrics} aria-label="Lyrics" onclick={() => { ui.lyrics = !ui.lyrics; ui.queue = false }}><Icon name="Quotes" size={18} weight="fill" /></button>
-          <button class="icon-btn press" class:on={ui.queue} aria-label="Up Next" onclick={() => { ui.queue = !ui.queue; ui.lyrics = false }}><Icon name="ListBullets" size={19} weight="bold" /></button>
+          <button class="icon-btn press" class:on={ui.lyrics} aria-label={tx('Lyrics')} onclick={() => { ui.lyrics = !ui.lyrics; ui.queue = false }}><Icon name="Quotes" size={18} weight="fill" /></button>
+          <button class="icon-btn press" class:on={ui.queue} aria-label={tx('Up Next')} onclick={() => { ui.queue = !ui.queue; ui.lyrics = false }}><Icon name="ListBullets" size={19} weight="bold" /></button>
         </div>
       </div>
       {#if ui.queue || ui.lyrics}

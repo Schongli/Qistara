@@ -1,6 +1,7 @@
 // Signing in to YouTube in Qistara's own window (account.rs): Google's sign-in page opens in a small private
 // window, and once it's done the account plays, downloads and shows your YT Music. The cookies stay in Rust; the
 // page knows only the name and picture.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { settings, settingsLoaded } from './settings.svelte'
 import { toast } from './nav.svelte'
@@ -26,7 +27,7 @@ export async function signIn() {
   try {
     account.info = await invoke<Account>('account_sign_in')
     settings.ytCookies = 'account'
-    toast(`Signed in to YouTube as ${account.info.name}.`)
+    toast(tx('Signed in to YouTube as {0}.', account.info.name))
   } catch (e) {
     const why = String(e)
     // closing the window is how you change your mind; "busy" means it's already open (and now in front)

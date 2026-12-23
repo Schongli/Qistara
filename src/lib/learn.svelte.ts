@@ -1,6 +1,7 @@
 // Learn mode for lyrics: each line split into words you can tap, furigana and romaji for Japanese,
 // a dictionary card per word, and saved words with spaced review (vocab.ts).
 // Japanese is analysed offline (japanese.rs, with a dictionary downloaded on first use); word meanings come from Google Translate, one word at a time.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { untrack } from 'svelte'
@@ -64,7 +65,7 @@ export async function installDictionary() {
   try {
     await invoke('japanese_install')
     learn.dict = ''
-    toast('Japanese dictionary installed')
+    toast(tx('Japanese dictionary installed'))
     analyze(lyr.data, settings.learnLyrics)
   } catch (e) {
     learn.dict = 'missing'
@@ -120,7 +121,7 @@ async function lookup(q: string, sl: string): Promise<Lookup> {
   const engine = settings.translateEngine
   const offline = () =>
     cachedLookup(`dictl:${sl}:${tl}:${q}`, async () => {
-      if (sl === 'auto') throw new Error("Qistara couldn't tell which language this word is in.")
+      if (sl === 'auto') throw new Error(tx("Qistara couldn't tell which language this word is in."))
       const [t] = await translateLocal([q], mozCode(sl), mozCode(tl))
       return { translation: t, romaji: '', source: sl, senses: [] }
     })
@@ -230,7 +231,7 @@ export async function playLine(path: string, t: number) {
   if (!path) return
   if (queue.current?.path !== path) {
     const track = await fileTrack(path)
-    if (!track) return toast('That song is no longer in your library.')
+    if (!track) return toast(tx('That song is no longer in your library.'))
     await queue.play([track])
     // seeking before mpv has opened the file does nothing, so wait for it (up to 5 s)
     for (let i = 0; i < 50 && !(mpv.path === path && mpv.duration > 0); i++) await new Promise((r) => setTimeout(r, 100))

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // YT Music: Home shelves to start from (yours when signed in), the songs you saved, your Library, and search by
   // songs, albums, artists or playlists.
   import { shown } from '../lib/keys.svelte'
@@ -63,68 +64,68 @@
 
 <div class="head">
   <h1 class="t-title">YT Music</h1>
-  <button class="btn press" onclick={() => nav.go({ name: 'youtube' })} title="Search YouTube itself, open links, and your Liked Music">
-    <Icon name="YoutubeLogo" size={15} />Links & Videos
+  <button class="btn press" onclick={() => nav.go({ name: 'youtube' })} title={tx('Search YouTube itself, open links, and your Liked Music')}>
+    <Icon name="YoutubeLogo" size={15} />{tx('Links & Videos')}
   </button>
 </div>
 
 <div class="views" role="tablist" aria-label="YT Music">
   {#each [['home', 'Home'], ['saved', 'Saved'], ...(account.info ? [['library', 'Library']] : [])] as [id, label] (id)}
     {@const on = tab === id && !view.found}
-    <button class="view press" role="tab" aria-selected={on} class:on onclick={() => show(id as typeof view.tab)}>{label}</button>
+    <button class="view press" role="tab" aria-selected={on} class:on onclick={() => show(id as typeof view.tab)}>{tx(label)}</button>
   {/each}
 </div>
 
 <YtmSearch bind:q={view.q} {busy} onsearch={run} onpick={openItem} />
-<div class="chips" role="radiogroup" aria-label="Show">
+<div class="chips" role="radiogroup" aria-label={tx('Show')}>
   {#each FILTERS as [f, label] (f)}
-    <button class="chip press" role="radio" aria-checked={view.filter === f} class:on={view.filter === f} onclick={() => pick(f)}>{label}</button>
+    <button class="chip press" role="radio" aria-checked={view.filter === f} class:on={view.filter === f} onclick={() => pick(f)}>{tx(label)}</button>
   {/each}
 </div>
 
 {#if news.length}
   <section>
-    <h2 class="t-h2">New releases</h2>
+    <h2 class="t-h2">{tx('New releases')}</h2>
     <RemoteGrid items={news} row onopen={openItem} onplay={(i) => playItem(i)} />
   </section>
 {/if}
 {#if again.length}
   <section>
-    <div class="row"><h2 class="t-h2">Listen again</h2><button class="link" onclick={forgetHeard}>Clear</button></div>
+    <div class="row"><h2 class="t-h2">{tx('Listen again')}</h2><button class="link" onclick={forgetHeard}>{tx('Clear')}</button></div>
     <RemoteGrid items={again} row onopen={openItem} onplay={(i) => playItem(i)} />
   </section>
 {/if}
 {#if tab === 'saved' && !view.found}
   {#if artists.length}
     <section>
-      <h2 class="t-h2">Artists you follow</h2>
+      <h2 class="t-h2">{tx('Artists you follow')}</h2>
       <RemoteGrid items={artists} row onopen={openItem} onplay={(i) => playItem(i)} />
     </section>
   {/if}
   {#if mine.length}
     <div class="acts">
-      <button class="btn primary press" onclick={() => queue.play(mine)}><Icon name="Play" size={14} weight="fill" />Play</button>
-      <button class="btn press" onclick={() => queue.play(mine, Math.floor(Math.random() * mine.length), true)}><Icon name="Shuffle" size={14} />Shuffle</button>
+      <button class="btn primary press" onclick={() => queue.play(mine)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+      <button class="btn press" onclick={() => queue.play(mine, Math.floor(Math.random() * mine.length), true)}><Icon name="Shuffle" size={14} />{tx('Shuffle')}</button>
     </div>
     <section><TrackTable tracks={mine} /></section>
   {:else}
-    <p class="t-sub">Songs you save and artists you follow stay here, without an account. Press the heart beside a YouTube song, or {shown('Ctrl+L') || 'the one in the player'} while it plays.</p>
+    <p class="t-sub">{tx('Songs you save and artists you follow stay here, without an account. Press the heart beside a YouTube song, or {0} while it plays.', shown('Ctrl+L') || tx('the one in the player'))}</p>
   {/if}
 {/if}
 
 {#if err}
-  <p class="err">{err} <button class="link" onclick={run}>Try again</button></p>
+  <p class="err">{err} <button class="link" onclick={run}>{tx('Try again')}</button></p>
 {:else if !view.found && tab === 'home' && ytm.error}
-  <p class="err">{ytm.error} <button class="link" onclick={() => loadHome(true)}>Try again</button></p>
+  <p class="err">{ytm.error} <button class="link" onclick={() => loadHome(true)}>{tx('Try again')}</button></p>
 {:else if !view.found && tab === 'library' && ytm.libraryError}
-  <p class="err">{ytm.libraryError} <button class="link" onclick={() => loadLibrary(true)}>Try again</button></p>
+  <p class="err">{ytm.libraryError} <button class="link" onclick={() => loadLibrary(true)}>{tx('Try again')}</button></p>
 {:else if busy && !view.found}
-  <Skeleton rows={8} label="Searching" />
+  <Skeleton rows={8} label={tx('Searching')} />
 {:else if !view.found && ((tab === 'home' && !ytm.home) || (tab === 'library' && !ytm.library))}
-  <Skeleton cards={8} label="Loading YT Music" />
-  <Skeleton cards={8} label="Loading YT Music" />
+  <Skeleton cards={8} label={tx('Loading YT Music')} />
+  <Skeleton cards={8} label={tx('Loading YT Music')} />
 {:else if view.found && !view.found.length}
-  <p class="t-sub">Nothing found for “{view.q.trim()}”.</p>
+  <p class="t-sub">{tx('Nothing found for “{0}”.', view.q.trim())}</p>
 {/if}
 
 <div class:stale={busy}>
@@ -140,11 +141,11 @@
   {/each}
 </div>
 {#if ytm.more && ytm.home && !view.found && tab === 'home'}
-  {#key ytm.more}<div use:seen={moreHome}><Skeleton cards={8} label="Loading more" /></div>{/key}
+  {#key ytm.more}<div use:seen={moreHome}><Skeleton cards={8} label={tx('Loading more')} /></div>{/key}
 {/if}
 <p class="t-sub note">
-  {#if account.info}From YouTube Music, signed in as {account.info.name}.{:else}From YouTube Music, without signing in: <button class="link" onclick={() => nav.root({ name: 'providers' })}>sign in</button> for your Home and Library.{/if}
-  Songs stream straight from YouTube through Qistara’s streaming engine.
+  {#if account.info}{tx('From YouTube Music, signed in as {0}.', account.info.name)}{:else}{tx('From YouTube Music, without signing in:')} <button class="link" onclick={() => nav.root({ name: 'providers' })}>{tx('sign in')}</button> {tx('for your Home and Library.')}{/if}
+  {tx('Songs stream straight from YouTube through Qistara’s streaming engine.')}
 </p>
 
 <style>

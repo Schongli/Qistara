@@ -1,6 +1,7 @@
 // YT Music (ytmusic.rs), as a guest or signed in (account.svelte.ts): what the Home shelves, your Library, search,
 // album, artist and playlist pages show, and turning songs into tracks. Songs play from the streaming engine (ytstream.rs, player.svelte.ts loadTrack).
 // Everything fetched stays in memory for the session (never in the database), like a browser tab would.
+import { lang, tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { queue } from './queue.svelte'
 import { warm } from './player.svelte'
@@ -28,8 +29,8 @@ type More = Pick<Page, 'tracks' | 'shelves' | 'more'>
 export interface Suggestions { searches: string[]; items: Item[] }
 export type Filter = '' | 'songs' | 'albums' | 'artists' | 'playlists'
 
-/** YT Music answers in Indonesian for Indonesian systems, in English otherwise. */
-export const hl = () => (navigator.language.toLowerCase().startsWith('id') ? 'id' : 'en')
+/** YT Music answers in the interface's language. */
+export const hl = () => lang.now
 
 export const artistNames = (i: { artists: Ref[] }) => i.artists.map((a) => a.name).join(', ')
 
@@ -170,7 +171,7 @@ export async function playItem(i: Item, shuffle = false) {
   try {
     if (i.kind === 'song') return queue.play([songTrack(i)])
     const p = await page(i.kind, i.id)
-    if (!p.tracks.length) return toast('Nothing to play here.')
+    if (!p.tracks.length) return toast(tx('Nothing to play here.'))
     await playPage(p, shuffle)
   } catch (e) {
     toast(String(e))

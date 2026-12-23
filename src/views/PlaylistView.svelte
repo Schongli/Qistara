@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import { exportPlaylist } from '../lib/playlistio'
   import Artwork from '../components/Artwork.svelte'
@@ -46,23 +47,23 @@
     {/if}
   </div>
   <div class="info">
-    {#if rules || songs}<div class="kind"><Icon name="Sparkle" size={12} weight="fill" /> Smart Playlist</div>{:else}<div class="kind">Playlist</div>{/if}
+    {#if rules || songs}<div class="kind"><Icon name="Sparkle" size={12} weight="fill" /> {tx('Smart Playlist')}</div>{:else}<div class="kind">{tx('Playlist')}</div>{/if}
     {#if renaming}
-      <input class="t-title rename" bind:value={draft} onblur={rename} onkeydown={(e) => (e.key === 'Enter' ? rename() : e.key === 'Escape' && (renaming = false))} aria-label="Playlist name" />
+      <input class="t-title rename" bind:value={draft} onblur={rename} onkeydown={(e) => (e.key === 'Enter' ? rename() : e.key === 'Escape' && (renaming = false))} aria-label={tx('Playlist name')} />
     {:else}
       <h1 class="t-title" ondblclick={() => p && ((draft = p.name), (renaming = true))}>{p?.name ?? title}</h1>
     {/if}
     <p class="t-sub">{subtitle || (rules ? describe(rules) : '')}</p>
     <p class="t-sub">{plural(tracks.length, 'song')}{tracks.length ? `, ${totalTime(duration)}` : ''}</p>
     <div class="actions">
-      <button class="btn primary press" onclick={() => queue.play(tracks)} disabled={!tracks.length}><Icon name="Play" size={14} weight="fill" />Play</button>
-      <button class="btn press" onclick={() => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)} disabled={!tracks.length}><Icon name="Shuffle" size={14} weight="bold" />Shuffle</button>
+      <button class="btn primary press" onclick={() => queue.play(tracks)} disabled={!tracks.length}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+      <button class="btn press" onclick={() => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)} disabled={!tracks.length}><Icon name="Shuffle" size={14} weight="bold" />{tx('Shuffle')}</button>
       {#if p && rules}
-        <button class="btn press" onclick={() => (ui.editor = { id: p.id, name: p.name, rules })}><Icon name="Gear" size={14} />Edit Rules</button>
+        <button class="btn press" onclick={() => (ui.editor = { id: p.id, name: p.name, rules })}><Icon name="Gear" size={14} />{tx('Edit Rules')}</button>
       {/if}
-      <button class="icon-btn press" aria-label="Export playlist as M3U8" title="Export as M3U8" onclick={() => exportPlaylist(p?.name ?? title, tracks)} disabled={!tracks.length}><Icon name="Export" size={16} /></button>
+      <button class="icon-btn press" aria-label={tx('Export playlist as M3U8')} title={tx('Export as M3U8')} onclick={() => exportPlaylist(p?.name ?? title, tracks)} disabled={!tracks.length}><Icon name="Export" size={16} /></button>
       {#if p}
-        <button class="icon-btn press" aria-label="Delete playlist" title="Delete playlist" onclick={() => p && removePlaylist(p)}><Icon name="Trash" size={16} /></button>
+        <button class="icon-btn press" aria-label={tx('Delete playlist')} title={tx('Delete playlist')} onclick={() => p && removePlaylist(p)}><Icon name="Trash" size={16} /></button>
       {/if}
     </div>
   </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Pick playlists from a service and import them as playlists of your own files (Spotify, Apple Music, Tidal).
   import Icon from './Icon.svelte'
   import { fillFromYtm, type ImportResult } from '../lib/imports.svelte'
@@ -35,15 +36,15 @@
 
 <section>
   <div class="title-row">
-    <h2 class="t-h2">Import Playlists</h2>
-    <button class="icon-btn press" aria-label="Reload playlists" title="Reload playlists" disabled={loading} onclick={onreload}><Icon name="ArrowsClockwise" size={15} /></button>
+    <h2 class="t-h2">{tx('Import Playlists')}</h2>
+    <button class="icon-btn press" aria-label={tx('Reload playlists')} title={tx('Reload playlists')} disabled={loading} onclick={onreload}><Icon name="ArrowsClockwise" size={15} /></button>
   </div>
-  <p class="t-sub">Makes a Qistara playlist of your own files for each {service} playlist, so it plays in full quality. Songs you don't have are listed, and can be filled in from YT Music. Importing again updates it.</p>
+  <p class="t-sub">{tx("Makes a Qistara playlist of your own files for each {0} playlist, so it plays in full quality. Songs you don't have are listed, and can be filled in from YT Music. Importing again updates it.", service)}</p>
   <div class="list">
     {#each rows as r (r.id)}
       {@const res = results[r.id]}
       <div class="row">
-        <input type="checkbox" checked={picked.includes(r.id)} onchange={() => toggle(r.id)} aria-label="Import {r.name}" />
+        <input type="checkbox" checked={picked.includes(r.id)} onchange={() => toggle(r.id)} aria-label={tx('Import {0}', r.name)} />
         <span class="thumb">
           {#if r.image}<img src={r.image} alt="" />{:else if r.all}<Icon name="Heart" size={16} weight="fill" />{:else}<Icon name="Playlist" size={16} />{/if}
         </span>
@@ -53,30 +54,30 @@
         </span>
         <span class="res t-sub">
           {#if importing === r.id}
-            Importing…
+            {tx('Importing…')}
           {:else if filling?.id === r.id}
-            Looking on YT Music, {filling.done} of {filling.of}…
+            {tx('Looking on YT Music, {0} of {1}…', filling.done, filling.of)}
           {:else if res?.error}
             <span class="err">{res.error}</span>
           {:else if res}
-            <button class="link" onclick={() => res.playlist && nav.root({ name: 'playlist', id: res.playlist })}>{res.found} of {res.total} found</button>
+            <button class="link" onclick={() => res.playlist && nav.root({ name: 'playlist', id: res.playlist })}>{tx('{0} of {1} found', res.found, res.total)}</button>
           {/if}
         </span>
       </div>
       {#if res?.missing.length}
-        {#if res.songs}<button class="btn press fill" disabled={!!filling || !!importing} onclick={() => fill(r.id)}><Icon name="YoutubeLogo" size={15} />Fill {plural(res.missing.length, 'Missing Song')} from YT Music</button>{/if}
+        {#if res.songs}<button class="btn press fill" disabled={!!filling || !!importing} onclick={() => fill(r.id)}><Icon name="YoutubeLogo" size={15} />{tx('Fill {0} from YT Music', plural(res.missing.length, 'Missing Song'))}</button>{/if}
         <details class="missing">
-          <summary class="t-sub">{plural(res.missing.length, 'song')} not in your library</summary>
+          <summary class="t-sub">{tx('{0} not in your library', plural(res.missing.length, 'song'))}</summary>
           <ul>{#each res.missing as m, i (i)}<li class="t-sub">{m.title} — {m.artists.join(', ')}</li>{/each}</ul>
         </details>
       {/if}
     {:else}
-      <p class="t-sub empty">{loading ? 'Loading your playlists…' : 'No playlists found.'}</p>
+      <p class="t-sub empty">{loading ? tx('Loading your playlists…') : tx('No playlists found.')}</p>
     {/each}
   </div>
   <div class="actions">
     <button class="btn primary press" disabled={!picked.length || !!importing} onclick={importPicked}>
-      {picked.length ? `Import ${plural(picked.length, 'Playlist')}` : 'Import Playlists'}
+      {picked.length ? tx('Import {0}', plural(picked.length, 'Playlist')) : tx('Import Playlists')}
     </button>
   </div>
 </section>

@@ -1,3 +1,5 @@
+import { tx } from './i18n.svelte'
+
 export interface Quality {
   badge: 'Hi-Res Lossless' | 'Lossless' | 'DSD' | null
   detail: string // e.g. "24-bit/96 kHz FLAC" or "320 kbps MP3"
@@ -25,10 +27,11 @@ export function time(s: number | null | undefined): string {
 
 export function totalTime(s: number): string {
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60)
-  return h ? `${h} hr ${m} min` : `${m} min`
+  return h ? tx('{0} hr {1} min', h, m) : tx('{0} min', m)
 }
 
-export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
+/** "1 song", "24 songs", in the interface's language. */
+export const plural = (n: number, word: string) => tx(n === 1 ? `{0} ${word}` : `{0} ${word}s`, n.toLocaleString())
 
 export const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 // "The Beatles" sorts under B, as in every music library.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Cards for things that live on a service, not in the library (YT Music albums, playlists, artists, songs):
   // the AlbumGrid look, with open and play handed in.
   import Icon from './Icon.svelte'
@@ -17,11 +18,11 @@
   {#each items as it (it.kind + it.id)}
     <div class="tile" class:round={it.kind === 'artist'} role="listitem" oncontextmenu={(e) => openMenu(e, ytmMenu(it, onopen))} {...song(it)}>
       <div class="cover">
-        <button class="open press" aria-label="Open {it.title}" onclick={() => onopen(it)}>
+        <button class="open press" aria-label={tx('Open {0}', it.title)} onclick={() => onopen(it)}>
           <Artwork art={it.thumb} radius={it.kind === 'artist' ? '50%' : undefined} />
         </button>
         {#if it.kind !== 'artist'}
-          <button class="play press" aria-label="Play {it.title}" onclick={() => onplay(it)}><Icon name="Play" size={16} weight="fill" /></button>
+          <button class="play press" aria-label={tx('Play {0}', it.title)} onclick={() => onplay(it)}><Icon name="Play" size={16} weight="fill" /></button>
         {/if}
       </div>
       <button class="name ellipsis" onclick={() => onopen(it)}>{it.title}</button>

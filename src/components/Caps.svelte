@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Caption buttons for Windows and Linux, top-right where people expect them (macOS keeps its own traffic
   // lights: tauri.macos.conf.json). Drawn as SVG: the Segoe glyph font only exists on Windows.
   import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -16,11 +17,11 @@
 
 {#if OS !== 'macos' && !PHONE}
   <div class="caps" class:light class:pane={overPane}>
-    <button aria-label="Minimize" onclick={() => win.minimize()}><svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg></button>
-    <button aria-label={maximized ? 'Restore' : 'Maximize'} onclick={() => win.toggleMaximize()}>
+    <button aria-label={tx('Minimize')} onclick={() => win.minimize()}><svg viewBox="0 0 10 10"><path d="M0 5.5h10" /></svg></button>
+    <button aria-label={maximized ? tx('Restore') : tx('Maximize')} onclick={() => win.toggleMaximize()}>
       <svg viewBox="0 0 10 10">{#if maximized}<path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" />{:else}<path d="M.5.5h9v9h-9z" />{/if}</svg>
     </button>
-    <button class="close" aria-label="Close" onclick={() => win.close()}><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg></button>
+    <button class="close" aria-label={tx('Close')} onclick={() => win.close()}><svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" /></svg></button>
   </div>
 {/if}
 

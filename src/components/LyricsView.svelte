@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { SOURCES } from '../lib/lyricsources'
   import { Spring } from 'svelte/motion'
   import { mpv, seek } from '../lib/player.svelte'
@@ -93,7 +94,7 @@
 {/snippet}
 
 {#snippet dotRow(p: number, on: boolean)}
-  <div class="dots" class:on aria-label="Instrumental">
+  <div class="dots" class:on aria-label={tx('Instrumental')}>
     {#each [0, 1, 2] as d (d)}<i style:opacity={on ? 0.35 + 0.65 * Math.min(1, Math.max(0, p * 3 - d)) : 0.3}></i>{/each}
   </div>
 {/snippet}
@@ -102,30 +103,29 @@
   {#if settings.learnLyrics && learn.dict}
     <div class="dict" role="status">
       {#if learn.dict === 'installing'}
-        <span>{learn.dictDone < 0 ? 'Building the Japanese dictionary…' : `Downloading the Japanese dictionary… ${learn.dictTotal ? Math.round((learn.dictDone / learn.dictTotal) * 100) : 0}%`}</span>
+        <span>{learn.dictDone < 0 ? tx('Building the Japanese dictionary…') : tx('Downloading the Japanese dictionary… {0}%', learn.dictTotal ? Math.round((learn.dictDone / learn.dictTotal) * 100) : 0)}</span>
       {:else}
-        <span>Readings and word forms for Japanese need a dictionary (a 12 MB download, built once on this PC).</span>
-        <button class="get" onclick={installDictionary}>Install</button>
+        <span>{tx('Readings and word forms for Japanese need a dictionary (a 12 MB download, built once on this PC).')}</span>
+        <button class="get" onclick={installDictionary}>{tx('Install')}</button>
       {/if}
     </div>
   {/if}
   {#if tr.missing}
     <div class="dict" role="status">
       {#if mt.installing}
-        <span>Downloading the language pack… {Math.round(mt.progress * 100)}%</span>
+        <span>{tx('Downloading the language pack… {0}%', Math.round(mt.progress * 100))}</span>
       {:else}
         <span>
-          Translating this song on this PC needs {tr.missing.map(pairName).join(' and ')}
-          (about {mb(tr.missing.reduce((s, p) => s + p.bytes, 0))}, downloaded once from Mozilla).{#if mt.error} {mt.error}{/if}
+          {tx('Translating this song on this PC needs {0} (about {1}, downloaded once from Mozilla).', tr.missing.map(pairName).join(' and '), mb(tr.missing.reduce((s, p) => s + p.bytes, 0)))}{#if mt.error} {mt.error}{/if}
         </span>
-        <button class="get" onclick={() => installAll(tr.missing!).catch(() => {})}>Download</button>
+        <button class="get" onclick={() => installAll(tr.missing!).catch(() => {})}>{tx('Download')}</button>
       {/if}
     </div>
   {/if}
   {#if lyr.loading}
-    <p class="note">Looking for lyrics…</p>
+    <p class="note">{tx('Looking for lyrics…')}</p>
   {:else if !data}
-    <p class="note">No lyrics for this song.</p>
+    <p class="note">{tx('No lyrics for this song.')}</p>
   {:else if !data.synced}
     <div class="static">
       {#each lines as l, i (i)}<p>{#if learning}{@render learnText(i)}{:else}{l.text}{/if}{@render translation(i)}</p>{/each}
@@ -158,7 +158,7 @@
       <div style:height="{h * 0.6}px"></div>
     </div>
   {/if}
-  {#if data && lyr.source && lyr.source !== 'local'}<p class="credit">Lyrics from {SOURCES[lyr.source].label}</p>{/if}
+  {#if data && lyr.source && lyr.source !== 'local'}<p class="credit">{tx('Lyrics from {0}', SOURCES[lyr.source].label)}</p>{/if}
 </div>
 
 <style>

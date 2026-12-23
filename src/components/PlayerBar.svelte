@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { session } from '../lib/session.svelte'
   // The player along the bottom: what's playing, transport and progress, then the panes and volume.
   import Icon from './Icon.svelte'
@@ -23,7 +24,7 @@
   // the library's copy: Love patches it, not the queue's
   const loved = $derived(t ? (t.id > 0 ? (lib.byId.get(t.id)?.loved ?? t.loved) : isSaved(t)) : false)
   const youtube = $derived(!!t && !!videoId(t))
-  const loveLabel = $derived(youtube ? (loved ? 'Remove from saved songs' : 'Save this song') : loved ? 'Unlove' : 'Love')
+  const loveLabel = $derived(youtube ? (loved ? tx('Remove from saved songs') : tx('Save this song')) : loved ? tx('Unlove') : tx('Love'))
   const q = $derived(t ? quality(t) : null)
   const duration = $derived(mpv.duration || t?.duration || 0)
   const icy = $derived(mpv.metadata?.['icy-title'] ?? '')
@@ -35,15 +36,15 @@
   let badge = $state<HTMLButtonElement | null>(null)
 </script>
 
-<footer class="player" aria-label="Player">
+<footer class="player" aria-label={tx('Player')}>
   <div class="now">
     {#if t}
-      <button class="cover press" aria-label="Open Now Playing" onclick={() => (ui.nowPlaying = true)}>
+      <button class="cover press" aria-label={tx('Open Now Playing')} onclick={() => (ui.nowPlaying = true)}>
         <Artwork art={t.art} size="52px" radius="6px" shadow={false} />
       </button>
       <div class="meta">
         <button class="title ellipsis" disabled={t.id <= 0} onclick={() => nav.go({ name: 'album', key: albumKey(t) })}>{live && icy ? icy : t.title}</button>
-        <div class="sub ellipsis">{live ? (icy ? t.title : 'Live stream') : t.artist}</div>
+        <div class="sub ellipsis">{live ? (icy ? t.title : tx('Live stream')) : t.artist}</div>
       </div>
       {#if t.id > 0 || youtube}
         <button class="icon-btn press love" class:on={loved} aria-label={loveLabel} title={withKeys(loveLabel, 'Ctrl+L')} aria-pressed={loved} onclick={() => loveAny(t)}>
@@ -55,42 +56,42 @@
 
   <div class="center">
     <div class="transport">
-      <button class="icon-btn press shuf" class:on={queue.shuffle} aria-label="Shuffle" aria-pressed={queue.shuffle} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={16} weight="bold" /></button>
-      <button class="icon-btn press prev" aria-label="Previous" onclick={() => queue.prev()} disabled={!t}><Icon name="SkipBack" size={18} weight="fill" /></button>
-      <button class="play press ring" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={playing() && t ? 'Pause' : 'Play'} onclick={togglePause} disabled={!t}>
+      <button class="icon-btn press shuf" class:on={queue.shuffle} aria-label={tx('Shuffle')} aria-pressed={queue.shuffle} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={16} weight="bold" /></button>
+      <button class="icon-btn press prev" aria-label={tx('Previous')} onclick={() => queue.prev()} disabled={!t}><Icon name="SkipBack" size={18} weight="fill" /></button>
+      <button class="play press ring" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={playing() && t ? tx('Pause') : tx('Play')} onclick={togglePause} disabled={!t}>
         {#if !playing() || !t}<Icon name="Play" size={18} weight="fill" />{:else}<Icon name="Pause" size={18} weight="fill" />{/if}
       </button>
-      <button class="icon-btn press" aria-label="Next" onclick={() => queue.next()} disabled={!t}><Icon name="SkipForward" size={18} weight="fill" /></button>
-      <button class="icon-btn press rep" class:on={queue.repeat !== 'off'} aria-label="Repeat {queue.repeat}" onclick={() => queue.cycleRepeat()}>
+      <button class="icon-btn press" aria-label={tx('Next')} onclick={() => queue.next()} disabled={!t}><Icon name="SkipForward" size={18} weight="fill" /></button>
+      <button class="icon-btn press rep" class:on={queue.repeat !== 'off'} aria-label={queue.repeat === 'one' ? tx('Repeat: one') : queue.repeat === 'all' ? tx('Repeat: all') : tx('Repeat: off')} onclick={() => queue.cycleRepeat()}>
         {#if queue.repeat === 'one'}<Icon name="RepeatOnce" size={16} weight="bold" />{:else}<Icon name="Repeat" size={16} weight="bold" />{/if}
       </button>
     </div>
     <div class="scrub" class:hidden={!t || live}>
       <span class="tm">{time(mpv.time)}</span>
-      <Slider class="bar-slider" label="Seek" value={mpv.time} max={duration} tip={time} onchange={seek} />
+      <Slider class="bar-slider" label={tx('Seek')} value={mpv.time} max={duration} tip={time} onchange={seek} />
       <span class="tm">{time(duration)}</span>
     </div>
   </div>
 
   <div class="right">
     {#if t}
-      <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={signal.verdict.bitPerfect ? 'Signal path: bit-perfect' : 'Signal path'} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{q?.badge ?? (t.codec || 'Info')}</button>
+      <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={signal.verdict.bitPerfect ? tx('Signal path: bit-perfect') : tx('Signal path')} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{q?.badge ?? (t.codec || tx('Info'))}</button>
     {/if}
     {#if hasVideo(t)}
-      <button class="icon-btn press vid" class:on={videoShowing(t)} aria-label={videoShowing(t) ? 'Hide video' : 'Show video'} aria-pressed={videoShowing(t)} title={withKeys('Video', 'Ctrl+Shift+V')} onclick={() => toggleVideo()}><Icon name="FilmStrip" size={18} /></button>
+      <button class="icon-btn press vid" class:on={videoShowing(t)} aria-label={videoShowing(t) ? tx('Hide video') : tx('Show video')} aria-pressed={videoShowing(t)} title={withKeys('Video', 'Ctrl+Shift+V')} onclick={() => toggleVideo()}><Icon name="FilmStrip" size={18} /></button>
     {/if}
-    <button class="icon-btn press" class:on={ui.panel === 'lyrics'} aria-label="Lyrics" title={withKeys('Lyrics', 'Ctrl+Shift+L')} aria-pressed={ui.panel === 'lyrics'} onclick={() => toggle('lyrics')}><Icon name="Quotes" size={17} weight="fill" /></button>
-    <button class="icon-btn press" class:on={ui.panel === 'queue'} aria-label="Up Next" title={withKeys('Up Next', 'Ctrl+Shift+Q')} aria-pressed={ui.panel === 'queue'} onclick={() => toggle('queue')}><Icon name="ListBullets" size={18} weight="bold" /></button>
-    <button class="icon-btn press sess" class:on={ui.panel === 'session' || !!session.role} aria-label={session.role ? `Listening together, ${session.guests.length} ${session.guests.length === 1 ? 'guest' : 'guests'}` : 'Listen together'} aria-pressed={ui.panel === 'session'} title="Listen together" onclick={() => toggle('session')}>
+    <button class="icon-btn press" class:on={ui.panel === 'lyrics'} aria-label={tx('Lyrics')} title={withKeys('Lyrics', 'Ctrl+Shift+L')} aria-pressed={ui.panel === 'lyrics'} onclick={() => toggle('lyrics')}><Icon name="Quotes" size={17} weight="fill" /></button>
+    <button class="icon-btn press" class:on={ui.panel === 'queue'} aria-label={tx('Up Next')} title={withKeys('Up Next', 'Ctrl+Shift+Q')} aria-pressed={ui.panel === 'queue'} onclick={() => toggle('queue')}><Icon name="ListBullets" size={18} weight="bold" /></button>
+    <button class="icon-btn press sess" class:on={ui.panel === 'session' || !!session.role} aria-label={session.role ? tx('Listening together, {0} {1}', session.guests.length, session.guests.length === 1 ? tx('guest') : tx('guests')) : tx('Listen together')} aria-pressed={ui.panel === 'session'} title={tx('Listen together')} onclick={() => toggle('session')}>
       <Icon name="Users" size={18} weight={session.role ? 'fill' : 'regular'} />{#if session.role && session.guests.length}<span class="count">{session.guests.length}</span>{/if}
     </button>
-    <button class="icon-btn press eqb" class:on={eq.enabled} aria-label="Equalizer" title="Equalizer" onclick={() => nav.root({ name: 'eq' })}><Icon name="SlidersHorizontal" size={17} weight="bold" /></button>
+    <button class="icon-btn press eqb" class:on={eq.enabled} aria-label={tx('Equalizer')} title={tx('Equalizer')} onclick={() => nav.root({ name: 'eq' })}><Icon name="SlidersHorizontal" size={17} weight="bold" /></button>
     <div class="vol">
       {#if vol === 0}<Icon name="SpeakerNone" size={16} />{:else}<Icon name="SpeakerHigh" size={16} />{/if}
-      <Slider label="Volume" value={vol} max={100} live wheel={5} onchange={setVolume} />
+      <Slider label={tx('Volume')} value={vol} max={100} live wheel={5} onchange={setVolume} />
     </div>
-    <button class="icon-btn press minib" aria-label="MiniPlayer" title={withKeys('MiniPlayer', 'Ctrl+Shift+M')} onclick={enterMini}><Icon name="PictureInPicture" size={17} /></button>
-    <button class="icon-btn press bigb" aria-label="Open Now Playing" title="Now Playing" onclick={() => (ui.nowPlaying = true)} disabled={!t}><Icon name="ArrowsOutSimple" size={16} weight="bold" /></button>
+    <button class="icon-btn press minib" aria-label={tx('MiniPlayer')} title={withKeys('MiniPlayer', 'Ctrl+Shift+M')} onclick={enterMini}><Icon name="PictureInPicture" size={17} /></button>
+    <button class="icon-btn press bigb" aria-label={tx('Open Now Playing')} title={tx('Now Playing')} onclick={() => (ui.nowPlaying = true)} disabled={!t}><Icon name="ArrowsOutSimple" size={16} weight="bold" /></button>
   </div>
 </footer>
 <SignalPath bind:open={signalOpen} anchor={badge} />

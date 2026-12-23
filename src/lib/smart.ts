@@ -1,4 +1,5 @@
 // Smart playlists (iTunes / MusicBee style): rules over track fields, evaluated live in memory.
+import { tx } from './i18n.svelte'
 import type { Track } from './library.svelte'
 
 export type TextField = 'title' | 'artist' | 'album' | 'albumArtist' | 'genre' | 'composer' | 'codec'
@@ -91,10 +92,10 @@ export function describe(rules: Rules): string {
     const val =
       kind === 'bool' ? ''
       : r.op === 'between' ? `${r.value}–${r.value2}`
-      : kind === 'date' ? `${r.value} ${r.unit ?? 'days'}`
+      : kind === 'date' ? `${r.value} ${tx(r.unit ?? 'days')}`
       : `“${r.value}”`
-    return `${FIELDS[r.field].label} ${op} ${val}`.trim()
+    return `${tx(FIELDS[r.field].label)} ${tx(op)} ${val}`.trim()
   }
-  const body = rules.rules.map(part).join(rules.match === 'all' ? ' · ' : ' or ')
-  return [body || 'All songs', rules.limit && `limited to ${rules.limit.count}`].filter(Boolean).join(', ')
+  const body = rules.rules.map(part).join(rules.match === 'all' ? ' · ' : ` ${tx('or')} `)
+  return [body || tx('All songs'), rules.limit && tx('limited to {0}', rules.limit.count)].filter(Boolean).join(', ')
 }

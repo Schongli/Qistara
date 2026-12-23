@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import { lib } from '../lib/library.svelte'
@@ -18,13 +19,13 @@
 </script>
 
 <div class="split">
-  <div class="list" data-scroll role="listbox" aria-label="Composers">
+  <div class="list" data-scroll role="listbox" aria-label={tx('Composers')}>
     {#each lib.composers as x (x.name)}
       <button class="item press" class:sel={x.name === name} role="option" aria-selected={x.name === name} onclick={() => nav.replace({ name: 'composers', composer: x.name })} oncontextmenu={(e) => openMenu(e, groupMenu(x.tracks, () => nav.replace({ name: 'composers', composer: x.name }), x.name))}>
         <span class="ellipsis">{x.name}</span><span class="t-sub">{x.tracks.length}</span>
       </button>
     {:else}
-      <p class="t-sub empty">No composer tags yet. Add them with Get Info (right-click a song).</p>
+      <p class="t-sub empty">{tx('No composer tags yet. Add them with Get Info (right-click a song).')}</p>
     {/each}
   </div>
   <div class="detail" data-scroll>
@@ -32,8 +33,8 @@
       <h1 class="t-title">{c.name}</h1>
       <p class="t-sub">{plural(tracks.length, 'song')}</p>
       <div class="actions">
-        <button class="btn primary press" onclick={() => queue.play(tracks)}><Icon name="Play" size={14} weight="fill" />Play</button>
-        <button class="btn press" onclick={() => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />Shuffle</button>
+        <button class="btn primary press" onclick={() => queue.play(tracks)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+        <button class="btn press" onclick={() => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />{tx('Shuffle')}</button>
       </div>
       <TrackTable {tracks} />
     {/if}

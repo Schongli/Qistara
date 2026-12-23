@@ -1,4 +1,5 @@
 // Playlist import/export as M3U8.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { createPlaylist, entryOf, lib, type Track } from './library.svelte'
@@ -9,11 +10,11 @@ import { isYouTubeLink, parseVideoId } from './videolink'
 import { videoTrack } from './youtube.svelte'
 
 export async function exportPlaylist(name: string, tracks: Track[]) {
-  const path = await save({ title: 'Export playlist', defaultPath: `${name.replace(/[\\/:*?"<>|]/g, '_')}.m3u8`, filters: [{ name: 'M3U8 playlist', extensions: ['m3u8', 'm3u'] }] })
+  const path = await save({ title: tx('Export playlist'), defaultPath: `${name.replace(/[\\/:*?"<>|]/g, '_')}.m3u8`, filters: [{ name: tx('M3U8 playlist'), extensions: ['m3u8', 'm3u'] }] })
   if (!path) return
   try {
     await invoke('write_playlist', { path, text: buildM3u(tracks) })
-    toast(`Exported ${plural(tracks.length, 'song')}`)
+    toast(tx('Exported {0}', plural(tracks.length, 'song')))
   } catch (e) {
     toast(String(e))
   }
@@ -28,7 +29,7 @@ function linked(e: M3uEntry): Track | null {
 }
 
 export async function importPlaylist() {
-  const file = await open({ multiple: false, title: 'Import playlist', filters: [{ name: 'Playlists', extensions: ['m3u8', 'm3u'] }] })
+  const file = await open({ multiple: false, title: tx('Import playlist'), filters: [{ name: tx('Playlists'), extensions: ['m3u8', 'm3u'] }] })
   if (typeof file !== 'string') return
   try {
     const text = await invoke<string>('read_text', { path: file, playlist: true })
@@ -42,7 +43,7 @@ export async function importPlaylist() {
     const id = await createPlaylist(name, null, tracks.map(entryOf).filter((e) => e !== null), tracks)
     nav.root({ name: 'playlist', id })
     const missing = entries.length - tracks.length
-    toast(`Imported ${plural(tracks.length, 'song')}${missing ? `; ${missing} not in your library` : ''}`)
+    toast(tx('Imported {0}{1}', plural(tracks.length, 'song'), missing ? tx('; {0} not in your library', missing) : ''))
   } catch (e) {
     toast(String(e))
   }

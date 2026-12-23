@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // The card that slides up over the lyrics when you tap a word in Learn mode.
   import { fly } from 'svelte/transition'
   import { cubicOut } from 'svelte/easing'
@@ -31,8 +32,8 @@
 
 <svelte:window onkeydowncapture={keys} />
 
-<div class="card" role="dialog" aria-label="Word: {card.word}" transition:fly={{ y: 28, duration: reduced ? 0 : 260, easing: cubicOut }}>
-  <button class="icon-btn close" aria-label="Close" onclick={closeCard}><Icon name="X" size={14} weight="bold" /></button>
+<div class="card" role="dialog" aria-label={tx('Word: {0}', card.word)} transition:fly={{ y: 28, duration: reduced ? 0 : 260, easing: cubicOut }}>
+  <button class="icon-btn close" aria-label={tx('Close')} onclick={closeCard}><Icon name="X" size={14} weight="bold" /></button>
 
   <div class="head">
     <span class="word" {lang}>{#each head as s, k (k)}{#if s.rt}<ruby>{s.text}<rt>{s.rt}</rt></ruby>{:else}{s.text}{/if}{/each}</span>
@@ -41,7 +42,7 @@
 
   {#if card.word !== card.text || card.romaji}
     <p class="form">
-      {#if card.word !== card.text}<span class="label">Dictionary form</span> <span {lang}>{card.word}</span>{/if}
+      {#if card.word !== card.text}<span class="label">{tx('Dictionary form')}</span> <span {lang}>{card.word}</span>{/if}
       {#if card.reading && card.reading !== card.word}<span {lang}>{card.reading}</span>{/if}
       {#if card.romaji}<i>{card.romaji}</i>{/if}
     </p>
@@ -51,7 +52,7 @@
     {#if card.note}
       <p>{card.note}</p>
     {:else if card.busy}
-      <p class="dim">Looking up…</p>
+      <p class="dim">{tx('Looking up…')}</p>
     {:else if card.error}
       <p class="dim">{card.error}</p>
     {:else if card.lookup?.senses.length}
@@ -69,9 +70,9 @@
   {/if}
 
   <div class="actions">
-    {#if line && lyr.data?.synced}<button class="btn press" onclick={playLine}><Icon name="Play" size={13} weight="fill" />Play Line</button>{/if}
+    {#if line && lyr.data?.synced}<button class="btn press" onclick={playLine}><Icon name="Play" size={13} weight="fill" />{tx('Play Line')}</button>{/if}
     <button class="btn press" class:saved disabled={!vocab.loaded} onclick={toggleSaveCard}>
-      <Icon name="Star" size={14} weight={saved ? 'fill' : 'regular'} />{saved ? 'Saved' : 'Save Word'}
+      <Icon name="Star" size={14} weight={saved ? 'fill' : 'regular'} />{saved ? tx('Saved') : tx('Save Word')}
     </button>
   </div>
 </div>

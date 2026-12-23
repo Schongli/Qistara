@@ -1,5 +1,6 @@
 // A row of songs, in every list that has them (songRow): click picks it, Ctrl and Shift pick more, double-click or
 // Enter plays, and the menu, dragging and Delete act on all that are picked.
+import { tx } from './i18n.svelte'
 import { tick } from 'svelte'
 import { grab } from './dnd.svelte'
 import { plural } from './format'
@@ -71,7 +72,7 @@ export function songRow(sel: Selection, list: Track[], i: number, { list: from, 
     oncontextmenu(e: MouseEvent) {
       if (!sel.has(i, list)) sel.pick(i, list)
       const rows = sel.of(i, list)
-      const remove: MenuItem[] = onremove ? ['sep', { label: rows.length > 1 ? `Remove ${plural(rows.length, 'Song')}` : 'Remove', action: () => onremove(rows), keys: 'Delete' }] : []
+      const remove: MenuItem[] = onremove ? ['sep', { label: rows.length > 1 ? tx('Remove {0}', plural(rows.length, 'Song')) : tx('Remove'), action: () => onremove(rows), keys: 'Delete' }] : []
       openMenu(e, [...trackMenu(rows.map((r) => list[r]), { ...(rows.length === 1 && !play && { from: { list, index: i } }), play: rows.length === 1 ? play?.(i) : undefined }), ...remove])
     },
     async onkeydown(e: KeyboardEvent) {

@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import VirtualList from '../components/VirtualList.svelte'
   import Artwork from '../components/Artwork.svelte'
@@ -35,12 +36,12 @@
 <div class="songs" data-rows>
   <VirtualList items={songs} rowHeight={settings.density === 'compact' ? 28 : 36} padTop={76}>
     {#snippet header()}
-      <h1 class="t-title">Songs <span class="t-sub count">{plural(songs.length, 'song')}</span></h1>
+      <h1 class="t-title">{tx('Songs')} <span class="t-sub count">{plural(songs.length, 'song')}</span></h1>
       <div class="cols" role="row">
         {#each cols as [c, label] (c)}
           <span class="col {c}" role="columnheader" aria-sort={sort.col === c ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
             <button onclick={() => setSort(c)}>
-              {label}
+              {tx(label)}
               {#if sort.col === c}{#if sort.desc}<Icon name="CaretDown" size={10} weight="bold" />{:else}<Icon name="CaretUp" size={10} weight="bold" />{/if}{/if}
             </button>
           </span>
@@ -62,7 +63,7 @@
           <span class="mini"><Artwork art={t.art} size="26px" radius="3px" shadow={false} /></span>
           <span class="ellipsis">{t.title}</span>
           {#if on}<Playing paused={mpv.pause} />{/if}
-          {#if q.badge}<span class="badge q">{q.badge === 'Hi-Res Lossless' ? 'Hi-Res' : q.badge}</span>{/if}
+          {#if q.badge}<span class="badge q">{q.badge === 'Hi-Res Lossless' ? tx('Hi-Res') : q.badge}</span>{/if}
         </span>
         <span class="artist ellipsis">{t.artist}</span>
         <span class="album ellipsis">{t.album}</span>

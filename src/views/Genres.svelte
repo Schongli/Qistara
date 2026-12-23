@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import AlbumGrid from './AlbumGrid.svelte'
   import Artwork from '../components/Artwork.svelte'
   import { lib } from '../lib/library.svelte'
@@ -13,7 +14,7 @@
 {#if g}
   <AlbumGrid albums={g.albums} title={g.name} />
 {:else}
-  <h1 class="t-title">Genres</h1>
+  <h1 class="t-title">{tx('Genres')}</h1>
   <div class="grid">
     {#each lib.genres as gn (gn.name)}
       <button class="card press" onclick={() => nav.go({ name: 'genres', genre: gn.name })} oncontextmenu={(e) => openMenu(e, groupMenu(gn.albums.flatMap((a) => a.tracks), () => nav.go({ name: 'genres', genre: gn.name }), gn.name))}>

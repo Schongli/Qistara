@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Shown when the player didn't start (mpv.error): on macOS and Linux that's usually mpv not installed yet. What to
   // do comes from playbackhelp.ts; Restart is needed because a libmpv that failed to load isn't looked for again.
   import { invoke } from '@tauri-apps/api/core'
@@ -22,30 +23,30 @@
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
 <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="ps-title" aria-describedby="ps-steps" tabindex="-1" bind:this={sheet} onkeydown={(e) => e.key === 'Escape' && onclose()}>
-  <h2 class="t-h2" id="ps-title">{help.title}</h2>
+  <h2 class="t-h2" id="ps-title">{tx(help.title)}</h2>
   <ol id="ps-steps">
     {#each help.steps as s, i (i)}
       <li>
-        <p>{s.text}{#if s.link}{' '}<button class="link" onclick={() => openUrl(s.link!.url)}>{s.link.label}</button>{/if}</p>
+        <p>{tx(s.text)}{#if s.link}{' '}<button class="link" onclick={() => openUrl(s.link!.url)}>{tx(s.link.label)}</button>{/if}</p>
         {#each s.commands ?? [] as c (c.command)}
           <div class="cmd">
-            {#if c.label}<span class="t-sub who">{c.label}</span>{/if}
+            {#if c.label}<span class="t-sub who">{tx(c.label)}</span>{/if}
             <code>{c.command}</code>
-            <button class="btn press" aria-label="Copy {c.command}" onclick={() => copy(c.command)}>{copied === c.command ? 'Copied' : 'Copy'}</button>
+            <button class="btn press" aria-label={tx('Copy {0}', c.command)} onclick={() => copy(c.command)}>{copied === c.command ? tx('Copied') : tx('Copy')}</button>
           </div>
         {/each}
       </li>
     {/each}
   </ol>
   <details>
-    <summary class="t-sub">Details</summary>
+    <summary class="t-sub">{tx('Details')}</summary>
     <p class="detail">{help.detail}</p>
   </details>
   <div class="actions">
-    <button class="btn press" onclick={showLog}>Show Log</button>
+    <button class="btn press" onclick={showLog}>{tx('Show Log')}</button>
     <span class="grow"></span>
-    <button class="btn press" onclick={onclose}>Not Now</button>
-    <button class="btn primary press" onclick={() => invoke('app_restart')}>Restart Qistara</button>
+    <button class="btn press" onclick={onclose}>{tx('Not Now')}</button>
+    <button class="btn primary press" onclick={() => invoke('app_restart')}>{tx('Restart Qistara')}</button>
   </div>
 </div>
 

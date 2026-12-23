@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { SYSTEM } from '../lib/os'
   import { open } from '@tauri-apps/plugin-dialog'
   import { invoke } from '@tauri-apps/api/core'
@@ -29,7 +30,7 @@
   const bandPath = (b: Band) => F.map((f, i) => `${i ? 'L' : 'M'}${x(f).toFixed(1)},${y(response(b, f, fs)).toFixed(1)}`).join('')
   const nodeY = (b: Band) => y(hasGain(b.type) ? b.g : response(b, b.f, fs))
   const pre = $derived(preampOf(eq, fs))
-  const hz = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(f >= 10000 ? 1 : 2)} kHz` : `${Math.round(f)} Hz`)
+  const hz = (f: number) => (f >= 1000 ? `${+(f / 1000).toFixed(f >= 10000 ? 1 : 2)} kHz` : tx('{0} Hz', Math.round(f)))
   const db = (g: number) => `${g > 0 ? '+' : ''}${g.toFixed(1)} dB`
 
   /** Every edit goes through clampBand: an emptied field or a wild number never reaches mpv. */
@@ -102,15 +103,15 @@
   }
   async function importApo() {
     err = ''
-    const f = await open({ multiple: false, filters: [{ name: 'Equalizer APO / AutoEQ', extensions: ['txt'] }] })
+    const f = await open({ multiple: false, filters: [{ name: tx('Equalizer APO / AutoEQ'), extensions: ['txt'] }] })
     if (typeof f !== 'string') return
     const parsed = parseApo(await invoke<string>('read_text', { path: f }).catch((e) => ((err = String(e)), '')))
-    if (!parsed) return void (err ||= 'No “Filter: ON PK Fc … Hz Gain … dB Q …” lines in that file.')
+    if (!parsed) return void (err ||= tx('No “Filter: ON PK Fc … Hz Gain … dB Q …” lines in that file.'))
     Object.assign(eq, parsed)
     sel = 0
   }
   function save() {
-    const name = prompt('Preset name')
+    const name = prompt(tx('Preset name'))
     if (name?.trim()) savePreset(name.trim())
   }
   const gridF = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
@@ -118,17 +119,17 @@
   const readout = $derived(hover && !drag ? { f: fAt(hover.px), g: total(eq, fAt(hover.px), fs) + pre } : null)
 </script>
 
-<h1 class="t-title">Equalizer</h1>
+<h1 class="t-title">{tx('Equalizer')}</h1>
 <div class="top">
-  <div class="group master"><Toggle bind:checked={eq.enabled} label="Parametric EQ" hint={settings.bitPerfect ? 'Exclusive mode and the native sample rate stay on, but EQ changes the samples, so playback is no longer bit-perfect.' : `Shapes the sound before it reaches the ${SYSTEM} mixer.`} /></div>
-  <select onchange={(e) => (applyPreset(e.currentTarget.value), (e.currentTarget.value = ''))} aria-label="Presets">
-    <option value="">Presets…</option>
-    {#each Object.keys(PRESETS) as p (p)}<option value={p}>{p}</option>{/each}
+  <div class="group master"><Toggle bind:checked={eq.enabled} label={tx('Parametric EQ')} hint={settings.bitPerfect ? tx('Exclusive mode and the native sample rate stay on, but EQ changes the samples, so playback is no longer bit-perfect.') : tx('Shapes the sound before it reaches the {0} mixer.', SYSTEM)} /></div>
+  <select onchange={(e) => (applyPreset(e.currentTarget.value), (e.currentTarget.value = ''))} aria-label={tx('Presets')}>
+    <option value="">{tx('Presets…')}</option>
+    {#each Object.keys(PRESETS) as p (p)}<option value={p}>{tx(p)}</option>{/each}
     {#if Object.keys(userPresets).length}<option disabled>──────────</option>{/if}
     {#each Object.keys(userPresets) as p (p)}<option value={p}>{p}</option>{/each}
   </select>
-  <button class="btn press" onclick={save}>Save Preset…</button>
-  <button class="btn press" onclick={importApo}>Import AutoEQ…</button>
+  <button class="btn press" onclick={save}>{tx('Save Preset…')}</button>
+  <button class="btn press" onclick={importApo}>{tx('Import AutoEQ…')}</button>
 </div>
 {#if err}<p class="err">{err}</p>{/if}
 
@@ -160,7 +161,7 @@
         class:pinned={pin(ny) !== ny}
         role="slider"
         tabindex="0"
-        aria-label="Band {i + 1}, {TYPES.find(([t]) => t === b.type)?.[1]}"
+        aria-label={tx('Band {0}, {1}', i + 1, tx(TYPES.find(([t]) => t === b.type)?.[1] ?? ''))}
         aria-valuemin={-LIMITS.gain}
         aria-valuemax={LIMITS.gain}
         aria-valuenow={b.g}
@@ -177,35 +178,35 @@
     {/each}
   </svg>
 </div>
-<p class="t-sub hint">Drag a point for frequency and gain · Shift+drag or scroll on it for width (Q) · double-click to add a band · Delete removes the selected one · curve at {fs / 1000} kHz.</p>
+<p class="t-sub hint">{tx('Drag a point for frequency and gain · Shift+drag or scroll on it for width (Q) · double-click to add a band · Delete removes the selected one · curve at {0} kHz.', fs / 1000)}</p>
 
-<div class="table" role="table" aria-label="Bands">
+<div class="table" role="table" aria-label={tx('Bands')}>
   <div class="tr th" role="row">
-    <span role="columnheader">Band</span><span role="columnheader">Type</span><span role="columnheader">Frequency</span>
-    <span role="columnheader">Gain</span><span role="columnheader">Q</span><span role="columnheader">On</span><span></span>
+    <span role="columnheader">{tx('Band')}</span><span role="columnheader">{tx('Type')}</span><span role="columnheader">{tx('Frequency')}</span>
+    <span role="columnheader">{tx('Gain')}</span><span role="columnheader">Q</span><span role="columnheader">{tx('On')}</span><span></span>
   </div>
   {#each eq.bands as b, i (i)}
     <div class="tr" class:sel={i === sel} role="row" tabindex="-1" onfocusin={() => (sel = i)} onclick={() => (sel = i)} onkeydown={() => {}}>
       <span class="idx" role="cell"><i style:background={bandColor(b.f)}></i>{i + 1}</span>
-      <span role="cell"><select value={b.type} onchange={(e) => edit(i, { type: e.currentTarget.value as Band['type'] })} aria-label="Band {i + 1} type">{#each TYPES as [t, l] (t)}<option value={t}>{l}</option>{/each}</select></span>
-      <span role="cell"><input type="number" min="20" max="20000" step="1" value={b.f} onchange={(e) => edit(i, { f: numIn(e) })} aria-label="Band {i + 1} frequency in Hz" /> <small>Hz</small></span>
-      <span role="cell" class:muted={!hasGain(b.type)}><input type="number" min={-LIMITS.gain} max={LIMITS.gain} step="0.1" value={b.g} disabled={!hasGain(b.type)} onchange={(e) => edit(i, { g: numIn(e) })} aria-label="Band {i + 1} gain in dB" /> <small>dB</small></span>
-      <span role="cell"><input type="number" min={LIMITS.q[0]} max={LIMITS.q[1]} step="0.01" value={b.q} onchange={(e) => edit(i, { q: numIn(e) })} aria-label="Band {i + 1} Q" /></span>
-      <span role="cell"><input type="checkbox" checked={b.on} onchange={(e) => edit(i, { on: e.currentTarget.checked })} aria-label="Band {i + 1} on" /></span>
-      <span role="cell"><button class="icon-btn" aria-label="Remove band {i + 1}" onclick={() => removeBand(i)} disabled={eq.bands.length <= 1}><Icon name="Trash" size={14} /></button></span>
+      <span role="cell"><select value={b.type} onchange={(e) => edit(i, { type: e.currentTarget.value as Band['type'] })} aria-label={tx('Band {0} type', i + 1)}>{#each TYPES as [t, l] (t)}<option value={t}>{tx(l)}</option>{/each}</select></span>
+      <span role="cell"><input type="number" min="20" max="20000" step="1" value={b.f} onchange={(e) => edit(i, { f: numIn(e) })} aria-label={tx('Band {0} frequency in Hz', i + 1)} /> <small>Hz</small></span>
+      <span role="cell" class:muted={!hasGain(b.type)}><input type="number" min={-LIMITS.gain} max={LIMITS.gain} step="0.1" value={b.g} disabled={!hasGain(b.type)} onchange={(e) => edit(i, { g: numIn(e) })} aria-label={tx('Band {0} gain in dB', i + 1)} /> <small>dB</small></span>
+      <span role="cell"><input type="number" min={LIMITS.q[0]} max={LIMITS.q[1]} step="0.01" value={b.q} onchange={(e) => edit(i, { q: numIn(e) })} aria-label={tx('Band {0} Q', i + 1)} /></span>
+      <span role="cell"><input type="checkbox" checked={b.on} onchange={(e) => edit(i, { on: e.currentTarget.checked })} aria-label={tx('Band {0} on', i + 1)} /></span>
+      <span role="cell"><button class="icon-btn" aria-label={tx('Remove band {0}', i + 1)} onclick={() => removeBand(i)} disabled={eq.bands.length <= 1}><Icon name="Trash" size={14} /></button></span>
     </div>
   {/each}
   {#if eq.bands.length < MAX_BANDS}
-    <button class="add press" onclick={() => addBand()}><Icon name="Plus" size={12} weight="bold" />Add Band</button>
+    <button class="add press" onclick={() => addBand()}><Icon name="Plus" size={12} weight="bold" />{tx('Add Band')}</button>
   {/if}
 </div>
 
 <div class="pre">
-  <label class="on"><input type="checkbox" bind:checked={eq.autoPreamp} /> Automatic preamp</label>
+  <label class="on"><input type="checkbox" bind:checked={eq.autoPreamp} /> {tx('Automatic preamp')}</label>
   {#if eq.autoPreamp}
-    <span class="t-sub">{pre.toFixed(1)} dB: lowered by the largest boost so the EQ can't clip.</span>
+    <span class="t-sub">{tx("{0} dB: lowered by the largest boost so the EQ can't clip.", pre.toFixed(1))}</span>
   {:else}
-    <label>Preamp <input type="number" min="-24" max="6" step="0.1" value={eq.preamp} onchange={(e) => (eq.preamp = Number.isFinite(numIn(e)) ? Math.min(6, Math.max(-24, numIn(e))) : eq.preamp)} /> dB</label>
+    <label>{tx('Preamp')} <input type="number" min="-24" max="6" step="0.1" value={eq.preamp} onchange={(e) => (eq.preamp = Number.isFinite(numIn(e)) ? Math.min(6, Math.max(-24, numIn(e))) : eq.preamp)} /> dB</label>
   {/if}
 </div>
 

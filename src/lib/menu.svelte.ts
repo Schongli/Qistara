@@ -1,3 +1,4 @@
+import { tx } from './i18n.svelte'
 import { ask } from '@tauri-apps/plugin-dialog'
 import { nav, toast, ui } from './nav.svelte'
 import { albumKey, albumArtist, arrangePlaylists, createPlaylist, deletePlaylist, entryOf, lib, love, type Album, type Playlist, type Track } from './library.svelte'
@@ -28,7 +29,7 @@ export function openMenu(e: MouseEvent, items: MenuItem[]) {
 }
 
 /** Ctrl+N and the sidebar's + menu. */
-export const newPlaylist = async () => nav.root({ name: 'playlist', id: await createPlaylist('Untitled Playlist') })
+export const newPlaylist = async () => nav.root({ name: 'playlist', id: await createPlaylist(tx('Untitled Playlist')) })
 
 export const shuffle = (tracks: Track[]) => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)
 
@@ -39,16 +40,16 @@ export const shuffle = (tracks: Track[]) => queue.play(tracks, Math.floor(Math.r
 export function playItems(tracks: Track[], from?: { list: Track[]; index: number }): MenuItem[] {
   const none = !tracks.length
   return [
-    { label: 'Play', action: () => (from ? queue.play(from.list, from.index) : queue.play(tracks)), disabled: none },
-    ...(tracks.length > 1 ? [{ label: 'Shuffle', action: () => shuffle(tracks) }] : []),
-    { label: 'Play Next', action: () => queue.playNext(tracks), disabled: none },
-    { label: 'Play Later', action: () => queue.playLater(tracks), disabled: none },
+    { label: tx('Play'), action: () => (from ? queue.play(from.list, from.index) : queue.play(tracks)), disabled: none },
+    ...(tracks.length > 1 ? [{ label: tx('Shuffle'), action: () => shuffle(tracks) }] : []),
+    { label: tx('Play Next'), action: () => queue.playNext(tracks), disabled: none },
+    { label: tx('Play Later'), action: () => queue.playLater(tracks), disabled: none },
   ]
 }
 
 /** Opens the sheet that adds songs to a playlist, or starts one named `name` (AddTo.svelte). */
 const playlistItems = (tracks: Track[], name: string): MenuItem[] =>
-  tracks.some((t) => entryOf(t) !== null) ? [{ label: 'Add to Playlist…', action: () => { ui.addTo = { tracks, name } } }] : []
+  tracks.some((t) => entryOf(t) !== null) ? [{ label: tx('Add to Playlist…'), action: () => { ui.addTo = { tracks, name } } }] : []
 
 /** Drops separators at either end or next to each other, so optional groups can be left out freely. */
 function tidy(items: MenuItem[]): MenuItem[] {
@@ -69,31 +70,31 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
   return tidy([
     ...(play ?? playItems(tracks, from)),
     'sep',
-    ...(one && yt.length ? [{ label: 'Start Radio', action: () => startRadio(t) }] : []),
+    ...(one && yt.length ? [{ label: tx('Start Radio'), action: () => startRadio(t) }] : []),
     // a YouTube song with or without its picture; a local song with a music video of its own
     ...(video && yt.length ? [t.kind === 'video'
-      ? { label: 'Listen Without Video', action: () => playVersion(t, listenTrack(t)) }
-      : { label: 'Watch Video', action: () => playVersion(t, watchTrack(t)), keys: queue.current === t ? 'Ctrl+Shift+V' : undefined }] : []),
-    ...(local && video ? [{ label: linkFor(t) ? 'Music Video…' : 'Add Music Video…', action: () => (ui.musicVideo = t) }] : []),
-    ...(album ? [{ label: isPinned(album.key) ? 'Unpin from Sidebar' : 'Pin to Sidebar', action: () => togglePin({ key: album.key, title: album.title, art: album.art }) }] : []),
-    ...(album ? [{ label: 'Go to Artist', action: () => nav.go({ name: 'artists', artist: album.artist }) }] : []),
-    ...(local ? [{ label: 'Go to Album', action: () => nav.go({ name: 'album', key: albumKey(t) }) }, { label: 'Go to Artist', action: () => nav.go({ name: 'artists', artist: albumArtist(t) }) }] : []),
+      ? { label: tx('Listen Without Video'), action: () => playVersion(t, listenTrack(t)) }
+      : { label: tx('Watch Video'), action: () => playVersion(t, watchTrack(t)), keys: queue.current === t ? 'Ctrl+Shift+V' : undefined }] : []),
+    ...(local && video ? [{ label: linkFor(t) ? tx('Music Video…') : tx('Add Music Video…'), action: () => (ui.musicVideo = t) }] : []),
+    ...(album ? [{ label: isPinned(album.key) ? tx('Unpin from Sidebar') : tx('Pin to Sidebar'), action: () => togglePin({ key: album.key, title: album.title, art: album.art }) }] : []),
+    ...(album ? [{ label: tx('Go to Artist'), action: () => nav.go({ name: 'artists', artist: album.artist }) }] : []),
+    ...(local ? [{ label: tx('Go to Album'), action: () => nav.go({ name: 'album', key: albumKey(t) }) }, { label: tx('Go to Artist'), action: () => nav.go({ name: 'artists', artist: albumArtist(t) }) }] : []),
     'sep',
-    ...playlistItems(tracks, album?.title ?? (one ? t.album || t.title : tracks.every((x) => x.album && x.album === t.album) ? t.album : 'New Playlist')),
+    ...playlistItems(tracks, album?.title ?? (one ? t.album || t.title : tracks.every((x) => x.album && x.album === t.album) ? t.album : tx('New Playlist'))),
     'sep',
-    ...(one && t.id > 0 ? [{ label: t.loved ? 'Unlove' : 'Love', action: () => love(t) }] : []),
-    ...(editable.length ? [{ label: editable.length > 1 ? (album ? 'Get Info for Album…' : `Get Info for ${plural(editable.length, 'Song')}…`) : 'Get Info…', action: () => (ui.tagEditor = editable) }] : []),
-    ...(local ? [{ label: "Qur'an: Choose Surah…", action: () => (ui.quranPick = t) }] : []),
+    ...(one && t.id > 0 ? [{ label: t.loved ? tx('Unlove') : tx('Love'), action: () => love(t) }] : []),
+    ...(editable.length ? [{ label: editable.length > 1 ? (album ? tx('Get Info for Album…') : tx('Get Info for {0}…', plural(editable.length, 'Song'))) : tx('Get Info…'), action: () => (ui.tagEditor = editable) }] : []),
+    ...(local ? [{ label: tx("Qur'an: Choose Surah…"), action: () => (ui.quranPick = t) }] : []),
     'sep',
     ...(one && yt.length ? [
-      { label: isSaved(t) ? 'Remove from Saved Songs' : 'Save', action: () => toggleSaved(t) },
-      { label: 'Copy Link', action: () => copyLink(t.path.slice(YT.length)) },
+      { label: isSaved(t) ? tx('Remove from Saved Songs') : tx('Save'), action: () => toggleSaved(t) },
+      { label: tx('Copy Link'), action: () => copyLink(t.path.slice(YT.length)) },
     ] : []),
-    ...(yt.length ? [{ label: yt.length > 1 ? `Download ${yt.length} Songs` : 'Download', action: () => quickDownload(yt.map((x) => x.path.slice(YT.length))) }] : []),
+    ...(yt.length ? [{ label: yt.length > 1 ? tx('Download {0} Songs', yt.length) : tx('Download'), action: () => quickDownload(yt.map((x) => x.path.slice(YT.length))) }] : []),
   ])
 }
 
-const copyLink = (url: string) => navigator.clipboard.writeText(url).then(() => toast('Link copied.'), () => toast('Couldn’t copy the link.'))
+const copyLink = (url: string) => navigator.clipboard.writeText(url).then(() => toast(tx('Link copied.')), () => toast(tx('Couldn’t copy the link.')))
 
 /** Plays the other version of a song: in place when it's the one playing, else on its own. */
 function playVersion(t: Track, other: Track | null) {
@@ -107,12 +108,12 @@ export function playlistMenu(p: Playlist): MenuItem[] {
   return tidy([
     ...playItems(tracks),
     'sep',
-    { label: 'Open', action: () => nav.root({ name: 'playlist', id: p.id }) },
-    ...(p.rules ? [{ label: 'Edit Rules…', action: () => (ui.editor = { id: p.id, name: p.name, rules: JSON.parse(p.rules!) as Rules }) }] : []),
-    { label: 'Move to Folder…', action: () => (ui.toFolder = p.id) },
-    { label: 'Export as M3U8…', action: () => exportPlaylist(p.name, tracks), disabled: !tracks.length },
+    { label: tx('Open'), action: () => nav.root({ name: 'playlist', id: p.id }) },
+    ...(p.rules ? [{ label: tx('Edit Rules…'), action: () => (ui.editor = { id: p.id, name: p.name, rules: JSON.parse(p.rules!) as Rules }) }] : []),
+    { label: tx('Move to Folder…'), action: () => (ui.toFolder = p.id) },
+    { label: tx('Export as M3U8…'), action: () => exportPlaylist(p.name, tracks), disabled: !tracks.length },
     'sep',
-    { label: 'Delete Playlist…', action: () => removePlaylist(p) },
+    { label: tx('Delete Playlist…'), action: () => removePlaylist(p) },
   ])
 }
 
@@ -125,32 +126,32 @@ export function folderMenu(folder: string): MenuItem[] {
   return [
     ...playItems(tracks),
     'sep',
-    { label: 'Remove Folder', action: () => refolder((p) => p.folder === folder, '') },
+    { label: tx('Remove Folder'), action: () => refolder((p) => p.folder === folder, '') },
   ]
 }
 
 /** Deletes a playlist once you say so. */
 export async function removePlaylist(p: Playlist) {
-  if (!(await ask(`Delete “${p.name}”? Its songs stay in your library.`, { title: 'Delete Playlist', kind: 'warning', okLabel: 'Delete' }))) return
+  if (!(await ask(tx('Delete “{0}”? Its songs stay in your library.', p.name), { title: tx('Delete Playlist'), kind: 'warning', okLabel: 'Delete' }))) return
   await deletePlaylist(p.id)
   if (nav.route.name === 'playlist' && nav.route.id === p.id) nav.root({ name: 'albums' })
 }
 
 /** For a group of songs with a page of their own: an artist, a composer, a genre. */
 export const groupMenu = (tracks: Track[], open: () => void, name: string): MenuItem[] =>
-  tidy([...playItems(tracks), 'sep', { label: 'Open', action: open }, 'sep', ...playlistItems(tracks, name)])
+  tidy([...playItems(tracks), 'sep', { label: tx('Open'), action: open }, 'sep', ...playlistItems(tracks, name)])
 
 /** A YT Music card: a song, album, playlist or artist. */
 export function ytmMenu(i: Item, open: (i: Item) => void): MenuItem[] {
   if (i.kind === 'song') return trackMenu([songTrack(i)])
   const withSongs = (then: (t: Track[]) => unknown) => () => itemTracks(i).then(then).catch((e) => toast(String(e)))
   return [
-    { label: i.kind === 'artist' ? 'Play Top Songs' : 'Play', action: () => playItem(i) },
-    { label: 'Shuffle', action: () => playItem(i, true) },
-    { label: 'Play Next', action: withSongs((t) => queue.playNext(t)) },
-    { label: 'Play Later', action: withSongs((t) => queue.playLater(t)) },
+    { label: i.kind === 'artist' ? tx('Play Top Songs') : tx('Play'), action: () => playItem(i) },
+    { label: tx('Shuffle'), action: () => playItem(i, true) },
+    { label: tx('Play Next'), action: withSongs((t) => queue.playNext(t)) },
+    { label: tx('Play Later'), action: withSongs((t) => queue.playLater(t)) },
     'sep',
-    { label: 'Open', action: () => open(i) },
-    { label: 'Copy Link', action: () => copyLink(linkOf(i)) },
+    { label: tx('Open'), action: () => open(i) },
+    { label: tx('Copy Link'), action: () => copyLink(linkOf(i)) },
   ]
 }

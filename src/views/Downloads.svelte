@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { FILE_MANAGER, SYSTEM } from '../lib/os'
   import { open } from '@tauri-apps/plugin-dialog'
   import { revealItemInDir } from '@tauri-apps/plugin-opener'
@@ -47,11 +48,11 @@
   const choice = $derived<Choice>(settings.downloadKind === 'video' ? { kind: 'video', quality: video } : { kind: 'audio', quality: settings.downloadAudio })
   const size = $derived(info ? (choice.kind === 'video' ? info.video.find(([q]) => q === choice.quality)?.[1] : info.audio.find(([q]) => q === choice.quality)?.[1]) : null)
   const blocked = $derived(needsFfmpeg(choice) && !ffmpeg)
-  const hint = $derived(choice.kind === 'audio' ? AUDIO_Q.find((a) => a.id === choice.quality)?.hint : choice.quality === 'best' ? 'The highest resolution published, 4K included.' : `Up to ${choice.quality}p.`)
+  const hint = $derived(choice.kind === 'audio' ? AUDIO_Q.find((a) => a.id === choice.quality)?.hint : choice.quality === 'best' ? tx('The highest resolution published, 4K included.') : tx('Up to {0}p.', choice.quality))
   const runtime = $derived(dl.tools?.js ? `${dl.tools.js.startsWith('node') ? 'Node.js' : 'Deno'} · ${dl.tools.js.replace(/^\w+:/, '')}` : null)
 
   async function pick() {
-    const d = await open({ directory: true, multiple: false, title: 'Save downloads in' })
+    const d = await open({ directory: true, multiple: false, title: tx('Save downloads in') })
     if (typeof d === 'string') settings.downloadFolder = d
   }
   async function start() {
@@ -61,22 +62,22 @@
   const pct = () => (dl.toolTotal ? Math.round((dl.toolDone / dl.toolTotal) * 100) : 0)
 </script>
 
-<h1 class="t-title">Downloads</h1>
-<p class="t-sub lede">Save videos, songs and whole playlists from YouTube, SoundCloud, Bandcamp and the many other sites yt-dlp supports. Download only what you have the right to keep. Music from DRM services (Spotify, Apple Music, Tidal, Deezer) can't be downloaded.</p>
+<h1 class="t-title">{tx('Downloads')}</h1>
+<p class="t-sub lede">{tx("Save videos, songs and whole playlists from YouTube, SoundCloud, Bandcamp and the many other sites yt-dlp supports. Download only what you have the right to keep. Music from DRM services (Spotify, Apple Music, Tidal, Deezer) can't be downloaded.")}</p>
 
 {#if !dl.tools}
-  <p class="t-sub">Checking for yt-dlp…</p>
+  <p class="t-sub">{tx('Checking for yt-dlp…')}</p>
 {:else if !dl.tools.ytdlp}
   <section class="card">
-    <h2 class="t-h2">Get yt-dlp</h2>
-    <p class="t-sub">Downloads come through yt-dlp, a free open-source tool. Qistara fetches the official {SYSTEM} build from its GitHub release (about 18 MB) and checks it against the release's published SHA-256 before using it.</p>
+    <h2 class="t-h2">{tx('Get yt-dlp')}</h2>
+    <p class="t-sub">{tx("Downloads come through yt-dlp, a free open-source tool. Qistara fetches the official {0} build from its GitHub release (about 18 MB) and checks it against the release's published SHA-256 before using it.", SYSTEM)}</p>
     <button class="btn primary press" onclick={() => install('ytdlp')} disabled={!!dl.installing}>
-      <Icon name="DownloadSimple" size={15} weight="bold" />{dl.installing === 'ytdlp' ? `Downloading… ${pct()}%` : 'Get yt-dlp'}
+      <Icon name="DownloadSimple" size={15} weight="bold" />{dl.installing === 'ytdlp' ? tx('Downloading… {0}%', pct()) : tx('Get yt-dlp')}
     </button>
   </section>
 {:else}
   <section class="card">
-    <textarea bind:value={text} rows="3" placeholder="Paste links, one per line: videos, songs, playlists or channels" aria-label="Links to download" spellcheck="false"></textarea>
+    <textarea bind:value={text} rows="3" placeholder={tx('Paste links, one per line: videos, songs, playlists or channels')} aria-label={tx('Links to download')} spellcheck="false"></textarea>
 
     {#if info}
       <div class="info">
@@ -86,110 +87,110 @@
         <div class="meta">
           <b class="ttl">{info.title}</b>
           <span class="t-sub">{info.uploader}</span>
-          <span class="tags">{#if info.top}<span>up to {info.top}p</span>{/if}{#if info.duration && !info.thumbnail}<span>{time(info.duration)}</span>{/if}</span>
+          <span class="tags">{#if info.top}<span>{tx('up to {0}p', info.top)}</span>{/if}{#if info.duration && !info.thumbnail}<span>{time(info.duration)}</span>{/if}</span>
         </div>
       </div>
     {:else if looking}
-      <p class="t-sub look">Looking at the link…</p>
+      <p class="t-sub look">{tx('Looking at the link…')}</p>
     {:else if lookErr}
       <p class="t-sub look">{lookErr}</p>
     {/if}
 
     <div class="opt">
-      <span class="lbl">Format</span>
-      <div class="seg" role="radiogroup" aria-label="Format">
+      <span class="lbl">{tx('Format')}</span>
+      <div class="seg" role="radiogroup" aria-label={tx('Format')}>
         {#each [['video', 'Video'], ['audio', 'Audio']] as const as [k, label] (k)}
-          <button class="press" role="radio" aria-checked={settings.downloadKind === k} class:on={settings.downloadKind === k} onclick={() => (settings.downloadKind = k)}>{label}</button>
+          <button class="press" role="radio" aria-checked={settings.downloadKind === k} class:on={settings.downloadKind === k} onclick={() => (settings.downloadKind = k)}>{tx(label)}</button>
         {/each}
       </div>
     </div>
 
     <div class="opt">
-      <span class="lbl">Quality</span>
-      <div class="chips" role="radiogroup" aria-label="Quality">
+      <span class="lbl">{tx('Quality')}</span>
+      <div class="chips" role="radiogroup" aria-label={tx('Quality')}>
         {#if settings.downloadKind === 'video'}
           {#each videoChoices as [q, bytes] (q)}
             <button class="chip press" role="radio" aria-checked={video === q} class:on={video === q} onclick={() => (settings.downloadVideo = q)}>
-              <b>{videoLabel(q)}</b><small>{bytes ? mb(bytes) : q === 'best' && info?.top ? `${info.top}p` : info ? '' : 'up to'}</small>
+              <b>{videoLabel(q)}</b><small>{bytes ? mb(bytes) : q === 'best' && info?.top ? `${info.top}p` : info ? '' : tx('up to')}</small>
             </button>
           {/each}
         {:else}
           {#each AUDIO_Q as a (a.id)}
             {@const bytes = info?.audio.find(([q]) => q === a.id)?.[1]}
             <button class="chip press" role="radio" aria-checked={settings.downloadAudio === a.id} class:on={settings.downloadAudio === a.id} title={a.hint} onclick={() => (settings.downloadAudio = a.id)}>
-              <b>{a.label}</b><small>{bytes ? `≈ ${mb(bytes)}` : a.id === 'original' ? 'as published' : a.id === 'm4a' ? 'AAC' : 'needs ffmpeg'}</small>
+              <b>{tx(a.label)}</b><small>{bytes ? `≈ ${mb(bytes)}` : a.id === 'original' ? tx('as published') : a.id === 'm4a' ? tx('AAC') : tx('needs ffmpeg')}</small>
             </button>
           {/each}
         {/if}
       </div>
     </div>
-    <p class="t-sub hint">{hint}{#if !ffmpeg && choice.kind === 'video'} Without ffmpeg, video is limited to files that already include sound, and nothing gets cover art or tags.{/if}</p>
+    <p class="t-sub hint">{tx(hint ?? '')}{#if !ffmpeg && choice.kind === 'video'} {tx('Without ffmpeg, video is limited to files that already include sound, and nothing gets cover art or tags.')}{/if}</p>
 
     <div class="foot">
       <div class="where">
         <span class="ellipsis" title={dest}><Icon name="FolderOpen" size={14} /> <b>{dest || '…'}</b></span>
-        <span class="t-sub">{choiceLabel(choice, ffmpeg)}{size ? ` · about ${mb(size)}` : ''}</span>
+        <span class="t-sub">{choiceLabel(choice, ffmpeg)}{size ? tx(' · about {0}', mb(size)) : ''}</span>
       </div>
       <div class="acts">
-        {#if settings.downloadFolder}<button class="btn press" onclick={() => (settings.downloadFolder = '')} title={fallback}>Use Default</button>{/if}
-        <button class="btn press" onclick={pick}>Change…</button>
+        {#if settings.downloadFolder}<button class="btn press" onclick={() => (settings.downloadFolder = '')} title={fallback}>{tx('Use Default')}</button>{/if}
+        <button class="btn press" onclick={pick}>{tx('Change…')}</button>
         <button class="btn primary press go" onclick={start} disabled={!urls.length || !dest || blocked}>
-          <Icon name="DownloadSimple" size={15} weight="bold" />{urls.length > 1 ? `Download ${urls.length} Links` : 'Download'}
+          <Icon name="DownloadSimple" size={15} weight="bold" />{urls.length > 1 ? tx('Download {0} Links', urls.length) : tx('Download')}
         </button>
       </div>
     </div>
-    {#if blocked}<p class="t-sub">MP3 needs ffmpeg (below).</p>{/if}
-    <Toggle bind:checked={settings.downloadToLibrary} label="Add to the library" hint="Adds this folder to your library, so finished downloads appear with the rest of your music." />
+    {#if blocked}<p class="t-sub">{tx('MP3 needs ffmpeg (below).')}</p>{/if}
+    <Toggle bind:checked={settings.downloadToLibrary} label={tx('Add to the library')} hint={tx('Adds this folder to your library, so finished downloads appear with the rest of your music.')} />
   </section>
 
   {#if dl.jobs.length}
     <div class="row-head">
-      <h2 class="t-h2">This session</h2>
-      <button class="btn press" onclick={clearFinished}>Clear Finished</button>
+      <h2 class="t-h2">{tx('This session')}</h2>
+      <button class="btn press" onclick={clearFinished}>{tx('Clear Finished')}</button>
     </div>
     <ul class="jobs">
       {#each dl.jobs as j (j.id)}
         <li class="job">
           <div class="jt">
-            <span class="ellipsis"><b>{j.title || j.urls[0]}</b>{#if j.urls.length > 1} and {j.urls.length - 1} more{/if}</span>
+            <span class="ellipsis"><b>{j.title || j.urls[0]}</b>{#if j.urls.length > 1} {tx('and {0} more', j.urls.length - 1)}{/if}</span>
             <span class="t-sub ellipsis">
-              {#if j.status === 'queued'}Waiting
-              {:else if j.status === 'running'}{j.percent !== null ? `${j.percent.toFixed(0)}%` : 'Starting'}{j.eta ? ` · ${j.eta} left` : ''}{j.files.length ? ` · ${j.files.length} saved` : ''}
-              {:else if j.status === 'done'}Saved {j.files.length || ''} {j.files.length === 1 ? 'file' : 'files'}
-              {:else if j.status === 'cancelled'}Cancelled
+              {#if j.status === 'queued'}{tx('Waiting')}
+              {:else if j.status === 'running'}{j.percent !== null ? `${j.percent.toFixed(0)}%` : tx('Starting')}{j.eta ? tx(' · {0} left', j.eta) : ''}{j.files.length ? tx(' · {0} saved', j.files.length) : ''}
+              {:else if j.status === 'done'}{tx('Saved {0} {1}', j.files.length || '', j.files.length === 1 ? tx('file') : tx('files'))}
+              {:else if j.status === 'cancelled'}{tx('Cancelled')}
               {:else}{j.error}{/if}
             </span>
             {#if j.status === 'running'}<div class="bar"><div style:width="{j.percent ?? 0}%"></div></div>{/if}
           </div>
           {#if j.status === 'done'}<span class="ok"><Icon name="CheckCircle" size={18} weight="fill" /></span>{/if}
           {#if j.status === 'failed'}<span class="bad"><Icon name="WarningCircle" size={18} weight="fill" /></span>{/if}
-          {#if j.files.length}<button class="icon-btn" aria-label="Show in {FILE_MANAGER}" title="Show in {FILE_MANAGER}" onclick={() => revealItemInDir(j.files[j.files.length - 1])}><Icon name="FolderOpen" size={16} /></button>{/if}
-          {#if j.status === 'failed' || j.status === 'cancelled'}<button class="icon-btn" aria-label="Try again" title="Try again" onclick={() => retry(j)}><Icon name="ArrowsClockwise" size={15} /></button>{/if}
-          {#if j.status === 'queued' || j.status === 'running'}<button class="icon-btn" aria-label="Cancel" title="Cancel" onclick={() => cancel(j.id)}><Icon name="X" size={15} weight="bold" /></button>{/if}
+          {#if j.files.length}<button class="icon-btn" aria-label={tx('Show in {0}', FILE_MANAGER)} title={tx('Show in {0}', FILE_MANAGER)} onclick={() => revealItemInDir(j.files[j.files.length - 1])}><Icon name="FolderOpen" size={16} /></button>{/if}
+          {#if j.status === 'failed' || j.status === 'cancelled'}<button class="icon-btn" aria-label={tx('Try again')} title={tx('Try again')} onclick={() => retry(j)}><Icon name="ArrowsClockwise" size={15} /></button>{/if}
+          {#if j.status === 'queued' || j.status === 'running'}<button class="icon-btn" aria-label={tx('Cancel')} title={tx('Cancel')} onclick={() => cancel(j.id)}><Icon name="X" size={15} weight="bold" /></button>{/if}
         </li>
       {/each}
     </ul>
   {/if}
 
   <section class="tools">
-    <h2 class="t-h2">Tools</h2>
+    <h2 class="t-h2">{tx('Tools')}</h2>
     <div class="line">
       <span>yt-dlp <span class="t-sub">{dl.tools.ytdlp}</span></span>
-      <button class="btn press" onclick={updateYtdlp} disabled={dl.updating}><Icon name="ArrowsClockwise" size={14} />{dl.updating ? 'Checking…' : 'Check for Update'}</button>
+      <button class="btn press" onclick={updateYtdlp} disabled={dl.updating}><Icon name="ArrowsClockwise" size={14} />{dl.updating ? tx('Checking…') : tx('Check for Update')}</button>
     </div>
     <div class="line">
-      <span>JavaScript runtime <span class="t-sub ellipsis">{runtime ?? 'not found: YouTube needs one'}</span></span>
+      <span>{tx('JavaScript runtime')} <span class="t-sub ellipsis">{runtime ?? tx('not found: YouTube needs one')}</span></span>
       {#if !dl.tools.js || dl.installing === 'deno'}
         <button class="btn press" onclick={() => install('deno')} disabled={!!dl.installing}>
-          {dl.installing === 'deno' ? `Downloading… ${pct()}%` : 'Get Deno (about 45 MB)'}
+          {dl.installing === 'deno' ? tx('Downloading… {0}%', pct()) : tx('Get Deno (about 45 MB)')}
         </button>
       {/if}
     </div>
     <div class="line">
-      <span>ffmpeg <span class="t-sub ellipsis">{dl.tools.ffmpeg ?? 'not found: needed for MP3, best video and cover art'}</span></span>
+      <span>ffmpeg <span class="t-sub ellipsis">{dl.tools.ffmpeg ?? tx('not found: needed for MP3, best video and cover art')}</span></span>
       {#if !ffmpeg && dl.tools.ffmpeg_download}
         <button class="btn press" onclick={() => install('ffmpeg')} disabled={!!dl.installing}>
-          {dl.installing === 'ffmpeg' ? `Downloading… ${dl.toolTotal ? `${mb(dl.toolDone)} of ${mb(dl.toolTotal)}` : ''}` : 'Get ffmpeg (about 200 MB)'}
+          {dl.installing === 'ffmpeg' ? tx('Downloading… {0}', dl.toolTotal ? `${mb(dl.toolDone)} of ${mb(dl.toolTotal)}` : '') : tx('Get ffmpeg (about 200 MB)')}
         </button>
       {:else if !ffmpeg}
         <code class="t-sub">brew install ffmpeg</code>

@@ -1,6 +1,7 @@
 // Listening together (session.rs): hosting (share what plays, keep guests in step, chat) and joining (follow the
 // host's player, chat). Guests hear the host's own files through the loopback proxy session.rs runs, YouTube from
 // YouTube, and radio from the station itself.
+import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { cmd, lock, mpv, set, SHOWS_VIDEO } from './player.svelte'
@@ -123,7 +124,7 @@ export async function host(name: string, port: number | null) {
 export async function kick(id: number) {
   try {
     session.invites = await invoke<string[]>('session_kick', { id })
-    toast('Removed. The invite changed: share the new one with anyone joining later.')
+    toast(tx('Removed. The invite changed: share the new one with anyone joining later.'))
   } catch (e) {
     toast(String(e))
   }

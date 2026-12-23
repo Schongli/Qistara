@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import { activate } from '../lib/touch'
   import Artwork from '../components/Artwork.svelte'
   import AlbumGrid from './AlbumGrid.svelte'
@@ -19,17 +20,17 @@
 </script>
 
 {#if !q}
-  <p class="t-sub">Search your songs, albums, artists and videos, or paste a YouTube link.</p>
+  <p class="t-sub">{tx('Search your songs, albums, artists and videos, or paste a YouTube link.')}</p>
 {:else if isYouTubeLink(q)}
-  <h1 class="t-title">YouTube link</h1>
-  <p class="t-sub">Press Enter to open it.</p>
-  <button class="btn primary press" onclick={() => openLink(q)}><Icon name="YoutubeLogo" size={15} />Open Link</button>
+  <h1 class="t-title">{tx('YouTube link')}</h1>
+  <p class="t-sub">{tx('Press Enter to open it.')}</p>
+  <button class="btn primary press" onclick={() => openLink(q)}><Icon name="YoutubeLogo" size={15} />{tx('Open Link')}</button>
 {:else if empty}
-  <h1 class="t-title">No results</h1>
-  <p class="t-sub">Nothing in your library matches “{nav.query}”.</p>
+  <h1 class="t-title">{tx('No results')}</h1>
+  <p class="t-sub">{tx('Nothing in your library matches “{0}”.', nav.query)}</p>
 {:else}
   {#if r.artists.length}
-    <h2 class="t-h2">Artists</h2>
+    <h2 class="t-h2">{tx('Artists')}</h2>
     <div class="artists" data-scroll>
       {#each r.artists as a (a.name)}
         <button class="artist press" onclick={() => nav.go({ name: 'artists', artist: a.name })}>
@@ -40,7 +41,7 @@
     </div>
   {/if}
   {#if r.songs.length}
-    <h2 class="t-h2">Songs</h2>
+    <h2 class="t-h2">{tx('Songs')}</h2>
     <div class="songs">
       {#each r.songs.slice(0, 12) as t, i (t.id)}
         <button class="song" {...activate(() => queue.play(r.songs, i))} oncontextmenu={(e) => openMenu(e, trackMenu([t], { from: { list: r.songs, index: i } }))}>
@@ -52,16 +53,16 @@
     </div>
   {/if}
   {#if r.albums.length}
-    <h2 class="t-h2">Albums</h2>
+    <h2 class="t-h2">{tx('Albums')}</h2>
     <AlbumGrid albums={r.albums} />
   {/if}
   {#if r.videos.length}
-    <div class="vids"><Videos videos={r.videos} title="Videos" /></div>
+    <div class="vids"><Videos videos={r.videos} title={tx('Videos')} /></div>
   {/if}
 {/if}
 {#if q && !isYouTubeLink(q)}
   <!-- asked only when pressed: searching your library stays on this computer -->
-  <button class="btn press online" onclick={() => openSearch(q)}><Icon name="MusicNotes" size={15} />Search YT Music for “{q}”</button>
+  <button class="btn press online" onclick={() => openSearch(q)}><Icon name="MusicNotes" size={15} />{tx('Search YT Music for “{0}”', q)}</button>
 {/if}
 
 <style>

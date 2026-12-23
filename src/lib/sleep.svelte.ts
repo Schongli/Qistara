@@ -1,4 +1,5 @@
 // Sleep timer: pause after N minutes, or at the end of the current song (the next one is cued, paused).
+import { tx } from './i18n.svelte'
 import { untrack } from 'svelte'
 import { lock, mpv, set } from './player.svelte'
 import { queue } from './queue.svelte'
@@ -35,4 +36,4 @@ $effect.root(() => {
   })
 })
 
-export const sleepLabel = () => (sleep.endOfSong ? 'End of song' : sleep.until ? `${sleep.left} min` : '')
+export const sleepLabel = () => (sleep.endOfSong ? tx('End of song') : sleep.until ? tx('{0} min', sleep.left) : '')

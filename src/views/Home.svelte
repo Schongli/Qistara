@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Home: shelves made from your own library and listening, and what's new from the artists you follow.
   import AlbumGrid from './AlbumGrid.svelte'
   import { lib, type Album } from '../lib/library.svelte'
@@ -11,7 +12,7 @@
   import { saved } from '../lib/ytsaved.svelte'
 
   const hour = new Date().getHours()
-  const greeting = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const greeting = hour < 5 ? tx('Good night') : hour < 12 ? tx('Good morning') : hour < 18 ? tx('Good afternoon') : tx('Good evening')
 
   const last = (a: Album) => a.tracks.reduce((m, t) => Math.max(m, t.lastPlayed ?? 0), 0)
   const plays = (a: Album) => a.tracks.reduce((s, t) => s + t.plays, 0)
@@ -22,10 +23,10 @@
   const lately = $derived(saved.heard.slice(0, 20).map(revive).flatMap((t) => (t ? [songCard(t)] : [])))
   const shelves = $derived(
     [
-      { title: 'Pinned', albums: pins.items.flatMap((p) => lib.albums.find((a) => a.key === p.key) ?? []) },
-      { title: 'Jump back in', albums: top(last), more: { name: 'recentPlayed' } as Route },
-      { title: 'Recently added', albums: lib.recent.slice(0, 18), more: { name: 'recent' } as Route },
-      { title: 'Most played', albums: top(plays), more: { name: 'top' } as Route },
+      { title: tx('Pinned'), albums: pins.items.flatMap((p) => lib.albums.find((a) => a.key === p.key) ?? []) },
+      { title: tx('Jump back in'), albums: top(last), more: { name: 'recentPlayed' } as Route },
+      { title: tx('Recently added'), albums: lib.recent.slice(0, 18), more: { name: 'recent' } as Route },
+      { title: tx('Most played'), albums: top(plays), more: { name: 'top' } as Route },
     ].filter((s) => s.albums.length),
   )
 </script>
@@ -46,12 +47,12 @@
   <section>
     <div class="head">
       <h2 class="t-h2">{s.title}</h2>
-      {#if s.more}<button class="see press" onclick={() => s.more && nav.root(s.more)}>See all</button>{/if}
+      {#if s.more}<button class="see press" onclick={() => s.more && nav.root(s.more)}>{tx('See all')}</button>{/if}
     </div>
     <AlbumGrid albums={s.albums} row />
   </section>
 {:else}
-  {#if !news.length && !lately.length}<p class="t-sub">Play something and it shows up here.</p>{/if}
+  {#if !news.length && !lately.length}<p class="t-sub">{tx('Play something and it shows up here.')}</p>{/if}
 {/each}
 
 <style>

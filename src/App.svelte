@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from './lib/i18n.svelte'
   import { tick, untrack } from 'svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TopBar from './components/TopBar.svelte'
@@ -129,9 +130,9 @@
       {:else if r.name === 'home'}
         <Home />
       {:else if r.name === 'recent'}
-        <AlbumGrid albums={lib.recent} title="Recently Added" />
+        <AlbumGrid albums={lib.recent} title={tx('Recently Added')} />
       {:else if r.name === 'albums'}
-        <AlbumGrid albums={lib.albums} title="Albums" />
+        <AlbumGrid albums={lib.albums} title={tx('Albums')} />
       {:else if r.name === 'album'}
         <AlbumView key={r.key} />
       {:else if r.name === 'songs'}
@@ -149,9 +150,9 @@
       {:else if r.name === 'playlist'}
         {#key r.id}<PlaylistView id={r.id} />{/key}
       {:else if r.name === 'loved'}
-        <PlaylistView title="Favorites" songs={favorites()} subtitle="Songs you love, newest first, and the YouTube songs you saved." />
+        <PlaylistView title={tx('Favorites')} songs={favorites()} subtitle={tx('Songs you love, newest first, and the YouTube songs you saved.')} />
       {:else if r.name === 'recentPlayed'}
-        <PlaylistView title="History" songs={history()} subtitle="The last 100 songs you played." />
+        <PlaylistView title={tx('History')} songs={history()} subtitle={tx('The last 100 songs you played.')} />
       {:else if r.name === 'top'}
         <Top />
       {:else if r.name === 'eq'}
@@ -184,7 +185,7 @@
     </div>
   </main>
   {#if ui.panel}<RightPanel />{/if}
-  {#if ui.drawer}<button class="scrim" aria-label="Close menu" onclick={() => (ui.drawer = false)}></button>{/if}
+  {#if ui.drawer}<button class="scrim" aria-label={tx('Close menu')} onclick={() => (ui.drawer = false)}></button>{/if}
   </div>
   <PlayerBar />
   <!-- over the docked pane's dark backdrop the caption glyphs turn white -->

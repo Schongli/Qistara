@@ -1,5 +1,6 @@
 // Up Next. The queue here is the truth; mpv's playlist only ever holds [current, next] so
 // track changes are gapless, and every queue edit re-syncs the "next" slot.
+import { tx } from './i18n.svelte'
 import { untrack } from 'svelte'
 import { cmd, engine, loadTrack, lock, mpv, onMpvEvent, restart, seek, set, warm } from './player.svelte'
 import { autoplayPicks, insertAfter, nextIndex, shuffleRest, worthResuming, type Repeat } from './queue'
@@ -48,7 +49,7 @@ class Queue {
 
   /** True (and says so) while this player follows a listening session's host. */
   #following() {
-    if (lock.following) toast("You're listening along. Leave the session to choose what plays.")
+    if (lock.following) toast(tx("You're listening along. Leave the session to choose what plays."))
     return lock.following
   }
 
@@ -149,7 +150,7 @@ class Queue {
     const gone = new Set(rows.filter((i) => i !== this.index && this.items[i]))
     if (!gone.size) return
     const songs = this.items.filter((_, i) => gone.has(i))
-    this.#undoable(songs.length > 1 ? `Removed ${plural(songs.length, 'song')} from Up Next.` : `Removed “${songs[0].title}”.`, songs)
+    this.#undoable(songs.length > 1 ? tx('Removed {0} from Up Next.', plural(songs.length, 'song')) : tx('Removed “{0}”.', songs[0].title), songs)
     const before = [...gone].filter((i) => i < this.index).length
     this.items = this.items.filter((_, i) => !gone.has(i))
     this.index -= before
@@ -167,7 +168,7 @@ class Queue {
       this.index = at
       return this.#syncNext()
     }
-    toast(text, { label: 'Undo', run })
+    toast(text, { label: tx('Undo'), run })
   }
 
   /** Moves entries of Up Next before or after entry `at`. */
@@ -179,7 +180,7 @@ class Queue {
 
   clearUpNext() {
     if (this.#following()) return
-    this.#undoable(`Cleared ${plural(this.upNext.length, 'song')} from Up Next.`, this.upNext)
+    this.#undoable(tx('Cleared {0} from Up Next.', plural(this.upNext.length, 'song')), this.upNext)
     this.items = this.items.slice(0, this.index + 1)
     return this.#syncNext()
   }
@@ -297,7 +298,7 @@ class Queue {
     await loadTrack(t, 'replace', from)
     // keep-open pauses at the end of a file, and the pause carries over to the next load
     if (!paused) await set('pause', false)
-    if (at === undefined && from) toast(`Carrying on from ${time(from)}.`, { label: 'Start Over', run: () => this.current === t && seek(0) })
+    if (at === undefined && from) toast(tx('Carrying on from {0}.', time(from)), { label: tx('Start Over'), run: () => this.current === t && seek(0) })
     await this.#syncNext()
   }
 

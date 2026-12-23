@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { systemLanguage, tx } from '../lib/i18n.svelte'
   import { KEY_STORE, SHOWS_VIDEO, SYSTEM } from '../lib/os'
   import { tick } from 'svelte'
   import { ask, open, save } from '@tauri-apps/plugin-dialog'
@@ -97,7 +98,7 @@
   async function pickBackdrop(to: string) {
     backdropError = ''
     if (to === 'new' || (to === 'picture' && !settings.backdropArt)) {
-      const path = await open({ multiple: false, title: 'Choose a background', filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] })
+      const path = await open({ multiple: false, title: tx('Choose a background'), filters: [{ name: tx('Pictures'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] })
       if (typeof path === 'string') {
         try {
           settings.backdropArt = await invoke<string>('backdrop_set', { path })
@@ -120,13 +121,13 @@
 
   // ---- library and downloads ----
   export async function pickFolder() {
-    const dir = await open({ directory: true, multiple: false, title: 'Add a music or video folder' })
+    const dir = await open({ directory: true, multiple: false, title: tx('Add a music or video folder') })
     if (typeof dir === 'string') await addFolder(dir)
   }
   let fallback = $state('')
   defaultFolder().then((d) => (fallback = d))
   async function pickDownloads() {
-    const d = await open({ directory: true, multiple: false, title: 'Save downloads in' })
+    const d = await open({ directory: true, multiple: false, title: tx('Save downloads in') })
     if (typeof d === 'string') settings.downloadFolder = d
   }
 
@@ -156,9 +157,9 @@
     streamTest = ''
     try {
       const r = await invoke<{ engine: string; resolveMs: number; firstByteMs: number; seekOk: boolean }>('ytstream_test', { want: engine.want })
-      streamTest = `${ENGINES[r.engine] ?? r.engine}: found in ${r.resolveMs} ms, sound ${r.firstByteMs} ms later, ${r.seekOk ? 'seeking works' : 'seeking refused (songs reopen through yt-dlp where they stop)'}`
+      streamTest = tx('{0}: found in {1} ms, sound {2} ms later, {3}', tx(ENGINES[r.engine] ?? r.engine), r.resolveMs, r.firstByteMs, r.seekOk ? tx('seeking works') : tx('seeking refused (songs reopen through yt-dlp where they stop)'))
     } catch (e) {
-      streamTest = `Couldn’t stream: ${e}`
+      streamTest = tx('Couldn’t stream: {0}', e)
     } finally {
       testing = false
     }
@@ -166,18 +167,18 @@
 
   // ---- backup (backup.rs) ----
   let backupNote = $state('')
-  const BACKUP = [{ name: 'Qistara backup', extensions: ['qistara'] }]
+  const BACKUP = [{ name: tx('Qistara backup'), extensions: ['qistara'] }]
   async function backUp() {
-    const path = await save({ title: 'Back up Qistara', defaultPath: `Qistara ${dateKey(new Date())}.qistara`, filters: BACKUP })
+    const path = await save({ title: tx('Back up Qistara'), defaultPath: `Qistara ${dateKey(new Date())}.qistara`, filters: BACKUP })
     if (path) backupNote = await invoke('backup_save', { path }).then(() => `Saved to ${path}`, String)
   }
   async function restore() {
-    const path = await open({ multiple: false, title: 'Restore a backup', filters: BACKUP })
+    const path = await open({ multiple: false, title: tx('Restore a backup'), filters: BACKUP })
     if (typeof path !== 'string') return
     try {
       const [lists, songs] = await invoke<[number, number]>('backup_check', { path })
-      const text = `This replaces your playlists, history and settings with the backup’s: ${plural(lists, 'playlist')} and ${plural(songs, 'file')}. Qistara then restarts. What you have now is kept beside it, as library.db.before-restore.`
-      if (await ask(text, { title: 'Restore this backup?', kind: 'warning', okLabel: 'Restore' })) await invoke('backup_restore', { path })
+      const text = tx('This replaces your playlists, history and settings with the backup’s: {0} and {1}. Qistara then restarts. What you have now is kept beside it, as library.db.before-restore.', plural(lists, 'playlist'), plural(songs, 'file'))
+      if (await ask(text, { title: tx('Restore this backup?'), kind: 'warning', okLabel: tx('Restore') })) await invoke('backup_restore', { path })
     } catch (e) {
       backupNote = String(e)
     }
@@ -188,16 +189,16 @@
   getVersion().then((v) => (version = v), () => {})
   const ago = (t: number) => {
     const m = Math.round((Date.now() - t) / 60_000)
-    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString()
+    return m < 1 ? tx('just now') : m < 60 ? tx('{0} min ago', m) : m < 1440 ? tx('{0} h ago', Math.round(m / 60)) : new Date(t).toLocaleDateString()
   }
   const updateStatus = $derived(
-    !update.ready ? 'This build can’t update itself: new versions are on the Releases page.'
-    : update.installing ? (update.progress ? `Downloading… ${mb(update.progress[0])}${update.progress[1] ? ` of ${mb(update.progress[1])}` : ''}` : 'Starting the download…')
+    !update.ready ? tx('This build can’t update itself: new versions are on the Releases page.')
+    : update.installing ? (update.progress ? `Downloading… ${mb(update.progress[0])}${update.progress[1] ? tx(' of {0}', mb(update.progress[1])) : ''}` : tx('Starting the download…'))
     : update.error ? update.error
-    : update.found ? `Qistara ${update.found.version} is available.`
-    : update.checking ? 'Checking…'
-    : update.checked ? `Up to date · checked ${ago(update.checked)}`
-    : 'Not checked yet',
+    : update.found ? tx('Qistara {0} is available.', update.found.version)
+    : update.checking ? tx('Checking…')
+    : update.checked ? tx('Up to date · checked {0}', ago(update.checked))
+    : tx('Not checked yet'),
   )
 
   // ---- language packs for translating on this PC (mt.svelte.ts) ----
@@ -252,106 +253,119 @@
 <div class="page" bind:this={page}>
   <label class="find">
     <Icon name="MagnifyingGlass" size={14} weight="bold" />
-    <input bind:this={field} bind:value={query} type="search" placeholder="Search settings" aria-label="Search settings" spellcheck="false"
+    <input bind:this={field} bind:value={query} type="search" placeholder={tx('Search settings')} aria-label={tx('Search settings')} spellcheck="false"
       onkeydown={(e) => e.key === 'Escape' && ((query = ''), field?.blur())} />
     <kbd>{shownKeys('Ctrl+F')}</kbd>
   </label>
 
-  <nav class="tabs" aria-label="Settings sections">
+  <nav class="tabs" aria-label={tx('Settings sections')}>
     {#each TABS as [id, label, icon] (id)}
-      <button class="press" aria-current={!query && tab === id ? 'page' : undefined} class:on={!query && tab === id} onclick={() => goTab(id)}><Icon name={icon} size={14} />{label}</button>
+      <button class="press" aria-current={!query && tab === id ? 'page' : undefined} class:on={!query && tab === id} onclick={() => goTab(id)}><Icon name={icon} size={14} />{tx(label)}</button>
     {/each}
   </nav>
 
-  {#if empty}<p class="t-sub none">No settings match “{query.trim()}”.</p>{/if}
+  {#if empty}<p class="t-sub none">{tx('No settings match “{0}”.', query.trim())}</p>{/if}
 
   {#if shown('general')}
     <section>
-      <h2 class="t-h2">Library</h2>
-      <p class="t-sub">Qistara watches these folders and picks up new or changed files automatically. {plural(lib.tracks.length, 'file')} in your library.</p>
+      <h2 class="t-h2">{tx('Language')}</h2>
+      <div class="group">
+        <label class="line"><span>{tx('Interface')}</span>
+          <select bind:value={settings.language}>
+            <option value="auto">{tx('Automatic ({0})', systemLanguage() === 'id' ? 'Bahasa Indonesia' : 'English')}</option>
+            <option value="en">English</option>
+            <option value="id">Bahasa Indonesia</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="t-h2">{tx('Library')}</h2>
+      <p class="t-sub">{tx('Qistara watches these folders and picks up new or changed files automatically. {0} in your library.', plural(lib.tracks.length, 'file'))}</p>
       <div class="group">
         {#each lib.folders as f (f)}
           <div class="line">
             <span class="ellipsis">{f}</span>
-            <button class="icon-btn" aria-label="Remove {f}" title="Remove from library (files stay on disk)" onclick={() => removeFolder(f)}><Icon name="X" size={14} weight="bold" /></button>
+            <button class="icon-btn" aria-label={tx('Remove {0}', f)} title={tx('Remove from library (files stay on disk)')} onclick={() => removeFolder(f)}><Icon name="X" size={14} weight="bold" /></button>
           </div>
         {:else}
-          <div class="line t-sub">No folders yet.</div>
+          <div class="line t-sub">{tx('No folders yet.')}</div>
         {/each}
       </div>
       <div class="actions">
-        <button class="btn press" onclick={pickFolder}><Icon name="FolderSimplePlus" size={15} />Add Folder…</button>
-        <button class="btn press" onclick={() => nav.root({ name: 'duplicates' })}>Find Duplicates…</button>
-        <button class="btn press" onclick={rescan} disabled={!!lib.scan}><Icon name="ArrowsClockwise" size={15} />{lib.scan ? 'Scanning…' : 'Rescan'}</button>
+        <button class="btn press" onclick={pickFolder}><Icon name="FolderSimplePlus" size={15} />{tx('Add Folder…')}</button>
+        <button class="btn press" onclick={() => nav.root({ name: 'duplicates' })}>{tx('Find Duplicates…')}</button>
+        <button class="btn press" onclick={rescan} disabled={!!lib.scan}><Icon name="ArrowsClockwise" size={15} />{lib.scan ? tx('Scanning…') : tx('Rescan')}</button>
       </div>
       {#if lib.error}<p class="err">{lib.error}</p>{/if}
     </section>
 
     <section>
-      <h2 class="t-h2">Downloads</h2>
+      <h2 class="t-h2">{tx('Downloads')}</h2>
       <div class="group">
         <div class="line">
-          <span class="txt"><span>Save downloads in</span><span class="hint ellipsis" title={settings.downloadFolder || fallback}>{settings.downloadFolder || fallback}</span></span>
+          <span class="txt"><span>{tx('Save downloads in')}</span><span class="hint ellipsis" title={settings.downloadFolder || fallback}>{settings.downloadFolder || fallback}</span></span>
           <span class="btns">
-            {#if settings.downloadFolder}<button class="btn press" onclick={() => (settings.downloadFolder = '')}>Use Default</button>{/if}
-            <button class="btn press" onclick={pickDownloads}><Icon name="FolderOpen" size={15} />Change…</button>
+            {#if settings.downloadFolder}<button class="btn press" onclick={() => (settings.downloadFolder = '')}>{tx('Use Default')}</button>{/if}
+            <button class="btn press" onclick={pickDownloads}><Icon name="FolderOpen" size={15} />{tx('Change…')}</button>
           </span>
         </div>
-        <Toggle bind:checked={settings.downloadToLibrary} label="Add downloads to the library" hint="New downloads appear with the rest of your music." />
+        <Toggle bind:checked={settings.downloadToLibrary} label={tx('Add downloads to the library')} hint={tx('New downloads appear with the rest of your music.')} />
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Storage</h2>
-      <p class="t-sub">What streaming leaves behind is kept apart from your library, so it can be cleared without touching your music, playlists or settings.</p>
+      <h2 class="t-h2">{tx('Storage')}</h2>
+      <p class="t-sub">{tx('What streaming leaves behind is kept apart from your library, so it can be cleared without touching your music, playlists or settings.')}</p>
       <div class="group">
         <div class="line">
-          <span class="txt"><span>Streaming cache</span><span class="hint">Covers and lyrics from your server and YT Music{usage ? ` · ${mb(usage.streaming)}` : ''}</span></span>
-          <button class="btn press" onclick={clearStreaming}>Clear</button>
+          <span class="txt"><span>{tx('Streaming cache')}</span><span class="hint">{tx('Covers and lyrics from your server and YT Music{0}', usage ? ` · ${mb(usage.streaming)}` : '')}</span></span>
+          <button class="btn press" onclick={clearStreaming}>{tx('Clear')}</button>
         </div>
         <div class="line">
-          <span class="txt"><span>Lyrics found online</span><span class="hint">For songs in your library; looked up again on the next play{usage ? ` · ${mb(usage.lyrics)}` : ''}</span></span>
-          <button class="btn press" onclick={clearLyrics}>Clear</button>
+          <span class="txt"><span>{tx('Lyrics found online')}</span><span class="hint">{tx('For songs in your library; looked up again on the next play{0}', usage ? ` · ${mb(usage.lyrics)}` : '')}</span></span>
+          <button class="btn press" onclick={clearLyrics}>{tx('Clear')}</button>
         </div>
-        <div class="line"><span class="txt"><span>Library artwork</span><span class="hint">Rebuilt from your files when needed{usage ? ` · ${mb(usage.libraryArt)}` : ''}</span></span></div>
-        <div class="line"><span class="txt"><span>Tools, dictionary and language packs</span><span class="hint">yt-dlp, ffmpeg, Deno; the Japanese dictionary; translation packs{usage ? ` · ${mb(usage.tools + usage.dictionary + usage.languagePacks)}` : ''}</span></span></div>
+        <div class="line"><span class="txt"><span>{tx('Library artwork')}</span><span class="hint">{tx('Rebuilt from your files when needed{0}', usage ? ` · ${mb(usage.libraryArt)}` : '')}</span></span></div>
+        <div class="line"><span class="txt"><span>{tx('Tools, dictionary and language packs')}</span><span class="hint">{tx('yt-dlp, ffmpeg, Deno; the Japanese dictionary; translation packs{0}', usage ? ` · ${mb(usage.tools + usage.dictionary + usage.languagePacks)}` : '')}</span></span></div>
       </div>
     </section>
 
     {#if TRAY}
       <section>
-        <h2 class="t-h2">Closing the window</h2>
+        <h2 class="t-h2">{tx('Closing the window')}</h2>
         <div class="group">
-          <Toggle bind:checked={settings.closeToTray} label="Keep playing in the {OS === 'macos' ? 'menu bar' : 'tray'}" hint="The music goes on after you close the window. Quit from the icon’s menu." />
+          <Toggle bind:checked={settings.closeToTray} label={tx('Keep playing in the {0}', OS === 'macos' ? tx('menu bar') : tx('tray'))} hint={tx('The music goes on after you close the window. Quit from the icon’s menu.')} />
         </div>
       </section>
     {/if}
 
     <section>
-      <h2 class="t-h2">Backup</h2>
-      <p class="t-sub">One file with your playlists, favorites, ratings, play history, saved YouTube songs and settings. It has no music and no sign-ins in it.</p>
+      <h2 class="t-h2">{tx('Backup')}</h2>
+      <p class="t-sub">{tx('One file with your playlists, favorites, ratings, play history, saved YouTube songs and settings. It has no music and no sign-ins in it.')}</p>
       <div class="actions">
-        <button class="btn press" onclick={backUp}>Back Up…</button>
-        <button class="btn press" onclick={restore}>Restore…</button>
+        <button class="btn press" onclick={backUp}>{tx('Back Up…')}</button>
+        <button class="btn press" onclick={restore}>{tx('Restore…')}</button>
       </div>
       {#if backupNote}<p class="t-sub note" role="status">{backupNote}</p>{/if}
     </section>
 
     <section>
-      <h2 class="t-h2">Updates</h2>
+      <h2 class="t-h2">{tx('Updates')}</h2>
       <div class="group">
         <div class="line">
           <span class="txt"><span>Qistara {version}</span><span class="hint" class:bad={!!update.error} aria-live="polite">{updateStatus}</span></span>
           <span class="btns">
-            {#if update.found}<button class="btn primary press" disabled={update.installing} onclick={installUpdate}>Install and Restart</button>{/if}
-            <button class="btn press" disabled={!update.ready || update.checking || update.installing} onclick={() => checkUpdate()}>Check Now</button>
+            {#if update.found}<button class="btn primary press" disabled={update.installing} onclick={installUpdate}>{tx('Install and Restart')}</button>{/if}
+            <button class="btn press" disabled={!update.ready || update.checking || update.installing} onclick={() => checkUpdate()}>{tx('Check Now')}</button>
           </span>
         </div>
         {#if update.found?.notes}<div class="notes">{update.found.notes}</div>{/if}
-        <Toggle bind:checked={settings.autoUpdate} label="Check for updates automatically" hint="Once a day, from Qistara’s releases on GitHub. Nothing is downloaded until you choose Install." />
+        <Toggle bind:checked={settings.autoUpdate} label={tx('Check for updates automatically')} hint={tx('Once a day, from Qistara’s releases on GitHub. Nothing is downloaded until you choose Install.')} />
         <div class="line">
-          <span class="txt"><span>Log</span><span class="hint">What went wrong, for a bug report. It stays on this computer until you send it.</span></span>
-          <button class="btn press" onclick={() => invoke<string>('log_file').then(revealItemInDir).catch(() => {})}>Show Log</button>
+          <span class="txt"><span>{tx('Log')}</span><span class="hint">{tx('What went wrong, for a bug report. It stays on this computer until you send it.')}</span></span>
+          <button class="btn press" onclick={() => invoke<string>('log_file').then(revealItemInDir).catch(() => {})}>{tx('Show Log')}</button>
         </div>
       </div>
     </section>
@@ -359,16 +373,16 @@
 
   {#if shown('appearance')}
     <section>
-      <h2 class="t-h2">Theme</h2>
-      <div class="themes" role="radiogroup" aria-label="Theme">
+      <h2 class="t-h2">{tx('Theme')}</h2>
+      <div class="themes" role="radiogroup" aria-label={tx('Theme')}>
         <button class="theme press" role="radio" aria-checked={settings.theme === 'auto'} onclick={() => (settings.theme = 'auto')}>
           <span class="shot">{@render mini(OBSIDIAN)}<span class="half">{@render mini(LIGHT)}</span></span>
-          <span class="name">Automatic</span>
+          <span class="name">{tx('Automatic')}</span>
         </button>
         {#each builtIn as [id, label, p] (id)}
           <button class="theme press" role="radio" aria-checked={settings.theme === id} onclick={() => (settings.theme = id)}>
             <span class="shot">{@render mini(p)}</span>
-            <span class="name">{label}</span>
+            <span class="name">{tx(label)}</span>
           </button>
         {/each}
         {#each FAMILIES as f (f.id)}
@@ -379,7 +393,7 @@
               <span class="shot">{@render mini(cur)}</span>
             </button>
             {#if f.variants.length > 1}
-              <select class="variant" value={cur.id} aria-label="{f.label} variant" onchange={(e) => (settings.theme = e.currentTarget.value)}>
+              <select class="variant" value={cur.id} aria-label={tx('{0} variant', f.label)} onchange={(e) => (settings.theme = e.currentTarget.value)}>
                 {#each f.variants as v (v.id)}<option value={v.id}>{f.label} · {v.label}</option>{/each}
               </select>
             {:else}
@@ -390,68 +404,68 @@
       </div>
       <div class="group">
         <div class="line">
-          <span>Accent colour</span>
-          <div class="swatches" role="radiogroup" aria-label="Accent colour">
+          <span>{tx('Accent colour')}</span>
+          <div class="swatches" role="radiogroup" aria-label={tx('Accent colour')}>
             {#each ACCENTS as [name, hex], i (hex)}
-              <button class="sw press" role="radio" style:--c={hex} aria-label={name} title={name} aria-checked={accent === hex} onclick={() => (settings.accent = i || preset ? hex : '')}></button>
+              <button class="sw press" role="radio" style:--c={hex} aria-label={tx(name)} title={tx(name)} aria-checked={accent === hex} onclick={() => (settings.accent = i || preset ? hex : '')}></button>
             {/each}
-            <label class="sw custom" title="Custom colour" class:on={!ACCENTS.some(([, h]) => h === accent) && accent !== preset?.accent}>
-              <input type="color" value={accent} aria-label="Custom accent colour" oninput={(e) => preview(e.currentTarget.value)} onchange={(e) => (settings.accent = e.currentTarget.value)} />
+            <label class="sw custom" title={tx('Custom colour')} class:on={!ACCENTS.some(([, h]) => h === accent) && accent !== preset?.accent}>
+              <input type="color" value={accent} aria-label={tx('Custom accent colour')} oninput={(e) => preview(e.currentTarget.value)} onchange={(e) => (settings.accent = e.currentTarget.value)} />
             </label>
           </div>
         </div>
-        {#if preset && settings.accent}<div class="line"><span>Accent</span><button class="btn press" onclick={() => (settings.accent = '')}>Use the Theme's Own</button></div>{/if}
-        <Toggle bind:checked={settings.adaptiveTheme} label="Adaptive theme" hint="The whole window takes on the colours of what's playing, dark or light as your theme is. With nothing playing, or a grey cover, your theme comes back." />
-        <Toggle bind:checked={settings.matchArtwork} disabled={settings.adaptiveTheme} label="Adaptive accent" hint={settings.adaptiveTheme ? 'Part of the adaptive theme while it is on.' : "Takes the accent from the cover of what's playing; grey covers keep your accent."} />
+        {#if preset && settings.accent}<div class="line"><span>{tx('Accent')}</span><button class="btn press" onclick={() => (settings.accent = '')}>{tx("Use the Theme's Own")}</button></div>{/if}
+        <Toggle bind:checked={settings.adaptiveTheme} label={tx('Adaptive theme')} hint={tx("The whole window takes on the colours of what's playing, dark or light as your theme is. With nothing playing, or a grey cover, your theme comes back.")} />
+        <Toggle bind:checked={settings.matchArtwork} disabled={settings.adaptiveTheme} label={tx('Adaptive accent')} hint={settings.adaptiveTheme ? tx('Part of the adaptive theme while it is on.') : tx("Takes the accent from the cover of what's playing; grey covers keep your accent.")} />
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Corners</h2>
-      <p class="t-sub">Buttons, cards and artwork inside Qistara. The window's own corners follow your system.</p>
-      <div class="corners" role="radiogroup" aria-label="Corners">
+      <h2 class="t-h2">{tx('Corners')}</h2>
+      <p class="t-sub">{tx("Buttons, cards and artwork inside Qistara. The window's own corners follow your system.")}</p>
+      <div class="corners" role="radiogroup" aria-label={tx('Corners')}>
         {#each CORNERS as [id, label, k] (id)}
           <button class="corner press" role="radio" aria-checked={settings.corners === id} onclick={() => (settings.corners = id)}>
             <span class="c-box"><i style:border-top-left-radius="{14 * k}px"></i></span>
-            <span class="name">{label}</span>
+            <span class="name">{tx(label)}</span>
           </button>
         {/each}
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Icon pack</h2>
-      <div class="packs" role="radiogroup" aria-label="Icon pack">
+      <h2 class="t-h2">{tx('Icon pack')}</h2>
+      <div class="packs" role="radiogroup" aria-label={tx('Icon pack')}>
         {#each PACKS as [id, label] (id)}
           <button class="pack press" role="radio" aria-checked={settings.iconPack === id} onclick={() => (settings.iconPack = id)}>
             <span class="p-box">{#each SAMPLE as [n, w] (n)}<Icon name={n} pack={id} weight={w} size={15} />{/each}</span>
-            <span class="name">{label}</span>
+            <span class="name">{tx(label)}</span>
           </button>
         {/each}
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Text</h2>
+      <h2 class="t-h2">{tx('Text')}</h2>
       <div class="group">
         <label class="line">
-          <span>Font</span>
+          <span>{tx('Font')}</span>
           <select bind:value={settings.font}>
             <option value="inter">Inter</option>
-            <option value="system">{OS === 'windows' ? 'Segoe UI (Windows)' : 'System font'}</option>
+            <option value="system">{OS === 'windows' ? tx('Segoe UI (Windows)') : tx('System font')}</option>
           </select>
         </label>
         <label class="line">
-          <span>Text size</span>
+          <span>{tx('Text size')}</span>
           <select bind:value={settings.zoom}>
             {#each [0.9, 1, 1.1, 1.25] as z (z)}<option value={z}>{Math.round(z * 100)}%</option>{/each}
           </select>
         </label>
         <div class="line">
-          <span>Rows</span>
-          <div class="seg" role="radiogroup" aria-label="Row density">
+          <span>{tx('Rows')}</span>
+          <div class="seg" role="radiogroup" aria-label={tx('Row density')}>
             {#each DENSITY as [v, label] (v)}
-              <button role="radio" aria-checked={settings.density === v} class:on={settings.density === v} onclick={() => (settings.density = v)}>{label}</button>
+              <button role="radio" aria-checked={settings.density === v} class:on={settings.density === v} onclick={() => (settings.density = v)}>{tx(label)}</button>
             {/each}
           </div>
         </div>
@@ -459,37 +473,37 @@
     </section>
 
     <section>
-      <h2 class="t-h2">Window</h2>
+      <h2 class="t-h2">{tx('Window')}</h2>
       <div class="group">
-        {#if OS === 'windows'}<Toggle bind:checked={() => !settings.solidChrome, (v) => (settings.solidChrome = !v)} label="Blur window" hint="Lets the Windows Mica material show through the sidebar and bars." />{/if}
-        <Toggle bind:checked={settings.blurUi} label="Blur UI" hint="Frosted bars, menus and popovers. Off makes them solid." />
-        <Toggle bind:checked={() => settings.playerBar === 'card', (v) => (settings.playerBar = v ? 'card' : 'bar')} label="Floating player bar" hint="Sets the player apart from the window’s edges, as a rounded card." />
+        {#if OS === 'windows'}<Toggle bind:checked={() => !settings.solidChrome, (v) => (settings.solidChrome = !v)} label={tx('Blur window')} hint={tx('Lets the Windows Mica material show through the sidebar and bars.')} />{/if}
+        <Toggle bind:checked={settings.blurUi} label={tx('Blur UI')} hint={tx('Frosted bars, menus and popovers. Off makes them solid.')} />
+        <Toggle bind:checked={() => settings.playerBar === 'card', (v) => (settings.playerBar = v ? 'card' : 'bar')} label={tx('Floating player bar')} hint={tx('Sets the player apart from the window’s edges, as a rounded card.')} />
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Background</h2>
+      <h2 class="t-h2">{tx('Background')}</h2>
       <div class="group">
-        <label class="line"><span>Behind the app</span>
+        <label class="line"><span>{tx('Behind the app')}</span>
           <select value={settings.backdrop} onchange={async (e) => { const el = e.currentTarget; await pickBackdrop(el.value); el.value = settings.backdrop }}>
-            <option value="">The theme only</option>
-            <option value="cover">The playing cover, blurred</option>
-            <option value="picture">{settings.backdropArt ? 'Your picture' : 'A picture of yours…'}</option>
+            <option value="">{tx('The theme only')}</option>
+            <option value="cover">{tx('The playing cover, blurred')}</option>
+            <option value="picture">{settings.backdropArt ? tx('Your picture') : tx('A picture of yours…')}</option>
           </select>
         </label>
-        {#if settings.backdrop === 'picture'}<div class="line"><span>Picture</span><button class="btn press" onclick={() => pickBackdrop('new')}>Change…</button></div>{/if}
+        {#if settings.backdrop === 'picture'}<div class="line"><span>{tx('Picture')}</span><button class="btn press" onclick={() => pickBackdrop('new')}>{tx('Change…')}</button></div>{/if}
         {#if settings.backdrop}
-          <div class="line"><span>Visible</span><span class="dim"><Slider label="How visible the background is" value={(1 - settings.backdropDim) * 100} max={50} live onchange={(v) => (settings.backdropDim = 1 - v / 100)} /></span></div>
+          <div class="line"><span>{tx('Visible')}</span><span class="dim"><Slider label={tx('How visible the background is')} value={(1 - settings.backdropDim) * 100} max={50} live onchange={(v) => (settings.backdropDim = 1 - v / 100)} /></span></div>
         {/if}
       </div>
       {#if backdropError}<p class="err">{backdropError}</p>{/if}
     </section>
 
     <section>
-      <h2 class="t-h2">Sidebar items</h2>
+      <h2 class="t-h2">{tx('Sidebar items')}</h2>
       <div class="group checks">
         {#each NAV.flatMap((g) => g.items) as it (it.id)}
-          <label class="check"><input type="checkbox" checked={!settings.hiddenNav.includes(it.id)} onchange={() => toggleNav(it.id)} />{it.label}</label>
+          <label class="check"><input type="checkbox" checked={!settings.hiddenNav.includes(it.id)} onchange={() => toggleNav(it.id)} />{tx(it.label)}</label>
         {/each}
       </div>
     </section>
@@ -497,24 +511,24 @@
 
   {#if shown('playback')}
     <section>
-      <h2 class="t-h2">Audio</h2>
-      <p class="t-sub">Bit-perfect mode sends every sample to your DAC untouched: {OS === 'windows' ? 'WASAPI exclusive output' : OS === 'macos' ? 'CoreAudio hog mode' : 'ALSA straight to the device (pick a “hw:” device below)'} at the file's own sample rate and bit depth, with nothing in between. Volume then controls your device directly.</p>
+      <h2 class="t-h2">{tx('Audio')}</h2>
+      <p class="t-sub">{tx("Bit-perfect mode sends every sample to your DAC untouched: {0} at the file's own sample rate and bit depth, with nothing in between. Volume then controls your device directly.", OS === 'windows' ? tx('WASAPI exclusive output') : OS === 'macos' ? tx('CoreAudio hog mode') : tx('ALSA straight to the device (pick a “hw:” device below)'))}</p>
       <div class="group">
-        <Toggle bind:checked={settings.bitPerfect} label="Bit-Perfect mode" hint="Exclusive access to the output device. Other apps can't play sound while Qistara plays." />
-        <Toggle bind:checked={settings.soundCheck} disabled={settings.bitPerfect} label="Sound Check" hint={settings.bitPerfect ? 'Changes levels, so it is off in Bit-Perfect mode.' : 'Plays songs at a similar loudness using ReplayGain tags.'} />
-        <Toggle bind:checked={settings.passthrough} label="Bitstream to AV receiver" hint="Sends Dolby TrueHD, Atmos, DTS-HD MA, AC-3 and DTS untouched over HDMI or S/PDIF. Only turn on if a receiver decodes them." />
-        <div class="line"><span>Equalizer</span><button class="btn press" onclick={() => nav.root({ name: 'eq' })}>Open Equalizer</button></div>
+        <Toggle bind:checked={settings.bitPerfect} label={tx('Bit-Perfect mode')} hint={tx("Exclusive access to the output device. Other apps can't play sound while Qistara plays.")} />
+        <Toggle bind:checked={settings.soundCheck} disabled={settings.bitPerfect} label={tx('Sound Check')} hint={settings.bitPerfect ? tx('Changes levels, so it is off in Bit-Perfect mode.') : tx('Plays songs at a similar loudness using ReplayGain tags.')} />
+        <Toggle bind:checked={settings.passthrough} label={tx('Bitstream to AV receiver')} hint={tx('Sends Dolby TrueHD, Atmos, DTS-HD MA, AC-3 and DTS untouched over HDMI or S/PDIF. Only turn on if a receiver decodes them.')} />
+        <div class="line"><span>{tx('Equalizer')}</span><button class="btn press" onclick={() => nav.root({ name: 'eq' })}>{tx('Open Equalizer')}</button></div>
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Output</h2>
+      <h2 class="t-h2">{tx('Output')}</h2>
       <div class="group">
         <label class="line">
-          <span>Audio device</span>
+          <span>{tx('Audio device')}</span>
           <select value={mpv.device} onchange={(e) => set('audio-device', e.currentTarget.value)}>
             {#each mpv.devices.filter((d) => pickable(OS, d.name)) as d (d.name)}
-              <option value={d.name}>{d.name === 'auto' ? 'System default' : d.description}</option>
+              <option value={d.name}>{d.name === 'auto' ? tx('System default') : d.description}</option>
             {/each}
           </select>
         </label>
@@ -522,20 +536,20 @@
     </section>
 
     <section>
-      <h2 class="t-h2">Video</h2>
-      {#if !SHOWS_VIDEO}<p class="t-sub">On {SYSTEM}, videos play their sound for now: the picture comes in a later version.</p>{/if}
+      <h2 class="t-h2">{tx('Video')}</h2>
+      {#if !SHOWS_VIDEO}<p class="t-sub">{tx('On {0}, videos play their sound for now: the picture comes in a later version.', SYSTEM)}</p>{/if}
       <div class="group">
-        <Toggle bind:checked={settings.hwdec} label="Hardware decoding" hint="Decodes on your GPU. Output is identical; turn off only if a file shows glitches." />
+        <Toggle bind:checked={settings.hwdec} label={tx('Hardware decoding')} hint={tx('Decodes on your GPU. Output is identical; turn off only if a file shows glitches.')} />
       </div>
     </section>
 
     <section>
-      <h2 class="t-h2">Streaming</h2>
-      <p class="t-sub">YouTube and YT Music play from Qistara’s own streaming engine: it asks YouTube for a song or video directly and fetches the next songs ahead, so they start at once. What it can’t open plays through yt-dlp instead.</p>
+      <h2 class="t-h2">{tx('Streaming')}</h2>
+      <p class="t-sub">{tx('YouTube and YT Music play from Qistara’s own streaming engine: it asks YouTube for a song or video directly and fetches the next songs ahead, so they start at once. What it can’t open plays through yt-dlp instead.')}</p>
       <div class="group">
         <div class="line">
-          <span class="txt"><span>Test streaming</span><span class="hint" aria-live="polite">{testing ? 'Testing…' : streamTest || 'Times how long a song takes to be found and to start sounding, and checks seeking in it'}</span></span>
-          <button class="btn press" onclick={testStreaming} disabled={testing}>Test</button>
+          <span class="txt"><span>{tx('Test streaming')}</span><span class="hint" aria-live="polite">{testing ? tx('Testing…') : streamTest || tx('Times how long a song takes to be found and to start sounding, and checks seeking in it')}</span></span>
+          <button class="btn press" onclick={testStreaming} disabled={testing}>{tx('Test')}</button>
         </div>
       </div>
     </section>
@@ -543,69 +557,69 @@
 
   {#if shown('lyrics')}
     <section>
-      <h2 class="t-h2">Lyrics sources</h2>
-      <p class="t-sub">Asked from the top until one has lyrics. Online sources get only the title, artist, album and length (YT Music only a YouTube song’s video id); what they find is kept on this PC.</p>
+      <h2 class="t-h2">{tx('Lyrics sources')}</h2>
+      <p class="t-sub">{tx('Asked from the top until one has lyrics. Online sources get only the title, artist, album and length (YT Music only a YouTube song’s video id); what they find is kept on this PC.')}</p>
       <div class="group">
-        <Toggle bind:checked={settings.preferWordSync} label="Prefer word-synced lyrics" hint="Keeps asking further down the list for lyrics timed word by word, and falls back to line-synced ones." />
+        <Toggle bind:checked={settings.preferWordSync} label={tx('Prefer word-synced lyrics')} hint={tx('Keeps asking further down the list for lyrics timed word by word, and falls back to line-synced ones.')} />
       </div>
-      <p class="t-sub sub2">Priority · drag a row, or focus its grip and press ↑/↓</p>
+      <p class="t-sub sub2">{tx('Priority · drag a row, or focus its grip and press ↑/↓')}</p>
       <div class="group"><LyricsSources /></div>
     </section>
 
     <section>
-      <h2 class="t-h2">Translation</h2>
+      <h2 class="t-h2">{tx('Translation')}</h2>
       <div class="group">
-        <Toggle bind:checked={settings.translateLyrics} label="Translate lyrics" hint="Shows a translation under each line. Google gets only the lyric lines; on this PC nothing is sent. Translations are cached." />
+        <Toggle bind:checked={settings.translateLyrics} label={tx('Translate lyrics')} hint={tx('Shows a translation under each line. Google gets only the lyric lines; on this PC nothing is sent. Translations are cached.')} />
         <label class="line">
-          <span>Translate to</span>
+          <span>{tx('Translate to')}</span>
           <select bind:value={settings.lyricsLanguage}>
-            <option value="">{languageName(targetFor(navigator.language))} ({SYSTEM} language)</option>
+            <option value="">{tx('{0} ({1} language)', languageName(targetFor(navigator.language)), SYSTEM)}</option>
             {#each LANGUAGES as [code, name] (code)}<option value={code}>{name}</option>{/each}
           </select>
         </label>
         <label class="line">
-          <span class="txt"><span>Translate with</span><span class="hint">On this PC uses language packs from Mozilla (Firefox's translator), downloaded once.</span></span>
+          <span class="txt"><span>{tx('Translate with')}</span><span class="hint">{tx("On this PC uses language packs from Mozilla (Firefox's translator), downloaded once.")}</span></span>
           <select bind:value={settings.translateEngine}>
-            <option value="auto">Google, then this PC when Google is busy</option>
-            <option value="google">Google Translate (online)</option>
-            <option value="local">This PC only (offline)</option>
+            <option value="auto">{tx('Google, then this PC when Google is busy')}</option>
+            <option value="google">{tx('Google Translate (online)')}</option>
+            <option value="local">{tx('This PC only (offline)')}</option>
           </select>
         </label>
         {#if settings.translateEngine !== 'google'}
           <label class="line">
-            <span class="txt"><span>Lyrics are in</span><span class="hint">For translating on this PC; Qistara recognises it by itself.</span></span>
+            <span class="txt"><span>{tx('Lyrics are in')}</span><span class="hint">{tx('For translating on this PC; Qistara recognises it by itself.')}</span></span>
             <select bind:value={settings.translateFrom}>
-              <option value="">Recognise automatically</option>
+              <option value="">{tx('Recognise automatically')}</option>
               {#each LANGUAGES as [code, name] (code)}<option value={mozCode(code)}>{name}</option>{/each}
             </select>
           </label>
         {/if}
       </div>
       {#if settings.translateEngine !== 'google'}
-        <h3 class="sub">Language packs</h3>
+        <h3 class="sub">{tx('Language packs')}</h3>
         <div class="group">
           {#each mt.installed as p (p.from + p.to)}
             <div class="line">
               <span class="txt"><span>{pairName(p)}</span><span class="hint">{mb(p.bytes)}</span></span>
-              <button class="btn press" onclick={() => removePack(p)}>Remove</button>
+              <button class="btn press" onclick={() => removePack(p)}>{tx('Remove')}</button>
             </div>
           {:else}
-            <p class="line hint">None yet. Lyrics that need one offer it, or add one here.</p>
+            <p class="line hint">{tx('None yet. Lyrics that need one offer it, or add one here.')}</p>
           {/each}
           <div class="line">
             {#if mt.installing}
-              <span class="txt"><span>Downloading {mt.installing}…</span><span class="hint">{Math.round(mt.progress * 100)}%</span></span>
+              <span class="txt"><span>{tx('Downloading {0}…', mt.installing)}</span><span class="hint">{Math.round(mt.progress * 100)}%</span></span>
             {:else if mt.catalog}
-              <select bind:value={packPick} aria-label="Language pack to add">
-                <option value="">Add a language pack…</option>
+              <select bind:value={packPick} aria-label={tx('Language pack to add')}>
+                <option value="">{tx('Add a language pack…')}</option>
                 {#each mt.catalog.filter((c) => !mt.installed.some((i) => i.from === c.from && i.to === c.to)) as c (c.from + c.to)}
                   <option value="{c.from}-{c.to}">{pairName(c)} · {mb(c.bytes)}</option>
                 {/each}
               </select>
-              <button class="btn primary press" disabled={!packPick} onclick={addPack}>Download</button>
+              <button class="btn primary press" disabled={!packPick} onclick={addPack}>{tx('Download')}</button>
             {:else}
-              <span class="txt"><span>Add a language pack</span><span class="hint">Lists what Mozilla offers: about 100 pairs, each to or from English.</span></span>
-              <button class="btn press" onclick={() => loadCatalog().catch((e) => (mt.error = String(e)))}>Show Packs</button>
+              <span class="txt"><span>{tx('Add a language pack')}</span><span class="hint">{tx('Lists what Mozilla offers: about 100 pairs, each to or from English.')}</span></span>
+              <button class="btn press" onclick={() => loadCatalog().catch((e) => (mt.error = String(e)))}>{tx('Show Packs')}</button>
             {/if}
           </div>
           {#if mt.error}<p class="line hint bad">{mt.error}</p>{/if}
@@ -614,13 +628,13 @@
     </section>
 
     <section>
-      <h2 class="t-h2">Qur'an</h2>
+      <h2 class="t-h2">{tx("Qur'an")}</h2>
       <div class="group">
         <label class="line">
-          <span class="txt"><span>Language</span><span class="hint">Qur'an mode's labels, surah names (Kemenag spelling in Indonesian) and word meanings</span></span>
+          <span class="txt"><span>{tx('Language')}</span><span class="hint">{tx("Qur'an mode's labels, surah names (Kemenag spelling in Indonesian) and word meanings")}</span></span>
           <select bind:value={settings.quranLang}>
-            <option value="auto">Automatic ({SYSTEM})</option>
-            <option value="en">English</option>
+            <option value="auto">{tx('Same as the interface')}</option>
+            <option value="en">{tx('English')}</option>
             <option value="id">Bahasa Indonesia</option>
           </select>
         </label>
@@ -628,12 +642,12 @@
     </section>
 
     <section>
-      <h2 class="t-h2">Learn mode</h2>
+      <h2 class="t-h2">{tx('Learn mode')}</h2>
       <div class="group">
         <div class="line">
-          <span>Japanese dictionary <span class="t-sub">{learn.dict === 'installing' ? 'installing…' : dict?.installed ? `installed, ${mb(dict.bytes)}` : 'not installed: needed for readings and word forms'}</span></span>
-          {#if dict?.installed}<button class="btn press" onclick={removeDict}>Remove</button>
-          {:else}<button class="btn press" disabled={learn.dict === 'installing'} onclick={installDictionary}>Install (12 MB)</button>{/if}
+          <span>{tx('Japanese dictionary')} <span class="t-sub">{learn.dict === 'installing' ? tx('installing…') : dict?.installed ? tx('installed, {0}', mb(dict.bytes)) : tx('not installed: needed for readings and word forms')}</span></span>
+          {#if dict?.installed}<button class="btn press" onclick={removeDict}>{tx('Remove')}</button>
+          {:else}<button class="btn press" disabled={learn.dict === 'installing'} onclick={installDictionary}>{tx('Install (12 MB)')}</button>{/if}
         </div>
       </div>
     </section>
@@ -647,46 +661,46 @@
     <section>
       <h2 class="t-h2">Discord</h2>
       <div class="dc-wrap">
-        <div class="dc" aria-label="How it looks on Discord">
-          <span class="dc-head">Listening to Qistara</span>
+        <div class="dc" aria-label={tx('How it looks on Discord')}>
+          <span class="dc-head">{tx('Listening to Qistara')}</span>
           <div class="dc-body">
             <Artwork art={discord.cover ?? queue.current?.art} size="76px" radius="8px" shadow={false} />
             <div class="dc-txt">
-              <b class="ellipsis">{queue.current?.title ?? 'Song title'}</b>
-              <span class="ellipsis">{queue.current ? `by ${queue.current.artist || 'Unknown artist'}` : 'by Artist'}</span>
-              <span class="ellipsis">{queue.current?.album || 'Album'}</span>
+              <b class="ellipsis">{queue.current?.title ?? tx('Song title')}</b>
+              <span class="ellipsis">{queue.current ? tx('by {0}', queue.current.artist || tx('Unknown artist')) : tx('by Artist')}</span>
+              <span class="ellipsis">{queue.current?.album || tx('Album')}</span>
             </div>
           </div>
-          <span class="dc-btn">Get Qistara</span>
+          <span class="dc-btn">{tx('Get Qistara')}</span>
         </div>
       </div>
       <div class="group">
-        <Toggle bind:checked={settings.discord} disabled={!discord.ready} label="Show on Discord" hint={discord.ready ? 'Your Discord profile says what you play, while it plays. Only the title, artist, album and times go to the Discord app on this PC.' : "Discord isn't set up in this build: release builds carry Qistara's Discord application."} />
+        <Toggle bind:checked={settings.discord} disabled={!discord.ready} label={tx('Show on Discord')} hint={discord.ready ? tx('Your Discord profile says what you play, while it plays. Only the title, artist, album and times go to the Discord app on this PC.') : tx("Discord isn't set up in this build: release builds carry Qistara's Discord application.")} />
       </div>
-      <p class="t-sub sub2">Local files</p>
+      <p class="t-sub sub2">{tx('Local files')}</p>
       <div class="group">
-        <Toggle bind:checked={settings.discordLocalArt} disabled={!settings.discord} label="Artwork for local files" hint="Discord can't see your files, so this looks the album up on MusicBrainz (artist and album only) and shows its Cover Art Archive picture. Off: the Qistara logo." />
+        <Toggle bind:checked={settings.discordLocalArt} disabled={!settings.discord} label={tx('Artwork for local files')} hint={tx("Discord can't see your files, so this looks the album up on MusicBrainz (artist and album only) and shows its Cover Art Archive picture. Off: the Qistara logo.")} />
       </div>
     </section>
 
     <section>
       <h2 class="t-h2">Last.fm</h2>
       {#if lastfm.user}
-        <div class="line group"><span>Scrobbling as <b>{lastfm.user}</b>{#if lastfm.pending} · {lastfm.pending} waiting to send{/if}</span><button class="btn press" onclick={logout}>Disconnect</button></div>
+        <div class="line group"><span>{tx('Scrobbling as')} <b>{lastfm.user}</b>{#if lastfm.pending} {tx('· {0} waiting to send', lastfm.pending)}{/if}</span><button class="btn press" onclick={logout}>{tx('Disconnect')}</button></div>
       {:else if lastfm.configured}
-        <p class="t-sub">Approve Qistara on Last.fm in your browser, then come back and finish.</p>
+        <p class="t-sub">{tx('Approve Qistara on Last.fm in your browser, then come back and finish.')}</p>
         <div class="actions">
-          <button class="btn primary press" onclick={connect}>Connect to Last.fm…</button>
-          {#if lastfm.waiting}<button class="btn press" onclick={finish}>I've Approved It</button>{/if}
-          <button class="btn press" onclick={logout}>Use Different Keys</button>
+          <button class="btn primary press" onclick={connect}>{tx('Connect to Last.fm…')}</button>
+          {#if lastfm.waiting}<button class="btn press" onclick={finish}>{tx("I've Approved It")}</button>{/if}
+          <button class="btn press" onclick={logout}>{tx('Use Different Keys')}</button>
         </div>
       {:else}
-        <p class="t-sub">Scrobbles each song once you've heard half of it (or 4 minutes). Uses your own free API account:
-          <button class="link" onclick={() => openUrl('https://www.last.fm/api/account/create')}>create one at last.fm/api</button>, then paste the key and shared secret. They're stored in {KEY_STORE}.</p>
+        <p class="t-sub">{tx("Scrobbles each song once you've heard half of it (or 4 minutes). Uses your own free API account:")}
+          <button class="link" onclick={() => openUrl('https://www.last.fm/api/account/create')}>{tx('create one at last.fm/api')}</button>{tx(", then paste the key and shared secret. They're stored in {0}.", KEY_STORE)}</p>
         <div class="keys">
-          <input bind:value={key} placeholder="API key" aria-label="Last.fm API key" spellcheck="false" />
-          <input bind:value={secret} type="password" placeholder="Shared secret" aria-label="Last.fm shared secret" spellcheck="false" />
-          <button class="btn press" onclick={saveKeys} disabled={!key || !secret}>Save</button>
+          <input bind:value={key} placeholder={tx('API key')} aria-label={tx('Last.fm API key')} spellcheck="false" />
+          <input bind:value={secret} type="password" placeholder={tx('Shared secret')} aria-label={tx('Last.fm shared secret')} spellcheck="false" />
+          <button class="btn press" onclick={saveKeys} disabled={!key || !secret}>{tx('Save')}</button>
         </div>
       {/if}
       {#if lastfm.error}<p class="err">{lastfm.error}</p>{/if}
@@ -695,13 +709,13 @@
     <section>
       <h2 class="t-h2">ListenBrainz</h2>
       {#if listenbrainz.user}
-        <div class="line group"><span>Sending listens as <b>{listenbrainz.user}</b>{#if listenbrainz.pending} · {listenbrainz.pending} waiting to send{/if}</span><button class="btn press" onclick={leaveListenBrainz}>Disconnect</button></div>
+        <div class="line group"><span>{tx('Sending listens as')} <b>{listenbrainz.user}</b>{#if listenbrainz.pending} {tx('· {0} waiting to send', listenbrainz.pending)}{/if}</span><button class="btn press" onclick={leaveListenBrainz}>{tx('Disconnect')}</button></div>
       {:else}
-        <p class="t-sub">The open, free alternative to Last.fm. Copy your user token from
-          <button class="link" onclick={() => openUrl('https://listenbrainz.org/settings/')}>listenbrainz.org/settings</button> and paste it here. It's stored in {KEY_STORE}.</p>
+        <p class="t-sub">{tx('The open, free alternative to Last.fm. Copy your user token from')}
+          <button class="link" onclick={() => openUrl('https://listenbrainz.org/settings/')}>{tx('listenbrainz.org/settings')}</button> {tx("and paste it here. It's stored in {0}.", KEY_STORE)}</p>
         <div class="keys">
-          <input bind:value={lbToken} type="password" placeholder="User token" aria-label="ListenBrainz user token" spellcheck="false" />
-          <button class="btn press" onclick={() => connectListenBrainz(lbToken).then(() => (lbToken = ''))} disabled={!lbToken || listenbrainz.busy}>Connect</button>
+          <input bind:value={lbToken} type="password" placeholder={tx('User token')} aria-label={tx('ListenBrainz user token')} spellcheck="false" />
+          <button class="btn press" onclick={() => connectListenBrainz(lbToken).then(() => (lbToken = ''))} disabled={!lbToken || listenbrainz.busy}>{tx('Connect')}</button>
         </div>
       {/if}
       {#if listenbrainz.error}<p class="err">{listenbrainz.error}</p>{/if}

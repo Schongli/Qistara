@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   import Icon from '../components/Icon.svelte'
   import Artwork from '../components/Artwork.svelte'
   import AlbumGrid from './AlbumGrid.svelte'
@@ -16,7 +17,7 @@
 </script>
 
 <div class="split">
-  <div class="list" data-scroll role="listbox" aria-label="Artists">
+  <div class="list" data-scroll role="listbox" aria-label={tx('Artists')}>
     {#each lib.artists as ar (ar.name)}
       <button class="item press" class:sel={ar.name === name} role="option" aria-selected={ar.name === name} onclick={() => nav.replace({ name: 'artists', artist: ar.name })} oncontextmenu={(e) => openMenu(e, groupMenu(ar.albums.flatMap((al) => al.tracks), () => nav.replace({ name: 'artists', artist: ar.name }), ar.name))}>
         <Artwork art={ar.art} size="32px" radius="50%" shadow={false} />
@@ -29,8 +30,8 @@
       <h1 class="t-title">{a.name}</h1>
       <p class="t-sub">{plural(a.albums.length, 'album')}, {plural(tracks.length, 'song')}</p>
       <div class="actions">
-        <button class="btn primary press" onclick={() => queue.play(tracks)}><Icon name="Play" size={14} weight="fill" />Play</button>
-        <button class="btn press" onclick={() => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />Shuffle</button>
+        <button class="btn primary press" onclick={() => queue.play(tracks)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+        <button class="btn press" onclick={() => queue.play(tracks, Math.floor(Math.random() * tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />{tx('Shuffle')}</button>
       </div>
       <AlbumGrid albums={a.albums} showArtist={false} />
     {/if}

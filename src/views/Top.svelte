@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { lang, tx } from '../lib/i18n.svelte'
   // Your Stats: how much you listened and when, and your most played songs, artists and albums for a period, files and
   // YouTube songs alike. All of it from the play history on this computer.
   import { invoke } from '@tauri-apps/api/core'
@@ -53,40 +54,40 @@
 
   const total = $derived(when && totals(when.days, period, now))
   const run = $derived(when && streak(when.days, now))
-  const chart = $derived(when ? bars(when.days, period, now) : [])
-  const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })
+  const chart = $derived(when ? bars(when.days, period, now, lang.now) : [])
+  const hour = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(lang.now, { hour: 'numeric' })
   const hours = $derived((when?.hours ?? []).map((plays, h): Bar => ({ label: hour(h), title: `${hour(h)} – ${hour((h + 1) % 24)}`, plays, secs: 0 })))
 </script>
 
-<h1 class="t-title">Your Stats</h1>
-<div class="seg" role="tablist" aria-label="Period">
+<h1 class="t-title">{tx('Your Stats')}</h1>
+<div class="seg" role="tablist" aria-label={tx('Period')}>
   {#each PERIODS as [p, label] (p)}
-    <button role="tab" aria-selected={period === p} class:sel={period === p} onclick={() => (period = p)}>{label}</button>
+    <button role="tab" aria-selected={period === p} class:sel={period === p} onclick={() => (period = p)}>{tx(label)}</button>
   {/each}
 </div>
 
 {#if when && !rows.length}
-  <p class="t-sub">Nothing yet. A song counts once you have heard half of it (or 4 minutes).</p>
+  <p class="t-sub">{tx('Nothing yet. A song counts once you have heard half of it (or 4 minutes).')}</p>
 {:else if total && run}
   <dl class="tiles">
-    <div><dt>Time listened</dt><dd>{totalTime(total.secs)}</dd></div>
-    <div><dt>Plays</dt><dd>{total.plays.toLocaleString()}</dd></div>
-    <div><dt>Days with music</dt><dd>{total.days.toLocaleString()}</dd></div>
-    <div><dt>Days in a row</dt><dd>{run.current.toLocaleString()}</dd><p class="t-sub">Longest: {run.longest.toLocaleString()}</p></div>
+    <div><dt>{tx('Time listened')}</dt><dd>{totalTime(total.secs)}</dd></div>
+    <div><dt>{tx('Plays')}</dt><dd>{total.plays.toLocaleString()}</dd></div>
+    <div><dt>{tx('Days with music')}</dt><dd>{total.days.toLocaleString()}</dd></div>
+    <div><dt>{tx('Days in a row')}</dt><dd>{run.current.toLocaleString()}</dd><p class="t-sub">{tx('Longest: {0}', run.longest.toLocaleString())}</p></div>
   </dl>
   <div class="charts">
     <section>
-      <h2 class="t-h2">Time listened</h2>
-      <Bars bars={chart} value={(b) => b.secs} format={(b) => (b.plays ? `${totalTime(b.secs)}, ${plural(b.plays, 'play')}` : 'Nothing played')} label="Time listened" />
+      <h2 class="t-h2">{tx('Time listened')}</h2>
+      <Bars bars={chart} value={(b) => b.secs} format={(b) => (b.plays ? `${totalTime(b.secs)}, ${plural(b.plays, 'play')}` : 'Nothing played')} label={tx('Time listened')} />
     </section>
     <section>
-      <h2 class="t-h2">Time of day</h2>
-      <Bars bars={hours} value={(b) => b.plays} format={(b) => plural(b.plays, 'play')} label="Plays by time of day" />
+      <h2 class="t-h2">{tx('Time of day')}</h2>
+      <Bars bars={hours} value={(b) => b.plays} format={(b) => plural(b.plays, 'play')} label={tx('Plays by time of day')} />
     </section>
   </div>
   <div class="cards">
     <section>
-      <h2 class="t-h2">Top Artists</h2>
+      <h2 class="t-h2">{tx('Top Artists')}</h2>
       {#each artists as a, i (i)}
         <button class="line" onclick={() => openArtist(albumArtist(a.t))}>
           <span class="rank">{i + 1}</span><Artwork art={a.t.art} size="40px" radius="50%" shadow={false} />
@@ -96,17 +97,17 @@
     </section>
     {#if albums.length}
       <section>
-        <h2 class="t-h2">Top Albums</h2>
+        <h2 class="t-h2">{tx('Top Albums')}</h2>
         {#each albums as a, i (i)}
           <button class="line" onclick={() => openAlbum(a.t)}>
             <span class="rank">{i + 1}</span><Artwork art={a.t.art} size="40px" radius="4px" shadow={false} />
-            <span class="ellipsis grow">{a.t.album || 'Unknown Album'}<span class="t-sub">{' — '}{albumArtist(a.t)}</span></span><span class="t-sub">{plural(a.n, 'play')}</span>
+            <span class="ellipsis grow">{a.t.album || tx('Unknown Album')}<span class="t-sub">{' — '}{albumArtist(a.t)}</span></span><span class="t-sub">{plural(a.n, 'play')}</span>
           </button>
         {/each}
       </section>
     {/if}
   </div>
-  <h2 class="t-h2 songs">Top Songs</h2>
+  <h2 class="t-h2 songs">{tx('Top Songs')}</h2>
   <TrackTable tracks={songs.slice(0, 100)} {counts} />
 {/if}
 

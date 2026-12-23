@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Your music server: albums, artists, playlists and search, played straight from it.
   import Icon from '../components/Icon.svelte'
   import Artwork from '../components/Artwork.svelte'
@@ -9,7 +10,7 @@
   import type { Track } from '../lib/library.svelte'
 
   type Tab = 'newest' | 'alphabeticalByName' | 'frequent' | 'artists' | 'playlists' | 'search'
-  const TABS: [Tab, string][] = [['newest', 'New'], ['alphabeticalByName', 'Albums A–Z'], ['frequent', 'Most Played'], ['artists', 'Artists'], ['playlists', 'Playlists']]
+  const TABS: [Tab, string][] = [['newest', tx('New')], ['alphabeticalByName', tx('Albums A–Z')], ['frequent', tx('Most Played')], ['artists', tx('Artists')], ['playlists', tx('Playlists')]]
   let tab = $state<Tab>('newest')
   let albums = $state<SAlbum[]>([])
   let artists = $state<SArtist[]>([])
@@ -53,12 +54,12 @@
   const openArtist = (a: SArtist) =>
     guard(async () => {
       const full = await getArtist(a.id)
-      return { title: full.name, sub: `${full.album?.length ?? 0} albums`, coverArt: full.coverArt, albums: full.album ?? [] }
+      return { title: full.name, sub: tx('{0} albums', full.album?.length ?? 0), coverArt: full.coverArt, albums: full.album ?? [] }
     }, open)
   const openPlaylist = (p: SPlaylist) =>
     guard(async () => {
       const full = await getPlaylist(p.id)
-      return { title: full.name, sub: `${full.entry?.length ?? 0} songs`, coverArt: full.coverArt, tracks: await toTracks(full.entry ?? []) }
+      return { title: full.name, sub: tx('{0} songs', full.entry?.length ?? 0), coverArt: full.coverArt, tracks: await toTracks(full.entry ?? []) }
     }, open)
   const find = () =>
     query.trim() &&
@@ -88,31 +89,31 @@
   </div>
 {/snippet}
 
-<h1 class="t-title">Server</h1>
+<h1 class="t-title">{tx('Server')}</h1>
 {#if !server.checked}
   <p class="t-sub">…</p>
 {:else if !server.account}
   <div class="card">
-    <p>Play your own music server: Navidrome, Gonic, Airsonic, Ampache or anything else that speaks the Subsonic API. Lossless files stream as they are.</p>
-    <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>Sign In in Providers</button>
+    <p>{tx('Play your own music server: Navidrome, Gonic, Airsonic, Ampache or anything else that speaks the Subsonic API. Lossless files stream as they are.')}</p>
+    <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>{tx('Sign In in Providers')}</button>
   </div>
 {:else}
-  <p class="t-sub sub">{server.account.user} on {server.account.server}</p>
+  <p class="t-sub sub">{tx('{0} on {1}', server.account.user, server.account.server)}</p>
   <div class="bar">
-    <div class="tabs" role="tablist" aria-label="Browse">
+    <div class="tabs" role="tablist" aria-label={tx('Browse')}>
       {#each TABS as [id, label] (id)}
         <button role="tab" class="tab press" class:on={tab === id && !detail} aria-selected={tab === id} onclick={() => show(id)}>{label}</button>
       {/each}
     </div>
     <form class="search" onsubmit={(e) => (e.preventDefault(), find())}>
       <Icon name="MagnifyingGlass" size={14} weight="bold" />
-      <input bind:value={query} placeholder="Search the server" aria-label="Search the server" spellcheck="false" />
+      <input bind:value={query} placeholder={tx('Search the server')} aria-label={tx('Search the server')} spellcheck="false" />
     </form>
   </div>
   {#if error}<p class="err">{error}</p>{/if}
 
   {#if detail}
-    <button class="back press" onclick={() => (detail = null)}><Icon name="CaretLeft" size={14} weight="bold" />Back</button>
+    <button class="back press" onclick={() => (detail = null)}><Icon name="CaretLeft" size={14} weight="bold" />{tx('Back')}</button>
     <header class="head">
       {#await cover(detail.coverArt)}<Artwork art={null} size="180px" />{:then art}<Artwork {art} size="180px" />{/await}
       <div>
@@ -120,8 +121,8 @@
         <p class="t-sub">{detail.sub}</p>
         {#if detail.tracks?.length}
           <div class="actions">
-            <button class="btn primary press" onclick={() => detail?.tracks && queue.play(detail.tracks)}><Icon name="Play" size={14} weight="fill" />Play</button>
-            <button class="btn press" onclick={() => detail?.tracks && queue.play(detail.tracks, Math.floor(Math.random() * detail.tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />Shuffle</button>
+            <button class="btn primary press" onclick={() => detail?.tracks && queue.play(detail.tracks)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
+            <button class="btn press" onclick={() => detail?.tracks && queue.play(detail.tracks, Math.floor(Math.random() * detail.tracks.length), true)}><Icon name="Shuffle" size={14} weight="bold" />{tx('Shuffle')}</button>
           </div>
         {/if}
       </div>
@@ -134,21 +135,21 @@
     </div>
   {:else if tab === 'playlists'}
     <div class="names">
-      {#each playlists as p (p.id)}<button class="nm press" onclick={() => openPlaylist(p)}>{p.name}<span class="t-sub">{p.songCount ?? ''}</span></button>{:else}<p class="t-sub">No playlists on the server.</p>{/each}
+      {#each playlists as p (p.id)}<button class="nm press" onclick={() => openPlaylist(p)}>{p.name}<span class="t-sub">{p.songCount ?? ''}</span></button>{:else}<p class="t-sub">{tx('No playlists on the server.')}</p>{/each}
     </div>
   {:else if tab === 'search' && found}
-    {#if found.songs.length}<h2 class="t-h2">Songs</h2><TrackTable tracks={found.songs} />{/if}
-    {#if found.albums.length}<h2 class="t-h2">Albums</h2>{@render grid(found.albums)}{/if}
+    {#if found.songs.length}<h2 class="t-h2">{tx('Songs')}</h2><TrackTable tracks={found.songs} />{/if}
+    {#if found.albums.length}<h2 class="t-h2">{tx('Albums')}</h2>{@render grid(found.albums)}{/if}
     {#if found.artists.length}
-      <h2 class="t-h2">Artists</h2>
+      <h2 class="t-h2">{tx('Artists')}</h2>
       <div class="names">{#each found.artists as a (a.id)}<button class="nm press" onclick={() => openArtist(a)}>{a.name}</button>{/each}</div>
     {/if}
-    {#if !found.songs.length && !found.albums.length && !found.artists.length}<p class="t-sub">Nothing found.</p>{/if}
+    {#if !found.songs.length && !found.albums.length && !found.artists.length}<p class="t-sub">{tx('Nothing found.')}</p>{/if}
   {:else}
     {@render grid(albums)}
-    {#if albums.length && albums.length % 60 === 0}<button class="btn press more" onclick={more} disabled={loading}>Show More</button>{/if}
+    {#if albums.length && albums.length % 60 === 0}<button class="btn press more" onclick={more} disabled={loading}>{tx('Show More')}</button>{/if}
   {/if}
-  {#if loading}<p class="t-sub">Loading…</p>{/if}
+  {#if loading}<p class="t-sub">{tx('Loading…')}</p>{/if}
 {/if}
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Words saved from Learn mode in the lyrics, with the line each came from and a flashcard review.
   import Icon from '../components/Icon.svelte'
   import { dueItems, type VocabItem } from '../lib/vocab'
@@ -43,7 +44,7 @@
 {#snippet example(i: VocabItem)}
   {#if i.line}
     <div class="ex">
-      <button class="icon-btn press" aria-label="Play this line" title="Play the line in {i.title}" onclick={() => playLine(i.path, i.t)}><Icon name="Play" size={12} weight="fill" /></button>
+      <button class="icon-btn press" aria-label={tx('Play this line')} title={tx('Play the line in {0}', i.title)} onclick={() => playLine(i.path, i.t)}><Icon name="Play" size={12} weight="fill" /></button>
       <div class="ex-text">
         <span lang={lang(i)}>{i.line}</span>
         {#if i.translation}<span class="t-sub">{i.translation}</span>{/if}
@@ -56,7 +57,7 @@
 {#if queue !== null}
   <section class="review">
     {#if current}
-      <p class="t-sub">{plural(queue.length, 'card')} left</p>
+      <p class="t-sub">{tx('{0} left', plural(queue.length, 'card'))}</p>
       <div class="flash">
         {@render word(current, revealed)}
         {#if revealed}
@@ -67,34 +68,33 @@
       </div>
       <div class="actions">
         {#if !revealed}
-          <button class="btn primary press" onclick={() => (revealed = true)}>Show Answer <kbd>Enter</kbd></button>
+          <button class="btn primary press" onclick={() => (revealed = true)}>{tx('Show Answer')} <kbd>Enter</kbd></button>
         {:else}
-          <button class="btn press" onclick={() => answer(false)}>Again <kbd>1</kbd></button>
-          <button class="btn primary press" onclick={() => answer(true)}>Got It <kbd>2</kbd></button>
+          <button class="btn press" onclick={() => answer(false)}>{tx('Again')} <kbd>1</kbd></button>
+          <button class="btn primary press" onclick={() => answer(true)}>{tx('Got It')} <kbd>2</kbd></button>
         {/if}
-        <button class="btn press end" onclick={() => (queue = null)}>End Review</button>
+        <button class="btn press end" onclick={() => (queue = null)}>{tx('End Review')}</button>
       </div>
     {:else}
       <div class="flash done">
-        <p class="w">All caught up</p>
-        <p class="t-sub">Words you know come back after longer and longer breaks: 1, 3, 7, 14, then 30 days.</p>
+        <p class="w">{tx('All caught up')}</p>
+        <p class="t-sub">{tx('Words you know come back after longer and longer breaks: 1, 3, 7, 14, then 30 days.')}</p>
       </div>
-      <div class="actions"><button class="btn primary press" onclick={() => (queue = null)}>Done</button></div>
+      <div class="actions"><button class="btn primary press" onclick={() => (queue = null)}>{tx('Done')}</button></div>
     {/if}
   </section>
 {:else}
-  <h1 class="t-title">Vocabulary</h1>
+  <h1 class="t-title">{tx('Vocabulary')}</h1>
   <div class="bar">
     <p class="t-sub">
-      {#if vocab.items.length}{plural(vocab.items.length, 'word')} saved · {due.length} to review{:else}No saved words yet.{/if}
+      {#if vocab.items.length}{tx('{0} saved · {1} to review', plural(vocab.items.length, 'word'), due.length)}{:else}{tx('No saved words yet.')}{/if}
     </p>
-    <button class="btn primary press" disabled={!due.length} onclick={start}><Icon name="Cards" size={15} />Review</button>
+    <button class="btn primary press" disabled={!due.length} onclick={start}><Icon name="Cards" size={15} />{tx('Review')}</button>
   </div>
 
   {#if !vocab.items.length}
     <p class="empty t-sub">
-      In Now Playing, open the lyrics and turn on Learn (the graduation cap). Tap any word to see its reading and meaning, then
-      choose Save Word. Saved words appear here with the line they came from.
+      {tx('In Now Playing, open the lyrics and turn on Learn (the graduation cap). Tap any word to see its reading and meaning, then choose Save Word. Saved words appear here with the line they came from.')}
     </p>
   {/if}
 
@@ -104,7 +104,7 @@
         {@render word(i, true)}
         {#if i.romaji}<span class="t-sub">{i.romaji}</span>{/if}
         {#if i.pos}<span class="pos">{i.pos}</span>{/if}
-        <button class="icon-btn press rm" aria-label="Remove {i.word}" title="Remove" onclick={() => removeWord(i.id)}><Icon name="X" size={13} weight="bold" /></button>
+        <button class="icon-btn press rm" aria-label={tx('Remove {0}', i.word)} title={tx('Remove')} onclick={() => removeWord(i.id)}><Icon name="X" size={13} weight="bold" /></button>
       </div>
       <p class="mean">{i.meanings.join(', ')}</p>
       {@render example(i)}

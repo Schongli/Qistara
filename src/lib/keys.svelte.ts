@@ -1,5 +1,6 @@
 // What each keyboard shortcut does, by its keys in shortcuts.ts. App.svelte dispatches them (through your own choice of
 // keys, settings.keys) and Quick Search lists them as actions.
+import { tx } from './i18n.svelte'
 import { enterMini, exitMini } from './mini'
 import { newPlaylist } from './menu.svelte'
 import { toggleVideo } from './musicvideo.svelte'
@@ -60,4 +61,4 @@ export const KEYS: Record<string, { any?: boolean; run: () => unknown }> = {
 /** The keys a shortcut has now, as this OS writes them ('' = none), for menus and Quick Search. */
 export const shown = (keys: string) => display(keysOf(keys, settings.keys), OS === 'macos')
 /** The same after a button's name: "Lyrics (Ctrl+Shift+L)". */
-export const withKeys = (label: string, keys: string) => (shown(keys) ? `${label} (${shown(keys)})` : label)
+export const withKeys = (label: string, keys: string) => (shown(keys) ? `${tx(label)} (${shown(keys)})` : tx(label))

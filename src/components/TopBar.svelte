@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // The bar over the library: back and forward, and search. The window's caption buttons live in App.
   import Icon from './Icon.svelte'
   import { nav, ui } from '../lib/nav.svelte'
@@ -29,17 +30,17 @@
 
 <header class="bar" class:caps data-tauri-drag-region>
   <div class="hist" data-tauri-drag-region>
-    <button class="icon-btn press menu" aria-label="Menu" aria-expanded={ui.drawer} onclick={() => (ui.drawer = !ui.drawer)}><Icon name="ListBullets" size={18} weight="bold" /></button>
-    <button class="icon-btn press" aria-label="Back" disabled={!nav.canBack} onclick={() => nav.back()}><Icon name="CaretLeft" size={17} weight="bold" /></button>
-    <button class="icon-btn press" aria-label="Forward" disabled={!nav.canForward} onclick={() => nav.forward()}><Icon name="CaretRight" size={17} weight="bold" /></button>
+    <button class="icon-btn press menu" aria-label={tx('Menu')} aria-expanded={ui.drawer} onclick={() => (ui.drawer = !ui.drawer)}><Icon name="ListBullets" size={18} weight="bold" /></button>
+    <button class="icon-btn press" aria-label={tx('Back')} disabled={!nav.canBack} onclick={() => nav.back()}><Icon name="CaretLeft" size={17} weight="bold" /></button>
+    <button class="icon-btn press" aria-label={tx('Forward')} disabled={!nav.canForward} onclick={() => nav.forward()}><Icon name="CaretRight" size={17} weight="bold" /></button>
   </div>
   <label class="search">
     <Icon name="MagnifyingGlass" size={15} weight="bold" />
     <input
       bind:this={input}
       bind:value={nav.query}
-      placeholder="Search your library, or paste a YouTube link"
-      aria-label="Search"
+      placeholder={tx('Search your library, or paste a YouTube link')}
+      aria-label={tx('Search')}
       spellcheck="false"
       oninput={() => nav.route.name !== 'search' && nav.go({ name: 'search' })}
       onkeydown={key}

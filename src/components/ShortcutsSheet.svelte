@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tx } from '../lib/i18n.svelte'
   // Keyboard Shortcuts (Ctrl+/ or ?): everything in shortcuts.ts, grouped, with the keys as this OS writes them. Click
   // the keys of one to give it others.
   import { bindable, combo, display, keysOf, rebind, shortcutsFor, type Group, type Shortcut } from '../lib/shortcuts'
@@ -24,7 +25,7 @@
     if (to && !bindable(to)) return // a modifier on its own: the rest is still to come
     const { own, lost } = rebind(settings.keys, changing.keys, to)
     settings.keys = own
-    note = !lost ? '' : lost.fixed ? `${display(to, mac)} always means “${lost.label}”.` : `“${lost.label}” had ${display(to, mac)} and has no keys now.`
+    note = !lost ? '' : lost.fixed ? tx('{0} always means “{1}”.', display(to, mac), tx(lost.label)) : tx('“{0}” had {1} and has no keys now.', tx(lost.label), display(to, mac))
     changing = null
   }
 </script>
@@ -34,23 +35,23 @@
 <div class="scrim" role="presentation" onclick={onclose}></div>
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" tabindex="-1" bind:this={sheet} onkeydown={(e) => e.key === 'Escape' && onclose()}>
   <header>
-    <h2 class="t-h2" id="shortcuts-title">Keyboard Shortcuts</h2>
-    {#if Object.keys(settings.keys).length}<button class="btn press" onclick={() => { settings.keys = {}; note = '' }}>Reset All</button>{/if}
+    <h2 class="t-h2" id="shortcuts-title">{tx('Keyboard Shortcuts')}</h2>
+    {#if Object.keys(settings.keys).length}<button class="btn press" onclick={() => { settings.keys = {}; note = '' }}>{tx('Reset All')}</button>{/if}
   </header>
-  <p class="t-sub" role="status">{changing ? `Press the new keys for “${changing.label}”. Backspace leaves it without any, Esc cancels.` : note || 'Click a shortcut’s keys to change them.'}</p>
+  <p class="t-sub" role="status">{changing ? tx('Press the new keys for “{0}”. Backspace leaves it without any, Esc cancels.', tx(changing.label)) : note || tx('Click a shortcut’s keys to change them.')}</p>
   <div class="cols">
     {#each GROUPS.filter(([g]) => shortcuts.some((s) => s.group === g)) as [g, title] (g)}
       <section>
-        <h3>{title}</h3>
+        <h3>{tx(title)}</h3>
         <dl>
           {#each shortcuts.filter((s) => s.group === g) as s (s.keys + s.label)}
-            <dt>{s.label}</dt>
+            <dt>{tx(s.label)}</dt>
             <dd>
               {#if s.fixed || s.group === 'Video'}
                 <kbd>{display(s.keys, mac)}</kbd>
               {:else}
-                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label="Change the keys for {s.label}" onclick={() => { changing = changing === s ? null : s; note = '' }}>
-                  <kbd>{changing === s ? 'Press keys…' : display(keysOf(s.keys, settings.keys), mac) || 'None'}</kbd>
+                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label={tx('Change the keys for {0}', tx(s.label))} onclick={() => { changing = changing === s ? null : s; note = '' }}>
+                  <kbd>{changing === s ? tx('Press keys…') : display(keysOf(s.keys, settings.keys), mac) || tx('None')}</kbd>
                 </button>
               {/if}
             </dd>
