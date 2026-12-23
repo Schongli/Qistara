@@ -44,7 +44,7 @@
 - [x] Navidrome / Subsonic: browse, search and stream (FLAC as stored)
 - [x] Providers page; Apple Music (own MusicKit key) and Tidal (own developer app) playlist import
   (Apple and Tidal not yet tried with real accounts)
-- [ ] Offline copies of server songs, Deezer, UI translations (beyond Qur'an mode)
+- [ ] Offline copies of server songs, Deezer
 
 ## Phase 5: Qistara
 - [x] Rename from Confluence Player ("Confluence" is a registered name): pivot-Q mark, Obsidian and brass palette,
@@ -140,7 +140,22 @@ cleanly). This container can't reach YouTube, so these need a real connection:
 
 Checked with a fake YouTube (Rust tests, ffmpeg) and the page in a browser against a stand-in player. YouTube's player
 API refuses this container's address, so these wait for a real connection:
-- [ ] Settings › Playback › Streaming › Test names Qistara's engine, not yt-dlp
+- [x] Settings › Playback › Streaming › Test names Qistara's engine, not yt-dlp (Windows: found in 438 ms, sound 67 ms later)
 - [ ] A YouTube video in the window on Windows, with chapters and captions; 1440p and 2160p
+
+## Phase 10: Qistara 0.7 (everything in one place)
+- [x] Playlists, History, Favorites and stats with files and YouTube songs together; missing songs of an import filled from
+  YT Music
+- [x] Quick Search (Ctrl+K), several songs at once, dragging that works on Windows, playlist folders, your own shortcuts
+- [x] Your Stats; artists to follow and New releases; ListenBrainz; Sound Check for YouTube songs
+- [x] Tray and menu bar, one copy at a time, files and invites opened from outside; backup and restore
+- [x] The interface in Indonesian; background pictures; floating player bar
+
+Checked with unit tests, the page in a browser against a stand-in player, and the .deb in an Ubuntu container. Not yet by
+hand:
+- [ ] The tray on Windows and the menu bar on macOS; a clicked invite on Windows and macOS
+- [ ] Filling an import from YT Music, new releases, and Sound Check on YouTube songs, against the real YouTube
+- [ ] ListenBrainz with a real account
+- [ ] Crossfade, Jellyfin, more than one music server, CUE sheets: ideas for later
 
 Not planned: fake-lossless checker, native DSD/DoP (mpv converts DSD to PCM), playing or downloading DRM streams.

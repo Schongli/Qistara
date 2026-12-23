@@ -83,10 +83,31 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
   skipped, and three in a row stop the queue.
 - **Video with music.** A music video over a local song is a picture-only track added with `video-add` (`musicvideo.svelte.ts`); the song stays the main file,
   so the bit-perfect path, stats and lyrics are unchanged, and `audio-delay` keeps the two in step.
-- **Remote tracks** (YT Music, YouTube, your server, radio, a session) have negative ids, so they never reach play
-  stats or playlists. YouTube songs are kept with the saved queue (title, artist, cover, no stream address) and in YT
-  Music › Saved; the other remote tracks aren't, because a server's address carries your sign-in.
+- **Remote tracks** (YT Music, YouTube, your server, radio, a session) have negative ids that are new every run, so what
+  is kept of one goes by its path. Only YouTube songs are kept: in playlists and the play history (`user.rs`, tables
+  `streams`, `stream_plays`, `playlist_items.stream`), with the saved queue, and in YT Music › Saved, always as title,
+  artist, cover and `ytdl://` page. The others aren't, because a server's address carries your sign-in. On the page a
+  playlist's entry is a number (a library id) or a string (that path); `entries.svelte.ts` turns either into a track.
+- **Sound Check** for a YouTube song: a stream has no ReplayGain tags, so once it's open `mpv_level` sets
+  `replaygain-fallback` from the loudness YouTube's reply gave (`Engine::level`).
 - **yt-dlp** needs a JavaScript runtime for YouTube: Deno from Downloads, or Node.js 20+.
+
+## The page
+
+- **Rows of songs** behave the same in every list through `songRow` (`rows.svelte.ts`): picking, playing, the menu, dragging
+  and Delete. `select.ts` has the logic.
+- **Dragging** is done with the pointer (`dnd.svelte.ts`): Tauri replaces the web's own drag and drop on Windows to receive
+  files dropped on the window, so HTML drag events never fire there.
+- **Language:** the English text is the key. `tx('…')` (`i18n.svelte.ts`) looks it up in `id.ts`; `id.test.ts` fails when a text
+  has no translation or a translation has no text.
+- **Shortcuts:** `shortcuts.ts` is the table, `keys.svelte.ts` what each does. Quick Search lists the same ones.
+
+## Beyond the window
+
+`desktop.rs`: a second start hands its files and `qistara://` invites to the first (`tauri-plugin-single-instance`; macOS sends
+them as events) and the page fetches them with `opened`. An invite is only filled in, never joined by itself. With the tray icon on,
+closing the window hides it. The libmpv plugin ends playback on every close request, so `Player` wraps it and keeps that one
+from it.
 
 ## Listen together
 
@@ -108,6 +129,8 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
   (settings, EQ, queue, radio). The page reaches it through `src/lib/persist.ts`, never through `localStorage`, which
   WebView2 can lose when the process is killed. State is loaded before it is saved, and a failed load stops saving.
   The playing position is a key of its own (`queuePos`), so the queue isn't written again every few seconds.
+- **Backup** (`backup.rs`) is the database in one file (`VACUUM INTO`). A restore is checked, copied beside `library.db`, and
+  put in its place at the next start, before anything opens it.
 - Artwork, lyrics found online and video resume points sit in folders next to it. `bin/` holds yt-dlp, ffmpeg and
   Deno, and `dict/ipadic/` the optional Japanese dictionary.
 - **Streaming is kept apart** in `streaming/`: covers from your server and YT Music (`art/`, shown as `stream:` names),

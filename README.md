@@ -17,7 +17,8 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
   YouTube songs play with their video on request, and your own songs can show a music video over them while what
   you hear stays your lossless file.
 - **Library.** Watched folders, plus Home, Albums, Artists, Genres, Composers, Songs, Videos, History and search.
-  Albums pinned to the sidebar, Lossless and Hi-Res badges, and a duplicate finder.
+  Albums pinned to the sidebar, Lossless and Hi-Res badges, and a duplicate finder. **Quick Search** (Ctrl+K) finds any
+  song, page or action from the keyboard.
 - **Playback.** Gapless queue with Up Next, shuffle, repeat and Autoplay. A player bar, a lyrics and Up Next pane
   beside the library, full-screen Now Playing, MiniPlayer, sleep timer, media keys, and scroll-wheel volume.
 - **Lyrics.**
@@ -30,21 +31,25 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
     word meanings, transliteration and the Kemenag, Saheeh International and Clear Quran translations, the ayah
     being recited kept in view, and words saved to Vocabulary. In English or Indonesian, with Kemenag surah names
     and Indonesian titles (`QS`, `murotal`) recognised.
-- **Organise.** Smart playlists, ratings, Loved, play stats (Your Top), M3U8 import and export.
+- **Organise.** Playlists that mix your files with YouTube songs, in folders, by drag and drop. Smart playlists, ratings,
+  favorites, M3U8 import and export, and a backup of it all in one file.
+- **Your Stats.** Time listened, days in a row, when you listen, and your top songs, artists and albums.
 - **Tag editor.** Safe writes (copy, write, verify, then replace), with MusicBrainz and Cover Art Archive lookup.
 - **Parametric EQ.** A response curve you work in directly, a table of every band, and AutoEQ / Equalizer APO
   preset import.
 - **Appearance.** Light, Qistara Obsidian or automatic, plus 17 theme families with light and dark variants (Pastel,
   Moonbloom, Timber, Sundial, Fjord, Neon City, Ukiyo, WibuFest and more), an **adaptive theme** that colours the
   whole app from the playing cover; nine accent colours or your own, or one taken from the playing cover; five icon packs; corners from square
-  to round; text size, compact rows, Inter or Segoe UI, Mica and blur on or off, and which sidebar items show.
+  to round; text size, compact rows, Inter or Segoe UI, Mica and blur on or off, and which sidebar items show. The playing cover or your own picture behind the app, and a floating player bar.
   Settings has tabs and a search (Ctrl+F). The layout fits windows down to 360 px wide and works by touch.
 - **Listen together.** Host a session from your PC and send the invite: friends on your network or VPN hear the
   same song at the same moment, your own files included, and chat beside it. End-to-end encrypted.
+- **English and Indonesian**, following your system or as you choose.
 - **Discord.** Show what you're listening to on your Discord profile (off until you turn it on).
 - **Sources (Providers), all optional.**
   - **YT Music:** Home, search, albums, artists, playlists and radio, as a guest or signed in (your Home and your
-    Library: Liked Music, playlists, albums, artists). Save songs without an account, paste a link to play it, and find
+    Library: Liked Music, playlists, albums, artists). Save songs and follow artists (for their new releases)
+    without an account, paste a link to play it, and find
     your queue again after a restart. Songs play from Qistara's own streaming engine, which starts them as the first
     bytes arrive and fetches the next ones ahead.
   - **Navidrome / Subsonic:** browse and stream your own server; FLAC streams as stored, so it stays bit-perfect.
@@ -52,9 +57,10 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
     [yt-dlp](https://github.com/yt-dlp/yt-dlp). Sign in with Google in a
     small window of Qistara's (or with Firefox's cookies or a cookies.txt file) for your library, age-restricted
     songs and Premium audio.
-  - **Spotify, Apple Music, Tidal:** import your playlists as playlists of your own files, plus a Spotify Connect
+  - **Spotify, Apple Music, Tidal:** import your playlists as playlists of your own files, with what you don't have
+    filled in from YT Music if you like, plus a Spotify Connect
     remote. Their streams are DRM-protected, so they never play or download here.
-  - Last.fm scrobbling and internet radio ([Radio Browser](https://www.radio-browser.info)).
+  - Last.fm and ListenBrainz scrobbling, and internet radio ([Radio Browser](https://www.radio-browser.info)).
 - **Downloads.** Paste links (videos, songs, playlists, channels) and pick Video (best down to 240p) or Audio
   (original, M4A, MP3 320/192/128), with each size shown for a single link, into a folder that joins your library.
   yt-dlp, ffmpeg and Deno (YouTube needs a JavaScript runtime) come from their official GitHub releases and are
@@ -137,17 +143,18 @@ Qistara has no account, no telemetry and no servers of its own. It only contacts
 | YouTube (Qistara's streaming engine) | a YouTube or YT Music song plays, is next, or your pointer rests on it | the video id; no cookies, no account |
 | YouTube (search and public playlists) | you search or open a playlist in Links & Videos | your search text or the playlist id; no cookies |
 | YouTube (through yt-dlp) | you download, open a channel, Liked Music or a private playlist, a song the engine can't open, Premium quality, a search YouTube didn't answer | the link or your search text; your cookies only if you sign in |
-| YT Music (music.youtube.com) | you browse or search YT Music | your search text (as you type, for suggestions), or the album, artist or playlist id; your cookies only if you sign in |
+| YT Music (music.youtube.com) | you browse or search YT Music; once a day for artists you follow; you fill an imported playlist's missing songs | your search text (as you type, for suggestions), or the album, artist or playlist id; the missing songs' titles and artists; your cookies only if you sign in |
 | Google (sign-in window) | you choose Sign In with Google | what you type into Google's own page; Qistara only keeps the YouTube cookies it ends with |
 | GitHub releases | you install or update yt-dlp, ffmpeg or Deno; the daily update check (can be turned off) | nothing but the download |
 | Lindera.dev | you install the Japanese dictionary | nothing but the download |
 | The people in your session | you host or join one | the shared songs and your chat, straight between you and them, encrypted |
 | Discord (the app on your PC) | you turn it on | title, artist, album, times; a cover only when it's already a public https picture |
 | Your Subsonic server | you sign in to it | your user name and a salted password hash, only to that server; a song's id when its lyrics are looked up |
-| Last.fm, Spotify, Apple Music, Tidal | you connect your own account | what that feature needs |
+| Last.fm, ListenBrainz | you connect your own account | each song you hear: title, artist, album, length and when |
+| Spotify, Apple Music, Tidal | you connect your own account | what that feature needs |
 
 Requests identify themselves only as `Qistara/<version>` (the streaming engine as the YouTube app it asks as).
-Last.fm keys, your server password and the Spotify, Apple Music and Tidal sign-ins are kept in the OS secret store
+Last.fm keys, your ListenBrainz token, your server password and the Spotify, Apple Music and Tidal sign-ins are kept in the OS secret store
 (Windows Credential Manager, the macOS Keychain, Secret Service on Linux). Your YouTube sign-in is kept encrypted in
 Qistara's data folder, its key in that same store.
 

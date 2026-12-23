@@ -85,6 +85,7 @@ Phases and status: `ROADMAP.md`.
 - Sessions (`session.rs`): the host shares track ids, never paths (`db::path_of` + `mpv::local`), and never Subsonic
   URLs (they carry the token). Frames are AES-256-GCM per direction with counter nonces, ≤ 1 MiB; guests ≤ 16, chat
   ≤ 500 chars. Kick bans the address and rekeys. The guest proxy listens on 127.0.0.1 only and checks Host.
+- ListenBrainz (`listenbrainz.rs`): one fixed host, the user token (a UUID, checked) in the OS secret store, unsent listens in kv.
 - Discord (`discord.rs`): local IPC only; only title, artist, album, times and an https cover, only while the setting
   is on; never a path.
 - Updates (`update.rs`): the page gets only `update_check`/`update_install`, never the plugin's commands
@@ -92,8 +93,9 @@ Phases and status: `ROADMAP.md`.
 - YouTube tracks keep `ytdl://<watch url>` as their path (their identity everywhere). Songs and videos play from the
   streaming engine (`loadTrack` → `ytstream_url`); live streams, and what the engine couldn't open (`engine.viaHook`),
   play through mpv's ytdl hook (`ytdl_hook-all_formats=no`, bestaudio). Remote tracks (YouTube, server, radio) have
-  negative ids, so they never reach stats or playlists. Of them only YouTube's are saved with the queue (`Kept`: never a
-  stream address) and in YT Music › Saved / Listen again (`ytsaved.svelte.ts`).
+  negative ids, new every run: anything kept of one goes by its path, and only YouTube's are kept (`user.rs` `is_song`:
+  playlists, history; `Kept`: the queue, YT Music › Saved / Listen again), never a stream address (a server's carries the
+  sign-in). A playlist's `items` are ids (files) and `ytdl://` paths (YouTube): use `entries.svelte.ts`, not `lib.byId`.
 - Streaming engine (`ytstream.rs`): guest InnerTube `player` requests from the fixed `CLIENTS` list, carrying only
   the video id and the client's description: no cookies, and YouTube's visitor id stays in memory for the run.
   Only https addresses on `*.googlevideo.com` are fetched (`youtube_media`). Its server listens on 127.0.0.1 and
@@ -123,6 +125,11 @@ Phases and status: `ROADMAP.md`.
 - App state (settings, EQ, queue, radio) lives in the SQLite `kv` table via `src/lib/persist.ts`, never localStorage
   (WebView2 loses recent localStorage writes when the process is killed). Load before saving. The queue is `queue`, its
   position `queuePos` (every 5 s, so never the whole queue); where long YouTube videos were left is `ytLeft`.
+- Closing the window: the libmpv plugin ends mpv on every CloseRequested, so `desktop.rs` `Player` wraps it; the tray
+  (Windows, macOS) hides the window instead. Files and `qistara://` invites from outside arrive through `opened`
+  (`desktop.svelte.ts`); an invite is only filled in, never joined by itself. Single instance is off in dev builds.
+- Backup (`backup.rs`): `VACUUM INTO`; a restore is checked (no triggers or views, a version we know) and swapped in by
+  `apply` before the database opens.
 - Database changes are a new entry at the end of `MIGRATIONS` (db.rs); never edit an earlier one. A command that reads
   files or the whole library is `#[tauri::command(async)]`: plain ones run on the window's thread.
 - Switching exclusive mode reopens the current file (`queue.reload()`): mpv may not reopen the device on its own.
@@ -133,7 +140,14 @@ Phases and status: `ROADMAP.md`.
   `themes.test.ts` contrast checks; `RENAMED` maps old ids. Adaptive theme = `adaptivePalette`, tested over all hues.
 - Layout: ≤900 px icon rail, ≤600 px drawer + sheet; rows play via `activate()` (`touch.ts`), not `ondblclick`.
 - Keys live in `shortcuts.ts` (one table: App dispatches it, the Ctrl+/ sheet lists it, the user guide copies it).
+  What each does is `KEYS` in `keys.svelte.ts` (Quick Search lists them too); show keys with `shown()`/`withKeys()`, since
+  users can change them (`settings.keys`).
   Menus that stand for songs start with `playItems` (Play, Shuffle, Play Next, Play Later) in `menu.svelte.ts`.
+- Rows of songs use `songRow` + `Selection` (`rows.svelte.ts`): picking, menu, dragging, Delete. Drag with `grab`/`dropzone`
+  (`dnd.svelte.ts`), never HTML drag and drop: Tauri's file-drop handler turns it off on Windows.
+- Every text the user reads goes through `tx('English text', …parts)` (`i18n.svelte.ts`; counts through `plural`), with its
+  Indonesian in `id.ts`; `id.test.ts` fails on a missing or leftover one. Lists kept in constants are translated where
+  they're shown, so the language can change. Never `tx` a song title or other user content.
   The root's `has-caps` class means Caps.svelte draws the window buttons (not macOS, not phones).
 
 ## Skills (IWNOTS map)

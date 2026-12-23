@@ -11,6 +11,7 @@
 - [Sources and accounts](#sources-and-accounts)
 - [Downloads](#downloads)
 - [Appearance](#appearance)
+- [Backup](#backup)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Where your data lives](#where-your-data-lives)
 - [Troubleshooting](#troubleshooting)
@@ -39,9 +40,16 @@ saved sign-ins. The old app's folder is left untouched, so you can uninstall the
 
 ## Library
 
-- **Views:** Home, Albums, Artists, Genres, Composers, Songs, Videos, History and Your Top (most played, by period).
+- **Views:** Home, Albums, Artists, Genres, Composers, Songs, Videos, History and Your Stats.
   Choose which ones the sidebar shows in **Settings › Appearance › Sidebar items**.
-- **Search:** press **Ctrl+F** anywhere.
+- **Search:** press **Ctrl+F** anywhere. Words can be in any order ("hello adele"), and accents don't matter.
+- **Quick Search:** press **Ctrl+K** and type part of a song, album, artist, playlist, page or action ("sleep", "shuffle",
+  "lyrics"). **Enter** plays or opens it, **Shift+Enter** plays music after the current song.
+- **Several songs at once:** Ctrl+click, Shift+click, Shift with the arrow keys, or Ctrl+A. The right-click menu, dragging
+  and Delete then act on all of them.
+- **Your Stats:** how long you listened, on how many days (and how many in a row), charts by day and by hour, and your top
+  artists, albums and songs, for the last 7 days, this month, this year or all time. YouTube songs count too. It's all
+  worked out from the history on your computer.
 - **Pins:** right-click an album (or use its **⋯** button) › **Pin to Sidebar**.
 - **Badges:** albums and songs show **Lossless** and **Hi-Res** badges from the files' real format.
 - **Get Info:** right-click songs › **Get Info…** (or press **Ctrl+I** for the playing song) to edit tags and artwork. You can look up
@@ -56,13 +64,15 @@ saved sign-ins. The old app's folder is left untouched, so you can uninstall the
 - **Right-click anything you can play** (a song, an album, a pinned album, a playlist, an artist, a genre, a
   composer, a YT Music card) for **Play**, **Shuffle**, **Play Next** and **Play Later**, and what else fits it:
   pin, go to the artist, add to a playlist, export or delete a playlist, Get Info, Music Video.
-- **Up Next:** open the queue with the Up Next button in the player bar; drag rows to reorder, right-click a row to
-  play it or take it out.
+- **Up Next:** open the queue with the Up Next button in the player bar; drag rows to reorder, drop songs from any list into
+  it, right-click a row to play it or take it out. **Save** makes a playlist of the queue.
 - **Autoplay** (∞ in Up Next) keeps playing similar songs when the queue ends.
 - **Gapless:** albums play without gaps between tracks.
 - **Now Playing:** click the artwork in the player bar for full-screen Now Playing with lyrics.
 - **MiniPlayer:** **Ctrl+Shift+M** shrinks Qistara to a small window that stays on top.
 - **Sleep timer** (in Now Playing) stops playback after a number of minutes or at the end of the current song.
+- **In the tray:** with **Settings › General › Keep playing in the tray** on (the menu bar on a Mac), closing the window leaves
+  the music playing. The icon's menu has Play, Next, Previous, Show and Quit.
 - **Media keys** on your keyboard and the Windows media overlay control playback.
 - **Volume:** scroll the mouse wheel over a slider for fine steps.
 
@@ -180,13 +190,19 @@ The **Video** button (Ctrl+Shift+V) hides or shows music videos.
 
 ## Playlists
 
-- **New playlist:** **New Playlist** in the sidebar, or select songs and right-click › **New Playlist from Selection**
-  (or **Add to** an existing one).
+- **New playlist:** **New Playlist** in the sidebar (Ctrl+N), or right-click songs › **Add to Playlist…**, which finds a
+  playlist as you type or starts a new one.
+- **Files and YouTube songs** can be in the same playlist. A YouTube song is kept as its title, artist and link; it plays
+  when you're online. (Songs from your music server and radio streams can't be added.)
+- **Drag and drop:** drag songs onto a playlist in the sidebar, or up and down inside one. **Delete** takes the picked songs
+  out.
+- **Folders:** right-click a playlist › **Move to Folder…**, or drag it into one. Drag playlists to put them in order.
 - **Smart playlists** fill themselves from rules: Title, Artist, Album, Album Artist, Genre, Composer, Format, Year,
   Rating, Plays, Skips, Time, Sample Rate, Bit Depth, Bitrate, Date Added, Last Played, Loved and Lossless.
   For example, "Bit Depth is greater than 16" and "Last Played is not in the last 3 months".
 - **Import and export** playlists as M3U / M3U8.
-- **Ratings and Loved:** rate songs with stars and the heart; they feed smart playlists and Your Top.
+- **Ratings and Loved:** rate songs with stars and the heart; they feed smart playlists. **Favorites** lists the
+  songs you love and the YouTube songs you saved.
 
 ## Sources and accounts
 
@@ -204,6 +220,8 @@ whole playlist.
 - **Search** suggests as you type and remembers your last searches (the ✕ beside one forgets it).
 - **Saved** keeps YouTube songs on this computer, without an account: press the heart beside a song, or **Ctrl+L** while
   it plays.
+- **Follow** an artist (the button on their page) and their new albums and singles show up under **New releases** on Home.
+  Qistara looks once a day. The artists you follow are under **Saved**.
 - **Listen again**, on Home, has the YouTube songs you played lately. **Clear** empties it.
 
 **Start Radio** (in a YT Music or YouTube song's menu) keeps playing similar
@@ -260,8 +278,9 @@ bit-perfect. The password is only sent to that server, as a salted hash.
 
 ### Spotify, Apple Music and Tidal
 
-These import your playlists and match them to the files you already have. Their own streams are DRM-protected and
-never play or download in Qistara. Each needs your own free developer app:
+These import your playlists and match them to the files you already have. **Fill … from YT Music** then looks up the songs
+you don't have and adds the ones that are clearly the same (title, artist and length). Their own streams are DRM-protected
+and never play or download in Qistara. Each needs your own free developer app:
 
 - **Spotify** (your account must have Premium): in the
   [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) choose **Create app**, add the Redirect URI
@@ -276,6 +295,12 @@ never play or download in Qistara. Each needs your own free developer app:
 
 Create a free API account at [last.fm/api](https://www.last.fm/api/account/create), paste the API key and shared
 secret in **Settings › Integrations**, then connect. Each song is scrobbled once you've heard half of it (or 4 minutes).
+
+### ListenBrainz
+
+[ListenBrainz](https://listenbrainz.org) is an open alternative to Last.fm. Copy the user token from your
+[ListenBrainz settings](https://listenbrainz.org/settings/) and paste it in **Settings › Integrations**. Songs you hear
+offline are sent the next time you're online.
 
 ### Radio
 
@@ -300,7 +325,7 @@ Play music with friends: everyone hears the same song at the same moment, and th
 2. **Share the invite** (`qistara://session/…`, **Copy**). Guests on your Wi-Fi or a VPN such as Tailscale or ZeroTier
    can use the address shown; over the internet, forward the port (47800) on your router. The part after `#` is the
    key: share the invite only with people you'd let in.
-3. **Join:** paste the invite into the Session tab and choose **Join**.
+3. **Join:** click the invite, or paste it into the Session tab, and choose **Join**.
 
 What you play is what they hear, and see: a YouTube song you watch plays as video for them, and a YouTube music
 video you show over a song shows for them too. Your own files play for them as well (they're read from your PC while they play, never saved on
@@ -338,7 +363,10 @@ The folder, the choice and **Add downloads to the library** are remembered, and 
 - **Adaptive theme:** the whole app takes its colours from the cover of what's playing, and changes with each song.
 - **Accent:** nine colours, your own, or one taken from the playing song's cover.
 - **Corners** from square to round, five **icon packs**, text size, compact rows and the font.
-- **Window:** Mica blur behind the window, and blur in the interface, each on or off.
+- **Window:** Mica blur behind the window, and blur in the interface, each on or off; a floating player bar.
+- **Background:** the playing cover, blurred, or a picture of yours behind the whole app, as visible as you like.
+
+**Language:** Settings › General › Language, English or Bahasa Indonesia. It follows your system unless you choose.
 
 Settings has tabs and a search: press **Ctrl+F** on the Settings page.
 
@@ -352,9 +380,18 @@ automatically** to stop it) and says when a new version is out, with what's new.
 choose **Install and Restart**. An update installs only if it carries Qistara's release signature for that version.
 This works for the Windows installer, the macOS app, the AppImage and the `.deb` (which asks for your password).
 
+## Backup
+
+**Settings › General › Back Up…** saves your playlists, favorites, ratings, play history, saved YouTube songs, artists you
+follow and settings to one `.qistara` file. It has no music in it, and no passwords or sign-ins. **Restore…** puts one back
+and restarts Qistara; the library it replaces is kept beside it as `library.db.before-restore`.
+
+Playlists find your files by their folder and name, so restore on a computer where your music is in the same place.
+
 ## Keyboard shortcuts
 
-Press **Ctrl+/** (or **?**) anywhere for this list in the app. On macOS, Ctrl is ⌘. The video keys (Ctrl+Shift+V and
+Press **Ctrl+/** (or **?**) anywhere for this list in the app. **Click a shortcut's keys there to change them**: press the new
+ones, or Backspace for none. **Reset All** brings these back. On macOS, Ctrl is ⌘. The video keys (Ctrl+Shift+V and
 those for while a video plays) are Windows-only for now.
 
 | Keys | Action |
@@ -370,6 +407,7 @@ those for while a video plays) are Windows-only for now.
 | Ctrl+R | Repeat: off, all, one |
 | Ctrl+L | Love the playing song (YouTube: save it) |
 | Ctrl+Shift+V | Show the playing song’s video |
+| Ctrl+K | Quick Search: songs, pages and actions |
 | Ctrl+F | Search (in Settings: search settings) |
 | Ctrl+N | New playlist |
 | Ctrl+O | Open files |

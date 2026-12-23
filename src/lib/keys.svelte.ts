@@ -23,7 +23,7 @@ const panel = (p: 'lyrics' | 'queue') => (ui.panel = ui.panel === p ? '' : p)
 /** `any`: also while typing in a field. A handler returning false leaves the key alone (VideoView handles the arrows,
  *  Shift+arrows and Ctrl+S while a video plays). */
 export const KEYS: Record<string, { any?: boolean; run: () => unknown }> = {
-  'Ctrl+K': { any: true, run: () => (ui.quick = !ui.quick) },
+  'Ctrl+K': { any: true, run: () => (ui.mini ? false : (ui.quick = !ui.quick)) },
   'Ctrl+F': { any: true, run: () => (nav.route.name === 'settings' ? ui.settingsSearch++ : ui.search++) },
   'Ctrl+O': { any: true, run: openFiles },
   'Ctrl+N': { any: true, run: newPlaylist },

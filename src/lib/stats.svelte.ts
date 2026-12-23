@@ -68,7 +68,7 @@ $effect.root(() => {
             .catch(() => {})
         } else if (!lock.following) {
           // (what a listening session's host plays isn't your listening)
-          streamPlayed(t).catch((e) => console.warn('play count:', e))
+          streamPlayed(t.duration ? t : { ...t, duration: Math.round(dur) }).catch((e) => console.warn('play count:', e))
         }
         onPlayed.forEach((f) => f(t, startedAt))
       }

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.0 (2026-12-23)
+
+- **Playlists mix your files with YouTube songs.** Add either to any playlist, in any order. YouTube songs you play now
+  count in History and Your Stats, Favorites shows the ones you saved, and M3U8 files keep them as links.
+- **Fill imported playlists from YT Music.** After importing from Spotify, Apple Music or Tidal, one button looks the songs
+  you don't have up on YT Music and puts them in their places.
+- **Quick Search (Ctrl+K).** Songs, albums, artists, playlists, every page and every action from the keyboard. Enter plays
+  or opens, Shift+Enter plays it next. Search everywhere now finds words in any order and looks past accents.
+- **Drag and drop**, including on Windows, where dragging rows never worked before: reorder Up Next and playlists, drop
+  songs on a playlist in the sidebar or into Up Next.
+- **Pick several songs** with Ctrl, Shift, the arrow keys or Ctrl+A, in every list. The menu, dragging, Delete and **Add to
+  Playlist…** (with a search) act on all of them.
+- **Playlist folders** in the sidebar. Playlists can be dragged into the order you like.
+- **Your Stats** replaces Your Top: time listened, plays, days in a row, charts by day and by hour, and your top artists,
+  albums and songs for the last 7 days, this month, this year or all time.
+- **In Indonesian.** Settings › General › Language switches the whole interface to Bahasa Indonesia; it follows your
+  system by default.
+- **Follow artists on YT Music without an account.** Their new albums and singles show up on Home, checked once a day.
+- **Keep playing in the tray** (Windows) or menu bar (macOS) after closing the window: Settings › General.
+- **One Qistara at a time.** Files opened with Qistara play in the one that's running, and a session invite
+  (`qistara://…`) opens it with the invite filled in.
+- **ListenBrainz**, beside Last.fm. Listens made offline are sent later. YouTube songs are scrobbled without "(Official
+  Video)" and the like.
+- **Backup and restore:** playlists, favorites, ratings, history and settings in one file (Settings › General).
+- **Your own keyboard shortcuts:** click a shortcut's keys in the Ctrl+/ sheet to change them.
+- **Sound Check levels YouTube songs too**, so they're about as loud as your files.
+- **Look:** a floating player bar, and the playing cover or a picture of yours behind the app (Settings › Appearance).
+- The engine remembers which way YouTube answered last time, so the first song of a session starts sooner.
+- Fixed: leaving the MiniPlayer made a small window at least 940 pixels wide.
+
 ## 0.6.0 (2026-12-23)
 
 Coming from 0.4.1? Everything under 0.5.0 below is new too: Qistara on macOS and Linux, and a log file for bug reports.
