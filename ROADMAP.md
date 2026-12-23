@@ -125,12 +125,12 @@ missing-libmpv card. macOS: built, signature-checked and started in CI. Not yet 
 
 Checked here: unit tests (the server against a fake YouTube, ffmpeg reading and seeking through it), the Linux app
 driven through WebDriver (the engine's address and fallback, the sign-in window opening Google's page and closing
-cleanly). This container can't reach YouTube, so these wait for the beta:
+cleanly). This container can't reach YouTube, so these need a real connection:
 - [ ] Songs start fast on Windows and macOS through the engine (Settings › Streaming › Test; `Qistara.log`)
 - [ ] Signing in through the window on Windows (WebView2), macOS (WKWebView) and Linux (WebKitGTK)
 - [ ] Signed-in Home and Library; Liked Music; an age-restricted song; Premium quality with a Premium account
 
-After beta.2 (YouTube refused the engine's two guest clients, so every song waited for yt-dlp):
+0.6.0 (in beta.2 YouTube refused the engine's two guest clients, so every song waited for yt-dlp):
 - [x] Engine on guest clients YouTube answers, setting aside one that's refused; picture, chapters and captions; the next
   songs fetched only once the current one plays; compressed replies over kept connections
 - [x] YouTube search and public playlists without yt-dlp (`ytweb.rs`); YT Music Saved, Listen again, suggestions, load more
