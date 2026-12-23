@@ -12,6 +12,7 @@ import { exportPlaylist } from './playlistio'
 import { linkFor } from './musicvideo.svelte'
 import { listenTrack, watchTrack } from './youtube.svelte'
 import { SHOWS_VIDEO } from './os'
+import { plural } from './format'
 
 const YT = 'ytdl://' // YouTube tracks (youtube.svelte.ts)
 
@@ -47,7 +48,7 @@ export function playItems(tracks: Track[], from?: { list: Track[]; index: number
 
 /** Opens the sheet that adds songs to a playlist, or starts one named `name` (AddTo.svelte). */
 const playlistItems = (tracks: Track[], name: string): MenuItem[] =>
-  tracks.some((t) => entryOf(t) !== null) ? [{ label: 'Add to Playlist…', action: () => (ui.addTo = { tracks, name }) }] : []
+  tracks.some((t) => entryOf(t) !== null) ? [{ label: 'Add to Playlist…', action: () => { ui.addTo = { tracks, name } } }] : []
 
 /** Drops separators at either end or next to each other, so optional groups can be left out freely. */
 function tidy(items: MenuItem[]): MenuItem[] {
@@ -78,10 +79,10 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
     ...(album ? [{ label: 'Go to Artist', action: () => nav.go({ name: 'artists', artist: album.artist }) }] : []),
     ...(local ? [{ label: 'Go to Album', action: () => nav.go({ name: 'album', key: albumKey(t) }) }, { label: 'Go to Artist', action: () => nav.go({ name: 'artists', artist: albumArtist(t) }) }] : []),
     'sep',
-    ...playlistItems(tracks, album?.title ?? (t.album || t.title)),
+    ...playlistItems(tracks, album?.title ?? (one ? t.album || t.title : tracks.every((x) => x.album && x.album === t.album) ? t.album : 'New Playlist')),
     'sep',
     ...(one && t.id > 0 ? [{ label: t.loved ? 'Unlove' : 'Love', action: () => love(t) }] : []),
-    ...(editable.length ? [{ label: editable.length > 1 ? 'Get Info for Album…' : 'Get Info…', action: () => (ui.tagEditor = editable) }] : []),
+    ...(editable.length ? [{ label: editable.length > 1 ? (album ? 'Get Info for Album…' : `Get Info for ${plural(editable.length, 'Song')}…`) : 'Get Info…', action: () => (ui.tagEditor = editable) }] : []),
     ...(local ? [{ label: "Qur'an: Choose Surah…", action: () => (ui.quranPick = t) }] : []),
     'sep',
     ...(one && yt.length ? [

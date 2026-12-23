@@ -49,7 +49,7 @@
         {...songRow(sel, a.tracks, i)}
       >
         <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{t.track ?? ''}{/if}</span>
-        <span class="ttl ellipsis">{t.title}{#if mixed && t.artist !== a.artist}<span class="t-sub"> — {t.artist}</span>{/if}</span>
+        <span class="ttl ellipsis">{t.title}{#if mixed && t.artist !== a.artist}<span class="t-sub">{' — '}{t.artist}</span>{/if}</span>
         <span class="tm">{time(t.duration)}</span>
         <button class="more icon-btn" aria-label="More for {t.title}" onclick={(e) => openMenu(e, trackMenu([t], { from: { list: a.tracks, index: i } }))}><Icon name="DotsThree" size={18} weight="bold" /></button>
       </div>

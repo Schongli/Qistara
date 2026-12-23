@@ -31,11 +31,11 @@
       .map(([tab, name]) => go(`set-${tab}`, `Settings: ${name}`, 'Gear', { name: 'settings', tab })),
   ]
   const act = (id: string, label: string, icon: string, run: () => unknown): Choice => ({ id: `do-${id}`, label, icon, run })
-  const ICONS = { Playback: 'Play', Library: 'FolderOpen', Window: 'SquaresFour', Video: 'FilmStrip' }
+  const ICONS: Record<string, string> = { Playback: 'Play', Library: 'FolderOpen', Window: 'SquaresFour' }
   const ACTIONS: Choice[] = [
     act('shuffle-all', 'Shuffle all songs', 'Shuffle', () => shuffle(lib.songs)),
     ...shortcutsFor(SHOWS_VIDEO)
-      .filter((s) => KEYS[s.keys] && !['Ctrl+K', 'Ctrl+F', 'Esc'].includes(s.keys))
+      .filter((s) => s.group !== 'Video' && KEYS[s.keys] && !['Ctrl+K', 'Ctrl+F', 'Esc'].includes(s.keys))
       .map((s) => ({ id: `key-${s.keys}`, label: s.label, icon: ICONS[s.group], keys: shown(s.keys), run: KEYS[s.keys].run })),
     act('now', 'Now Playing', 'ArrowsOutSimple', () => (ui.nowPlaying = !!queue.current)),
     ...[15, 30, 60].map((m) => act(`sleep-${m}`, `Sleep timer: ${m} minutes`, 'Moon', () => setSleep(m))),

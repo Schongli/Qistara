@@ -12,7 +12,7 @@
   $effect(() => sheet?.focus())
 
   const mac = OS === 'macos'
-  let changing = $state<Shortcut | null>(null)
+  let changing = $state.raw<Shortcut | null>(null)
   let note = $state('')
 
   function record(e: KeyboardEvent) {

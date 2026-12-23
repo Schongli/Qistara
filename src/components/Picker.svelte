@@ -50,8 +50,9 @@
   }
   function choose(c: Choice | undefined, also: boolean) {
     if (!c) return
-    onclose()
+    // first: closing takes away what the choice was made about
     void c.run(also)
+    onclose()
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'ArrowDown') step(1)

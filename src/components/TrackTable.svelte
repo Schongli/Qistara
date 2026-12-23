@@ -28,7 +28,7 @@
   const rowHeight = $derived(50 * (settings.density === 'compact' ? 0.7778 : 1))
 </script>
 
-<div class="table" role="list" data-rows>
+<div class="table" class:counts class:removable={!!onremove} role="list" data-rows>
   <VirtualList items={tracks} {rowHeight} page overscan={8}>
     {#snippet empty()}<p class="t-sub empty">No songs here yet.</p>{/snippet}
     {#snippet row(t: Track, i: number)}
@@ -79,8 +79,10 @@
 
 <style>
   .table { border-top: 1px solid var(--sep); }
+  .table.counts { --plays: 72px; }
+  .table.removable { --rm: 22px; }
   .row {
-    display: grid; grid-template-columns: 28px 34px minmax(160px, 2fr) minmax(100px, 1.4fr) auto auto 24px 48px auto;
+    display: grid; grid-template-columns: 28px 34px minmax(160px, 2fr) minmax(100px, 1.4fr) var(--plays,) 78px 26px 48px var(--rm,);
     align-items: center; gap: 12px; height: 100%; padding: 0 8px; border-radius: var(--r);
   }
   .row:hover { background: var(--fill); }
@@ -88,13 +90,13 @@
   .row.sel { background: var(--fill-2); }
   .num { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; display: flex; justify-content: flex-end; }
   .txt { display: grid; min-width: 0; line-height: 17px; }
-  .plays { font-variant-numeric: tabular-nums; }
-  .rate { opacity: 0; transition: opacity 120ms; }
+  .plays { font-variant-numeric: tabular-nums; text-align: right; }
+  .rate { display: flex; justify-content: flex-end; opacity: 0; transition: opacity 120ms; }
   .row:hover .rate, .rate:focus-within { opacity: 1; }
   .watch { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--text-2); }
   .watch:hover, .heart:hover { background: var(--fill-2); color: var(--text); }
   .heart:focus-visible { opacity: 1; }
-  .heart { display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -6px; border-radius: var(--r-sm); color: var(--text-3); opacity: 0; }
+  .heart { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--text-3); opacity: 0; }
   .heart.loved { color: var(--accent); opacity: 1; }
   .row:hover .heart { opacity: 1; }
   .tm { text-align: right; font-variant-numeric: tabular-nums; }

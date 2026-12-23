@@ -46,7 +46,7 @@
     ] },
     { group: 'You', items: [
       { id: 'history', label: 'History', route: { name: 'recentPlayed' }, icon: 'ClockCounterClockwise' },
-      { id: 'top', label: 'Your Top', route: { name: 'top' }, icon: 'ChartBar' },
+      { id: 'top', label: 'Your Stats', route: { name: 'top' }, icon: 'ChartBar' },
       // appears once a word is saved from Learn mode
       { id: 'vocabulary', label: 'Vocabulary', route: { name: 'vocabulary' }, icon: 'Cards', when: () => vocab.items.length > 0 },
     ] },
