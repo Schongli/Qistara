@@ -99,6 +99,19 @@ option, optgroup { background-color: var(--bg-2); color: var(--text); }
 .icon-btn:hover { background: var(--fill); color: var(--text); }
 .icon-btn.on { color: var(--accent); }
 
+/* a round button whose song or video is still opening: a ring, only once it takes long enough to notice */
+.ring { position: relative; }
+.ring.loading::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--ring, var(--accent));
+  animation: ring 0.8s linear infinite, appear 0.2s 0.25s both;
+}
+@keyframes ring { to { rotate: 360deg; } }
+@keyframes appear { from { opacity: 0; } }
+
+/* the shape of what's coming, while it loads (Skeleton.svelte) */
+.skel { border-radius: var(--r-xs); background: var(--fill-2); animation: breathe 1.4s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: 0.45; } }
+
 .badge {
   display: inline-flex; align-items: center; gap: 3px; height: 16px; padding: 0 5px; border-radius: var(--r-xs);
   font-size: 10px; font-weight: 650; letter-spacing: 0.02em; color: var(--text-2); border: 1px solid var(--sep);
@@ -112,6 +125,8 @@ option, optgroup { background-color: var(--bg-2); color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
   .press:active { transform: none; }
+  .ring.loading::after { animation: appear 0.2s 0.25s both !important; border-color: color-mix(in srgb, var(--ring, var(--accent)) 55%, transparent); }
+  .skel { animation: none; }
 }
 
 /* Arabic (the Qur'an view, saved Arabic words): the Qur'anic font, kept in its own direction inside other text */

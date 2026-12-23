@@ -109,6 +109,15 @@ mod tests {
     }
 
     #[test]
+    fn removing_a_song_looks_its_plays_and_playlists_up() {
+        let (_d, c) = setup();
+        for sql in ["SELECT 1 FROM plays WHERE track_id = 1", "SELECT 1 FROM playlist_items WHERE track_id = 1", "SELECT 1 FROM playlist_items WHERE playlist_id = 1 ORDER BY pos"] {
+            let plan: String = c.query_row(&format!("EXPLAIN QUERY PLAN {sql}"), [], |r| r.get(3)).unwrap();
+            assert!(plan.starts_with("SEARCH"), "{sql}: {plan}");
+        }
+    }
+
+    #[test]
     fn kv_store_upserts() {
         let (_d, c) = setup();
         assert_eq!(db::kv_get(&c, "settings").unwrap(), None);

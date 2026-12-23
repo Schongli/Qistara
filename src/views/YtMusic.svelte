@@ -1,57 +1,60 @@
 <script lang="ts">
-  // YT Music: Home shelves to start from (yours when signed in), your Library, and search by songs, albums, artists
-  // or playlists.
+  // YT Music: Home shelves to start from (yours when signed in), the songs you saved, your Library, and search by
+  // songs, albums, artists or playlists.
   import Icon from '../components/Icon.svelte'
+  import Skeleton from '../components/Skeleton.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import RemoteGrid from '../components/RemoteGrid.svelte'
+  import YtmSearch from '../components/YtmSearch.svelte'
   import { nav } from '../lib/nav.svelte'
-  import { loadHome, loadLibrary, playItem, search, songTrack, ytm, type Filter, type Item, type Shelf } from '../lib/ytmusic.svelte'
+  import { loadHome, loadLibrary, moreHome, openItem, playItem, search, songTrack, view, ytm, type Filter, type Item, type Shelf } from '../lib/ytmusic.svelte'
   import { account } from '../lib/account.svelte'
+  import { warmUp } from '../lib/player.svelte'
+  import { queue, type Kept } from '../lib/queue.svelte'
+  import { revive, videoId } from '../lib/youtube.svelte'
+  import { saved } from '../lib/ytsaved.svelte'
+  import { seen } from '../lib/touch'
+  import type { Track } from '../lib/library.svelte'
 
   const FILTERS: [Filter, string][] = [['', 'All'], ['songs', 'Songs'], ['albums', 'Albums'], ['artists', 'Artists'], ['playlists', 'Playlists']]
-  // the search stays put across Back and Forward (module state outlives the view)
-  let q = $state(last.q)
-  let filter = $state<Filter>(last.filter)
-  let found = $state<Shelf[] | null>(last.found)
   let busy = $state(false)
   let err = $state('')
-  // Home or your Library (signed in); a search shows its results instead
-  let view = $state<'home' | 'library'>(last.view)
+  // the Library needs a sign-in; a search shows its results instead of any tab
+  const tab = $derived(view.tab === 'library' && !account.info ? 'home' : view.tab)
   $effect(() => {
-    last.view = view
-    if (view === 'library' && account.info) loadLibrary()
+    if (tab === 'library') loadLibrary()
   })
 
   loadHome()
+  warmUp()
+  if (view.q.trim() && !view.found) void run()
 
   async function run() {
-    const query = q.trim()
-    last.q = q
-    last.filter = filter
-    if (!query) return void (found = last.found = null)
+    const query = view.q.trim()
+    if (!query) return void (view.found = null)
+    const filter = view.filter
     busy = true
     err = ''
     try {
-      found = last.found = await search(query, filter)
+      const found = await search(query, filter)
+      // a newer search may already be on its way
+      if (query === view.q.trim() && filter === view.filter) view.found = found
     } catch (e) {
       err = String(e)
     } finally {
       busy = false
     }
   }
-  const pick = (f: Filter) => ((filter = f), q.trim() && run())
+  const pick = (f: Filter) => ((view.filter = f), view.q.trim() && run())
+  const show = (t: typeof view.tab) => Object.assign(view, { tab: t, q: '', found: null })
 
-  export function open(i: Item) {
-    if (i.kind === 'song') return playItem(i)
-    nav.go(i.kind === 'album' ? { name: 'ytmAlbum', id: i.id } : i.kind === 'artist' ? { name: 'ytmArtist', id: i.id } : { name: 'ytmPlaylist', id: i.id })
-  }
-  const library = $derived(view === 'library' && !!account.info && !found)
-  const shelves = $derived(found ?? (library ? (ytm.library ?? []) : (ytm.home ?? [])))
+  const tracks = (k: Kept[]) => k.map(revive).filter((t): t is Track => !!t)
+  const mine = $derived(tab === 'saved' && !view.found ? tracks(saved.songs) : [])
+  const card = (t: Track): Item => ({ kind: 'song', id: videoId(t)!, title: t.title, subtitle: t.artist, artists: [{ name: t.artist, id: null }], album: { name: t.album, id: null }, duration: t.duration, thumb: t.art })
+  const again = $derived(tab === 'home' && !view.found ? tracks(saved.heard).slice(0, 20).map(card) : [])
+
+  const shelves = $derived(view.found ?? (tab === 'library' ? ytm.library : tab === 'home' ? ytm.home : null) ?? [])
   const songs = (s: Shelf) => s.items.every((i) => i.kind === 'song')
-</script>
-
-<script module lang="ts">
-  const last = { q: '', filter: '' as Filter, found: null as Shelf[] | null, view: 'home' as 'home' | 'library' }
 </script>
 
 <div class="head">
@@ -61,44 +64,68 @@
   </button>
 </div>
 
-{#if account.info}
-  <div class="views" role="tablist" aria-label="YT Music">
-    <button class="view press" role="tab" aria-selected={view === 'home' || !!found} class:on={view === 'home' && !found} onclick={() => ((view = 'home'), (q = ''), run())}>Home</button>
-    <button class="view press" role="tab" aria-selected={library} class:on={library} onclick={() => ((view = 'library'), (q = ''), run())}>Library</button>
-  </div>
-{/if}
-
-<form class="search" onsubmit={(e) => (e.preventDefault(), run())}>
-  <Icon name="MagnifyingGlass" size={15} />
-  <input bind:value={q} type="search" placeholder="Songs, albums, artists, playlists" aria-label="Search YT Music" spellcheck="false" />
-  {#if busy}<span class="t-sub">Searching…</span>{/if}
-</form>
-<div class="chips" role="radiogroup" aria-label="Show">
-  {#each FILTERS as [f, label] (f)}
-    <button class="chip press" role="radio" aria-checked={filter === f} class:on={filter === f} onclick={() => pick(f)}>{label}</button>
+<div class="views" role="tablist" aria-label="YT Music">
+  {#each [['home', 'Home'], ['saved', 'Saved'], ...(account.info ? [['library', 'Library']] : [])] as [id, label] (id)}
+    {@const on = tab === id && !view.found}
+    <button class="view press" role="tab" aria-selected={on} class:on onclick={() => show(id as typeof view.tab)}>{label}</button>
   {/each}
 </div>
 
-{#if err || (!found && !library && ytm.error) || (library && ytm.libraryError)}
-  <p class="err">{err || (library ? ytm.libraryError : ytm.error)}</p>
-{:else if !found && !library && ytm.loading}
-  <p class="t-sub">Loading YT Music…</p>
-{:else if library && !ytm.library}
-  <p class="t-sub">Loading your library…</p>
-{:else if found && !found.length}
-  <p class="t-sub">Nothing found for “{q.trim()}”.</p>
+<YtmSearch bind:q={view.q} {busy} onsearch={run} onpick={openItem} />
+<div class="chips" role="radiogroup" aria-label="Show">
+  {#each FILTERS as [f, label] (f)}
+    <button class="chip press" role="radio" aria-checked={view.filter === f} class:on={view.filter === f} onclick={() => pick(f)}>{label}</button>
+  {/each}
+</div>
+
+{#if again.length}
+  <section>
+    <h2 class="t-h2">Listen again</h2>
+    <RemoteGrid items={again} row onopen={openItem} onplay={(i) => playItem(i)} />
+  </section>
+{/if}
+{#if tab === 'saved' && !view.found}
+  {#if mine.length}
+    <div class="acts">
+      <button class="btn primary press" onclick={() => queue.play(mine)}><Icon name="Play" size={14} weight="fill" />Play</button>
+      <button class="btn press" onclick={() => queue.play(mine, Math.floor(Math.random() * mine.length), true)}><Icon name="Shuffle" size={14} />Shuffle</button>
+    </div>
+    <section><TrackTable tracks={mine} remote /></section>
+  {:else}
+    <p class="t-sub">Songs you save stay here, without an account. Press the heart beside a YouTube song, or Ctrl+L while it plays.</p>
+  {/if}
 {/if}
 
-{#each shelves as s, n (n + s.title)}
-  <section>
-    <h2 class="t-h2">{s.title}</h2>
-    {#if songs(s)}
-      <TrackTable tracks={s.items.slice(0, found ? 50 : 12).map(songTrack)} remote />
-    {:else}
-      <RemoteGrid items={s.items} row={!found || s.items.length > 6} onopen={open} onplay={(i) => playItem(i)} />
-    {/if}
-  </section>
-{/each}
+{#if err}
+  <p class="err">{err} <button class="link" onclick={run}>Try again</button></p>
+{:else if !view.found && tab === 'home' && ytm.error}
+  <p class="err">{ytm.error} <button class="link" onclick={() => loadHome(true)}>Try again</button></p>
+{:else if !view.found && tab === 'library' && ytm.libraryError}
+  <p class="err">{ytm.libraryError} <button class="link" onclick={() => loadLibrary(true)}>Try again</button></p>
+{:else if busy && !view.found}
+  <Skeleton rows={8} label="Searching" />
+{:else if !view.found && ((tab === 'home' && !ytm.home) || (tab === 'library' && !ytm.library))}
+  <Skeleton cards={8} label="Loading YT Music" />
+  <Skeleton cards={8} label="Loading YT Music" />
+{:else if view.found && !view.found.length}
+  <p class="t-sub">Nothing found for “{view.q.trim()}”.</p>
+{/if}
+
+<div class:stale={busy}>
+  {#each shelves as s, n (n + s.title)}
+    <section>
+      <h2 class="t-h2">{s.title}</h2>
+      {#if songs(s)}
+        <TrackTable tracks={s.items.slice(0, view.found ? 50 : 12).map(songTrack)} remote />
+      {:else}
+        <RemoteGrid items={s.items} row={!view.found || s.items.length > 6} onopen={openItem} onplay={(i) => playItem(i)} />
+      {/if}
+    </section>
+  {/each}
+</div>
+{#if ytm.more && ytm.home && !view.found && tab === 'home'}
+  {#key ytm.more}<div use:seen={moreHome}><Skeleton cards={8} label="Loading more" /></div>{/key}
+{/if}
 <p class="t-sub note">
   {#if account.info}From YouTube Music, signed in as {account.info.name}.{:else}From YouTube Music, without signing in: <button class="link" onclick={() => nav.root({ name: 'providers' })}>sign in</button> for your Home and Library.{/if}
   Songs stream straight from YouTube through Qistara’s streaming engine.
@@ -107,9 +134,6 @@
 <style>
   .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
   h1 { margin: 0; }
-  .search { display: flex; align-items: center; gap: 8px; max-width: 560px; height: 38px; padding: 0 12px; border-radius: var(--r-lg); background: var(--fill); color: var(--text-2); }
-  .search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
-  .search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; outline: none; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 22px; }
   .chip { height: 28px; padding: 0 12px; border-radius: 14px; background: var(--fill); font-weight: 600; font-size: 12.5px; }
   .chip.on { background: var(--accent); color: var(--on-accent); }
@@ -117,6 +141,9 @@
   section h2 { margin: 0 0 12px; }
   .err { color: var(--signal-veil); }
   .note { margin-top: 10px; }
+  .acts { display: flex; gap: 8px; margin-bottom: 14px; }
+  /* the old results stay, dimmed, while a new search is on its way */
+  .stale { opacity: 0.5; transition: opacity 160ms; }
   .views { display: flex; gap: 4px; margin-bottom: 14px; }
   .view { height: 30px; padding: 0 14px; border-radius: 15px; font-weight: 600; font-size: 13px; color: var(--text-2); }
   .view:hover { color: var(--text); background: var(--fill); }

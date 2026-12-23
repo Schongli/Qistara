@@ -26,8 +26,8 @@ const defaults = {
   discord: false, discordLocalArt: false,
   // YouTube sign-in: '' guest, 'account' (signed in in Qistara's window, account.svelte.ts), 'firefox' (its
   // cookies), or the path of a cookies.txt file. ytQuality 'premium': signed-in songs through yt-dlp, for
-  // Premium's 256 kbps audio (they start a little later)
-  ytCookies: '', ytQuality: 'standard' as 'standard' | 'premium',
+  // Premium's 256 kbps audio (they start a little later). ytVideo: the tallest picture YouTube videos play in
+  ytCookies: '', ytQuality: 'standard' as 'standard' | 'premium', ytVideo: 1080 as 480 | 720 | 1080 | 1440 | 2160,
   // Downloads: the folder ('' = Music/Qistara Downloads), video or audio and the quality of each, and whether
   // new downloads join the library
   downloadFolder: '', downloadKind: 'audio' as 'audio' | 'video', downloadVideo: '1080' as VideoQ, downloadAudio: 'original' as AudioQ,

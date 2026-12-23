@@ -8,12 +8,14 @@
 use crate::account::Signed;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 use tauri::AppHandle;
+use tauri_plugin_http::reqwest::Client;
 
 const BASE: &str = "https://music.youtube.com/youtubei/v1/";
 /// The web client's version this was written against; YouTube accepts older ones for a long time.
-const CLIENT_VERSION: &str = "1.20251110.01.00";
+const CLIENT_VERSION: &str = "1.20260707.12.00";
 
 /// Search filters, as YT Music's own chips send them (fixed values).
 const FILTERS: [(&str, &str); 4] = [
@@ -62,6 +64,23 @@ pub struct Page {
     tracks: Vec<Item>,
     /// everything else (an artist's albums, singles, similar artists…)
     shelves: Vec<Shelf>,
+    /// a long playlist comes a hundred songs at a time: what to ask ytm_more for the rest with
+    more: Option<String>,
+}
+
+/// What ytm_more brings: more of a playlist's songs or more shelves, and the token for what follows.
+#[derive(Serialize, Debug, PartialEq, Default)]
+pub struct More {
+    tracks: Vec<Item>,
+    shelves: Vec<Shelf>,
+    more: Option<String>,
+}
+
+/// What YT Music suggests while you type: searches, and songs, albums or artists to go to at once.
+#[derive(Serialize, Debug, PartialEq, Default)]
+pub struct Suggestions {
+    searches: Vec<String>,
+    items: Vec<Item>,
 }
 
 // ---- ids: checked before they reach a request ----
@@ -86,12 +105,12 @@ pub fn valid_playlist(id: &str) -> bool {
 
 // ---- reading replies ----
 
-fn text(runs: &Value) -> String {
+pub fn text(runs: &Value) -> String {
     runs["runs"].as_array().map(|r| r.iter().filter_map(|x| x["text"].as_str()).collect::<String>()).unwrap_or_default().trim().to_string()
 }
 
 /// "3:45" or "1:02:03" → seconds.
-fn seconds(s: &str) -> Option<f64> {
+pub fn seconds(s: &str) -> Option<f64> {
     let parts: Vec<&str> = s.trim().split(':').collect();
     if !(2..=3).contains(&parts.len()) || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()) || p.len() > 3) {
         return None;
@@ -121,7 +140,7 @@ fn thumb(v: &Value) -> Option<String> {
 }
 
 /// The first value under `key` anywhere inside `v` (depth-first).
-fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+pub fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     match v {
         Value::Object(m) => m.get(key).or_else(|| m.values().find_map(|x| find(x, key))),
         Value::Array(a) => a.iter().find_map(|x| find(x, key)),
@@ -314,6 +333,7 @@ pub fn parse_page(v: &Value) -> Page {
             page.shelves.push(shelf);
         }
     }
+    page.more = find(v, "musicPlaylistShelfRenderer").and_then(token);
     // album tracks carry neither the artist nor the art: they're the album's
     for t in &mut page.tracks {
         if t.artists.is_empty() {
@@ -324,6 +344,35 @@ pub fn parse_page(v: &Value) -> Page {
         }
     }
     page
+}
+
+/// The token YouTube hands out for what comes next. It goes back to YouTube in a request's body, as it came.
+fn token(v: &Value) -> Option<String> {
+    let t = find(v, "nextContinuationData").map(|c| &c["continuation"]).or_else(|| find(find(v, "continuationItemRenderer")?, "token"))?.as_str()?;
+    valid_token(t).then(|| t.to_string())
+}
+
+fn valid_token(t: &str) -> bool {
+    (1..=8192).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_%=.".contains(&b))
+}
+
+pub fn parse_more(v: &Value) -> More {
+    let rows = find(v, "continuationItems").or_else(|| find(v, "musicPlaylistShelfContinuation").map(|s| &s["contents"]));
+    let tracks = rows.map(items_of).unwrap_or_default();
+    More { shelves: if tracks.is_empty() { parse_shelves(v) } else { vec![] }, tracks, more: token(v) }
+}
+
+pub fn parse_suggestions(v: &Value) -> Suggestions {
+    let rows = v["contents"].as_array().into_iter().flatten().filter_map(|s| s["searchSuggestionsSectionRenderer"]["contents"].as_array()).flatten();
+    let mut out = Suggestions::default();
+    for r in rows {
+        if let Some(i) = r.get("musicResponsiveListItemRenderer").and_then(list_item) {
+            out.items.push(i);
+        } else if let Some(q) = find(r, "searchEndpoint").and_then(|e| e["query"].as_str()) {
+            out.searches.push(q.to_string());
+        }
+    }
+    out
 }
 
 pub fn parse_radio(v: &Value) -> Vec<Item> {
@@ -343,16 +392,20 @@ async fn call(endpoint: &str, hl: &str, extra: Value) -> Result<Value, String> {
 
 const ORIGIN: &str = "https://music.youtube.com";
 
+/// One client for the whole run, so a page or a search reuses the open connection instead of making a new one.
+pub fn http() -> &'static Client {
+    static HTTP: OnceLock<Client> = OnceLock::new();
+    HTTP.get_or_init(|| Client::builder().user_agent(crate::UA).timeout(Duration::from_secs(15)).build().unwrap_or_default())
+}
+
 /// An InnerTube request, as a guest or (signed in, account.rs) with the account's cookies and the SAPISIDHASH
 /// YouTube's web player sends: those go to music.youtube.com's own API only.
 async fn call_as(account: Option<&Signed>, endpoint: &str, hl: &str, extra: Value) -> Result<Value, String> {
-    use tauri_plugin_http::reqwest::Client;
     let mut body = json!({ "context": { "client": { "clientName": "WEB_REMIX", "clientVersion": CLIENT_VERSION, "hl": language(hl) } } });
     if let (Some(b), Some(e)) = (body.as_object_mut(), extra.as_object()) {
         b.extend(e.clone());
     }
-    let client = Client::builder().user_agent(crate::UA).timeout(std::time::Duration::from_secs(15)).build().map_err(|e| e.to_string())?;
-    let mut req = client
+    let mut req = http()
         .post(format!("{BASE}{endpoint}?prettyPrint=false"))
         .header("Content-Type", "application/json")
         .header("Origin", ORIGIN);
@@ -385,8 +438,28 @@ pub async fn account_info(a: &Signed) -> Result<crate::account::Info, String> {
 }
 
 #[tauri::command]
-pub async fn ytm_home(app: AppHandle, hl: String) -> Result<Vec<Shelf>, String> {
-    Ok(parse_shelves(&call_as(me(&app).as_deref(), "browse", &hl, json!({ "browseId": "FEmusic_home" })).await?))
+pub async fn ytm_home(app: AppHandle, hl: String) -> Result<More, String> {
+    let v = call_as(me(&app).as_deref(), "browse", &hl, json!({ "browseId": "FEmusic_home" })).await?;
+    Ok(More { tracks: vec![], shelves: parse_shelves(&v), more: token(&v) })
+}
+
+/// The next songs of a long playlist, or the next shelves of Home.
+#[tauri::command]
+pub async fn ytm_more(app: AppHandle, more: String, hl: String) -> Result<More, String> {
+    if !valid_token(&more) {
+        return Err("bad continuation".into());
+    }
+    Ok(parse_more(&call_as(me(&app).as_deref(), "browse", &hl, json!({ "continuation": more })).await?))
+}
+
+/// Suggestions while you type in YT Music's search. Always asked as a guest.
+#[tauri::command]
+pub async fn ytm_suggest(query: String, hl: String) -> Result<Suggestions, String> {
+    let q: String = query.chars().filter(|c| !c.is_control()).take(200).collect();
+    if q.trim().is_empty() {
+        return Ok(Suggestions::default());
+    }
+    Ok(parse_suggestions(&call("music/get_search_suggestions", &hl, json!({ "input": q })).await?))
 }
 
 #[tauri::command]
@@ -606,6 +679,32 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_long_playlist_page_by_page() {
+        let f = fixture("playlist_more.json");
+        let first = parse_page(&f["first"]);
+        assert_eq!(first.tracks.len(), 1);
+        assert!(first.more.as_deref().is_some_and(|t| t.starts_with("4qmFsg")));
+        let next = parse_more(&f["next"]);
+        assert_eq!((next.tracks.len(), next.shelves.len(), next.more), (2, 0, None));
+        assert!(next.tracks.iter().all(|t| t.kind == "song" && !t.title.is_empty() && t.duration.is_some()));
+        // Home's next shelves come wrapped another way
+        let home = json!({ "continuationContents": fixture("home.json"), "continuations": [{ "nextContinuationData": { "continuation": "4qmFsgKhAR%3D" } }] });
+        let more = parse_more(&home);
+        assert_eq!((more.tracks.len(), more.shelves.len(), more.more.as_deref()), (0, 2, Some("4qmFsgKhAR%3D")));
+        for bad in ["", "a b", "x\"y", &"a".repeat(9000)] {
+            assert!(!valid_token(bad));
+        }
+    }
+
+    #[test]
+    fn reads_suggestions_and_things_to_go_to() {
+        let s = parse_suggestions(&fixture("suggest.json"));
+        assert_eq!(s.searches, ["tame impala", "tame impala loser", "tame impala dracula"]);
+        assert_eq!(s.items.len(), 3);
+        assert!(s.items.iter().any(|i| i.kind == "artist") && s.items.iter().any(|i| i.kind == "song"), "{:?}", s.items);
+    }
+
+    #[test]
     fn reads_an_artist_page() {
         let p = parse_page(&fixture("artist.json"));
         assert_eq!(p.title, "Rick Astley");
@@ -622,7 +721,7 @@ mod tests {
 
     #[test]
     fn fuzz_odd_replies_never_panic() {
-        let all = ["home.json", "search.json", "album.json", "artist.json", "radio.json"].map(fixture);
+        let all = ["home.json", "search.json", "album.json", "artist.json", "radio.json", "suggest.json", "playlist_more.json"].map(fixture);
         let mut x = 0x1234_5678u32;
         for _ in 0..400 {
             for f in &all {
@@ -646,7 +745,7 @@ mod tests {
                     }
                 }
                 walk(&mut v, &mut x);
-                let _ = (parse_shelves(&v), parse_page(&v), parse_radio(&v));
+                let _ = (parse_shelves(&v), parse_page(&v), parse_radio(&v), parse_more(&v), parse_suggestions(&v), crate::ytweb::videos(&v));
             }
         }
     }

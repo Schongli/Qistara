@@ -2,6 +2,8 @@
   // The bar over the library: back and forward, and search. The window's caption buttons live in App.
   import Icon from './Icon.svelte'
   import { nav, ui } from '../lib/nav.svelte'
+  import { isYouTubeLink } from '../lib/videolink'
+  import { openLink } from '../lib/youtube.svelte'
 
   // caps: leave room for the caption buttons when nothing is docked to the right
   let { caps = true }: { caps?: boolean } = $props()
@@ -9,6 +11,19 @@
   $effect(() => {
     if (ui.search) input.focus()
   })
+
+  function key(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      nav.query = ''
+      input.blur()
+      if (nav.route.name === 'search') nav.back()
+    } else if (e.key === 'Enter' && isYouTubeLink(nav.query)) {
+      const url = nav.query
+      nav.query = ''
+      input.blur()
+      void openLink(url)
+    }
+  }
 </script>
 
 <header class="bar" class:caps data-tauri-drag-region>
@@ -22,11 +37,11 @@
     <input
       bind:this={input}
       bind:value={nav.query}
-      placeholder="Search your library"
+      placeholder="Search your library, or paste a YouTube link"
       aria-label="Search"
       spellcheck="false"
       oninput={() => nav.route.name !== 'search' && nav.go({ name: 'search' })}
-      onkeydown={(e) => e.key === 'Escape' && ((nav.query = ''), input.blur(), nav.route.name === 'search' && nav.back())}
+      onkeydown={key}
     />
     <kbd>Ctrl F</kbd>
   </label>

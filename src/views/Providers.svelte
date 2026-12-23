@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { KEY_STORE, OS } from '../lib/os'
+  import { KEY_STORE, OS, SHOWS_VIDEO } from '../lib/os'
   // Where music comes from: your folders, YouTube, your own server, and the services whose playlists can be
   // imported. Each one signs in or out here.
   import { open } from '@tauri-apps/plugin-dialog'
@@ -100,6 +100,14 @@
             <option value="premium">Premium 256 kbps when signed in: through yt-dlp</option>
           </select>
         </label>
+        {#if SHOWS_VIDEO}
+          <label class="quality">
+            <span>Video quality</span>
+            <select bind:value={settings.ytVideo}>
+              {#each [480, 720, 1080, 1440, 2160] as h (h)}<option value={h}>Up to {h === 2160 ? '4K' : `${h}p`}</option>{/each}
+            </select>
+          </label>
+        {/if}
         <details class="other" open={!!settings.ytCookies && settings.ytCookies !== 'account'}>
           <summary>Other ways to sign in</summary>
           <p class="t-sub">yt-dlp can also read a sign-in from your browser’s cookies on this computer; your password never leaves the browser.{#if OS === 'windows'} Chrome and Edge lock their cookies to themselves on Windows, so use Firefox or a cookies.txt export.{/if}</p>

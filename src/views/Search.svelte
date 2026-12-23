@@ -8,13 +8,22 @@
   import { queue } from '../lib/queue.svelte'
   import { openMenu, trackMenu } from '../lib/menu.svelte'
   import { time } from '../lib/format'
+  import Icon from '../components/Icon.svelte'
+  import { isYouTubeLink } from '../lib/videolink'
+  import { openLink } from '../lib/youtube.svelte'
+  import { openSearch } from '../lib/ytmusic.svelte'
 
   const r = $derived(search(nav.query))
+  const q = $derived(nav.query.trim())
   const empty = $derived(!r.songs.length && !r.albums.length && !r.artists.length && !r.videos.length)
 </script>
 
-{#if !nav.query.trim()}
-  <p class="t-sub">Search your songs, albums, artists and videos.</p>
+{#if !q}
+  <p class="t-sub">Search your songs, albums, artists and videos, or paste a YouTube link.</p>
+{:else if isYouTubeLink(q)}
+  <h1 class="t-title">YouTube link</h1>
+  <p class="t-sub">Press Enter to open it.</p>
+  <button class="btn primary press" onclick={() => openLink(q)}><Icon name="YoutubeLogo" size={15} />Open Link</button>
 {:else if empty}
   <h1 class="t-title">No results</h1>
   <p class="t-sub">Nothing in your library matches “{nav.query}”.</p>
@@ -50,6 +59,10 @@
     <div class="vids"><Videos videos={r.videos} title="Videos" /></div>
   {/if}
 {/if}
+{#if q && !isYouTubeLink(q)}
+  <!-- asked only when pressed: searching your library stays on this computer -->
+  <button class="btn press online" onclick={() => openSearch(q)}><Icon name="MusicNotes" size={15} />Search YT Music for “{q}”</button>
+{/if}
 
 <style>
   h2 { margin: 28px 0 14px; }
@@ -62,4 +75,5 @@
   .song:hover { background: var(--fill); }
   .txt { flex: 1; min-width: 0; display: grid; }
   .vids { margin-top: 28px; }
+  .online { margin-top: 28px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

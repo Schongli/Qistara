@@ -177,31 +177,42 @@ export async function startMpv() {
   }
 }
 
-/** The one video format a YouTube video plays in, with its sound (mpv.rs VIDEO_FORMAT allows only this). */
+/** The one format a YouTube video plays in through mpv's hook, with its sound (mpv.rs VIDEO_FORMAT allows only this). */
 export const VIDEO_FORMAT = 'bestvideo[height<=?1080]+bestaudio/best[height<=?1080]'
 
-/** YouTube songs play from the streaming engine's loopback server (ytstream.rs). A song it couldn't open plays
- *  through mpv's ytdl hook instead (youtube.svelte.ts); `cookies` is the sign-in its yt-dlp uses, and `premium`
- *  asks for Premium quality through yt-dlp when signed in (youtube.svelte.ts keeps both current). */
-export const engine = { cookies: null as unknown, premium: false, viaHook: new Set<string>() }
+type Playable = { path: string; kind: 'audio' | 'video' }
 
-/** What mpv opens for a track: the engine's address for a YouTube song, else the track's own path. */
-async function source(t: { path: string; kind: 'audio' | 'video' }) {
-  const id = t.kind === 'audio' && !engine.viaHook.has(t.path) ? youtubeSongId(t.path) : null
-  if (!id) return t.path
-  return invoke<string>('ytstream_url', { id, cookies: engine.cookies, premium: engine.premium }).catch((e) => (console.warn('streaming engine:', e), t.path))
+/** YouTube songs and videos play from the streaming engine's loopback server (ytstream.rs). One it couldn't open plays
+ *  through mpv's ytdl hook instead (youtube.svelte.ts). `want` is what the engine is asked with, kept current by
+ *  youtube.svelte.ts: `cookies` is the sign-in its yt-dlp uses, `premium` asks for Premium sound through yt-dlp when
+ *  signed in, and `height` is the tallest picture. */
+export const engine = { want: { cookies: null as unknown, premium: false, height: 1080 }, viaHook: new Set<string>() }
+
+/** What the engine serves for a YouTube track: a video's picture (mpv.rs adds its sound), or the sound alone. */
+function streamed(t: Playable | null | undefined) {
+  const id = t && !engine.viaHook.has(t.path) ? youtubeSongId(t.path) : null
+  return id && t ? { id, picture: t.kind === 'video' && SHOWS_VIDEO } : null
+}
+
+/** What mpv opens for a track: the engine's address for a YouTube song or video, else the track's own path. */
+async function source(t: Playable) {
+  const s = streamed(t)
+  if (!s) return t.path
+  return invoke<string>('ytstream_url', { ...s, want: engine.want }).catch((e) => (console.warn('streaming engine:', e), t.path))
 }
 
 /** Looks the next YouTube songs up and fetches their start, so they play at once. */
-export function warm(tracks: ({ path: string; kind: 'audio' | 'video' } | null | undefined)[]) {
-  const ids = tracks.flatMap((t) => (t && t.kind === 'audio' && !engine.viaHook.has(t.path) && youtubeSongId(t.path)) || [])
-  if (ids.length) invoke('ytstream_warm', { ids, cookies: engine.cookies, premium: engine.premium }).catch(() => {})
+export function warm(tracks: (Playable | null | undefined)[]) {
+  const soon = tracks.flatMap((t) => streamed(t) ?? [])
+  if (soon.length) invoke('ytstream_warm', { soon, want: engine.want }).catch(() => {})
 }
+/** Opens the connection to YouTube ahead of the first song (the YouTube pages call this as they open). */
+export const warmUp = () => void invoke('ytstream_warm', { soon: [], want: engine.want }).catch(() => {})
 
 let resting = 0
 /** Spread onto a row or card that plays a YouTube song: resting the pointer on it, or pressing it, fetches the
  *  song's start so a click plays at once. `{...warmOnHover(() => track)}` */
-export const warmOnHover = (track: () => { path: string; kind: 'audio' | 'video' } | null) => ({
+export const warmOnHover = (track: () => Playable | null) => ({
   onpointerenter: (e: PointerEvent) => {
     clearTimeout(resting)
     if (e.pointerType === 'mouse') resting = window.setTimeout(() => warm([track()]), 150)
@@ -211,15 +222,22 @@ export const warmOnHover = (track: () => { path: string; kind: 'audio' | 'video'
 })
 
 /**
- * Loads a track with what it needs for this file only: a start time, and for a YouTube video (youtube.svelte.ts
- * watchTrack) the video format; YouTube songs come from the streaming engine.
+ * Loads a track with what it needs for this file only: a start time, and for a YouTube video played through mpv's hook
+ * the video format. YouTube otherwise comes from the streaming engine.
  */
-export async function loadTrack(t: { path: string; kind: 'audio' | 'video' }, mode: 'replace' | 'append', start?: number) {
-  const opts = [start !== undefined && `start=${Math.max(0, start)}`, t.kind === 'video' && t.path.startsWith('ytdl://') && `ytdl-format=${VIDEO_FORMAT}`]
-    .filter(Boolean)
-    .join(',')
-  const path = await source(t)
-  await (opts ? cmd('loadfile', path, mode, -1, opts) : cmd('loadfile', path, mode))
+export async function loadTrack(t: Playable, mode: 'replace' | 'append', start?: number) {
+  // the click shows at once: mpv says it started only after it has let go of the song before
+  if (mode === 'replace') mpv.loading = true
+  try {
+    const path = await source(t)
+    const opts = [start !== undefined && `start=${Math.max(0, start)}`, t.kind === 'video' && path.startsWith('ytdl://') && `ytdl-format=${VIDEO_FORMAT}`]
+      .filter(Boolean)
+      .join(',')
+    await (opts ? cmd('loadfile', path, mode, -1, opts) : cmd('loadfile', path, mode))
+  } catch (e) {
+    if (mode === 'replace') mpv.loading = false
+    throw e
+  }
 }
 
 export async function load(path: string, mode: 'replace' | 'append' | 'append-play' = 'replace') {
@@ -230,8 +248,21 @@ export async function load(path: string, mode: 'replace' | 'append' | 'append-pl
 /** A listening session's guest follows the host: buttons, keys and lyric taps leave playback alone while it does
  *  (session.svelte.ts moves mpv itself). */
 export const lock = $state({ following: false })
-export const togglePause = () => (lock.following ? Promise.resolve() : set('pause', !mpv.pause))
-export const seek = (t: number) => (lock.following ? Promise.resolve() : cmd('seek', t, 'absolute'))
+/** Play, pressed with nothing open in mpv (a song that couldn't be opened, or a YouTube song kept from last time) or at
+ *  the queue's end: queue.svelte.ts opens the current song, from `at`, where unpausing would do nothing. */
+export const restart = { at: 0, run: null as null | (() => unknown) }
+/** Whether the play buttons show Pause: nothing open in mpv (a song that couldn't be opened) isn't playing. */
+export const playing = () => !mpv.pause && (!mpv.idle || mpv.loading)
+export async function togglePause() {
+  if (lock.following) return
+  if (restart.run && !mpv.loading && (mpv.idle || (mpv.pause && mpv.eof))) return void (await restart.run())
+  await set('pause', !mpv.pause)
+}
+export async function seek(t: number) {
+  if (lock.following) return
+  if (mpv.idle) mpv.time = restart.at = t
+  else await cmd('seek', t, 'absolute')
+}
 export const stop = () => cmd('stop')
 // a new command or property must also be allowed in mpv.rs
 export const set = (name: string, value: string | number | boolean) => invoke<void>('mpv_set', { name, value })

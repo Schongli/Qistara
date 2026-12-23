@@ -107,12 +107,18 @@ pub fn endpoint(call: &Call) -> Result<Endpoint, String> {
     })
 }
 
-fn client() -> Result<tauri_plugin_http::reqwest::Client, String> {
-    tauri_plugin_http::reqwest::Client::builder()
-        .user_agent(crate::UA)
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())
+/// One client for the whole run: covers and pages come over a connection that's already open.
+fn client() -> &'static tauri_plugin_http::reqwest::Client {
+    static CLIENT: std::sync::OnceLock<tauri_plugin_http::reqwest::Client> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(|| {
+        let b = tauri_plugin_http::reqwest::Client::builder().user_agent(crate::UA).timeout(std::time::Duration::from_secs(20));
+        b.build().expect("a plain HTTP client")
+    })
+}
+
+/// What went wrong, without the address: it carries the sign-in (user, token and salt).
+fn plain(e: tauri_plugin_http::reqwest::Error) -> String {
+    e.without_url().to_string()
 }
 
 /// The `subsonic-response` body, or the server's own error message.
@@ -127,9 +133,9 @@ pub fn unwrap(j: serde_json::Value) -> Result<serde_json::Value, String> {
 
 async fn get(c: &Creds, endpoint: &str, params: &[(&str, String)]) -> Result<serde_json::Value, String> {
     let u = signed(c, endpoint, params, &salt()?)?;
-    let r = client()?.get(u).send().await.map_err(|e| format!("Can't reach the server: {e}"))?;
+    let r = client().get(u).send().await.map_err(|e| format!("Can't reach the server: {}", plain(e)))?;
     let status = r.status();
-    let body = r.text().await.map_err(|e| e.to_string())?;
+    let body = r.text().await.map_err(plain)?;
     if !status.is_success() {
         return Err(format!("The server answered {}.", status.as_u16()));
     }
@@ -231,11 +237,11 @@ pub async fn subsonic_cover(lib: State<'_, Lib>, id: String) -> Result<Option<St
         return Err("bad id".into());
     }
     let u = signed(&creds()?, "getCoverArt", &[("id", id), ("size", "600".into())], &salt()?)?;
-    let r = client()?.get(u).send().await.map_err(|e| e.to_string())?;
+    let r = client().get(u).send().await.map_err(plain)?;
     if !r.status().is_success() {
         return Ok(None);
     }
-    let bytes = r.bytes().await.map_err(|e| e.to_string())?;
+    let bytes = r.bytes().await.map_err(plain)?;
     if bytes.len() > 20 * 1024 * 1024 {
         return Ok(None);
     }
@@ -266,6 +272,15 @@ mod tests {
             assert!(lrc.is_empty() || lrc.lines().count() == entries || doc[0]["synced"] != true && doc[1]["line"].is_null(), "{lrc:?}");
             assert!(!lrc.contains("\n[00:01.00]y"), "{lrc:?}");
         }
+    }
+
+    #[test]
+    fn errors_never_show_the_sign_in() {
+        // a port nothing listens on
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let c = Creds { server: format!("http://127.0.0.1:{port}"), user: "someone".into(), password: "sesame".into() };
+        let e = tauri::async_runtime::block_on(get(&c, "ping", &[])).unwrap_err();
+        assert!(e.starts_with("Can't reach the server") && !e.contains("someone") && !e.contains("t="), "{e}");
     }
 
     #[test]

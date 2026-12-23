@@ -73,9 +73,8 @@ pub fn local(path: &Path) -> Option<Found> {
     embedded.filter(|t| !t.trim().is_empty()).map(|text| Found { kind: "lrc", text, source: "embedded" })
 }
 
-/// A cached result: Some("") records that the source had none.
-/// shortcut: cached results never expire; delete the lyrics folder to look again
-/// A stored answer. "None found" is only trusted for a day: sources add lyrics, and lookups get better.
+/// A stored answer; Some("") records that the source had none. That is only trusted for a day: sources add
+/// lyrics, and lookups get better.
 pub fn cached(key: &str, source: &str, cache: &Path) -> Option<String> {
     let f = cache_file(key, source, cache);
     let text = std::fs::read_to_string(&f).ok()?;

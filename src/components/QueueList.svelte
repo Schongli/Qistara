@@ -7,7 +7,8 @@
   import { mpv } from '../lib/player.svelte'
   import { openMenu, trackMenu } from '../lib/menu.svelte'
   import VirtualList from './VirtualList.svelte'
-  import type { Track } from '../lib/library.svelte'
+  import { createPlaylist, type Track } from '../lib/library.svelte'
+  import { nav, ui } from '../lib/nav.svelte'
 
   let { dark = false }: { dark?: boolean } = $props()
   let dragFrom = $state<number | null>(null)
@@ -16,6 +17,14 @@
   // Up Next can be the whole library (play from Songs): only the rows on screen are made
   const ROW = 52
   const reset = () => (dragFrom = over = null)
+
+  /** The queue's library songs as a new playlist, opened to be named. */
+  async function saveAsPlaylist() {
+    const on = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+    const id = await createPlaylist(`Queue, ${on}`, null, queue.items.filter((t) => t.id > 0).map((t) => t.id))
+    ui.nowPlaying = false
+    nav.root({ name: 'playlist', id })
+  }
 </script>
 
 <svelte:window ondragend={reset} ondrop={reset} />
@@ -36,6 +45,7 @@
       <button class="auto" class:on={queue.autoplay} aria-pressed={queue.autoplay} title="Autoplay: keep playing similar songs when Up Next ends" onclick={() => queue.toggleAutoplay()}>
         <Icon name="Infinity" size={14} weight="bold" /> Autoplay
       </button>
+      {#if queue.items.filter((t) => t.id > 0).length > 1}<button class="clear" title="Save the songs from your library as a playlist" onclick={saveAsPlaylist}>Save</button>{/if}
       {#if queue.upNext.length}<button class="clear" onclick={() => queue.clearUpNext()}>Clear</button>{/if}
     </span>
   </div>

@@ -204,6 +204,7 @@ fn release_client() -> Result<tauri_plugin_http::reqwest::Client, String> {
     use tauri_plugin_http::reqwest::{redirect::Policy, Client};
     Client::builder()
         .user_agent(crate::UA)
+        .no_gzip() // the files as published: their SHA-256 is checked
         .redirect(Policy::custom(|a| if a.url().scheme() == "https" && a.url().host_str().is_some_and(|h| RELEASE_HOSTS.contains(&h)) { a.follow() } else { a.stop() }))
         .build()
         .map_err(|e| e.to_string())
@@ -891,13 +892,15 @@ pub async fn download_probe(app: AppHandle, url: String, cookies: Option<Cookies
     Ok(probe(&serde_json::from_slice(&o.stdout).map_err(|_| "Unexpected reply from yt-dlp.")?))
 }
 
-/// The picture a music video adds over a local song (musicvideo.svelte.ts): video only, up to 1080p, H.264 when YouTube
-/// has it (every GPU decodes it). mpv opens the address yt-dlp prints with video-add (mpv.rs).
-const MUSIC_VIDEO_FORMAT: &str = "bestvideo[height<=?1080][vcodec^=avc1]/bestvideo[height<=?1080]";
-
-/// yt-dlp's arguments for a video's stream address: fixed, with the watch page after `--`.
-pub fn video_url_args(id: &str, cache: &Path, js: Option<String>) -> Vec<String> {
-    let mut a: Vec<String> = ["--ignore-config", "--cache-dir", &cache.to_string_lossy(), "--no-warnings", "--no-playlist", "-g", "-f", MUSIC_VIDEO_FORMAT].map(String::from).into();
+/// yt-dlp's arguments for a song's sound, or a video's picture up to `height` lines with its sound (the streaming
+/// engine's fallback, ytstream.rs): fixed, one JSON reply. H.264 comes first at the same sharpness, because every
+/// graphics chip decodes it.
+pub fn stream_args(id: &str, height: Option<u32>, cache: &Path, js: Option<String>) -> Vec<String> {
+    let mut a: Vec<String> = ["--ignore-config", "--cache-dir", &cache.to_string_lossy(), "--no-warnings", "--no-playlist", "-j"].map(String::from).into();
+    match height {
+        Some(h) => a.extend(["-f".into(), "bestvideo+bestaudio".into(), "-S".into(), format!("res:{h},fps,vcodec:h264")]),
+        None => a.extend(["-f".into(), "bestaudio/best".into()]),
+    }
     if let Some(js) = js {
         a.extend(["--js-runtimes".into(), js]);
     }
@@ -905,77 +908,77 @@ pub fn video_url_args(id: &str, cache: &Path, js: Option<String>) -> Vec<String>
     a
 }
 
-/// The stream address of a YouTube video's picture, for a music video over a local song. Only an https address on
-/// YouTube's own video host is passed on.
-#[tauri::command]
-pub async fn youtube_video_url(app: AppHandle, id: String, cookies: Option<Cookies>) -> Result<String, String> {
-    if !valid_video_id(&id) {
-        return Err("Not a YouTube video.".into());
-    }
-    let exe = ytdlp(&app)?;
-    let (mut argv, copy) = cookie_args(&cookies, &streaming_dir(&app, "session")?)?;
-    argv.extend(video_url_args(&id, &streaming_dir(&app, "ytdlp-cache")?, js_runtime(&app).ok()));
-    let o = tauri::async_runtime::spawn_blocking(move || command(&exe).args(&argv).stdin(Stdio::null()).output()).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
-    drop(copy);
-    if !o.status.success() {
-        return Err(last_error(&o.stderr, "Couldn't open that video."));
-    }
-    let url = String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or_default().trim().to_string();
-    match url::Url::parse(&url) {
-        Ok(u) if u.scheme() == "https" && u.host_str().is_some_and(|h| h.ends_with(".googlevideo.com")) => Ok(url),
-        _ => Err("YouTube didn't give a video address Qistara can play.".into()),
-    }
-}
-
-/// yt-dlp's arguments for a song's sound (the streaming engine's fallback, ytstream.rs): fixed, one JSON reply.
-pub fn audio_stream_args(id: &str, cache: &Path, js: Option<String>) -> Vec<String> {
-    let mut a: Vec<String> = ["--ignore-config", "--cache-dir", &cache.to_string_lossy(), "--no-warnings", "--no-playlist", "-f", "bestaudio/best", "-j"].map(String::from).into();
-    if let Some(js) = js {
-        a.extend(["--js-runtimes".into(), js]);
-    }
-    a.extend(["--".into(), format!("https://www.youtube.com/watch?v={id}")]);
-    a
-}
-
-/// A song's sound as yt-dlp found it: the address (on YouTube's own video host only), the User-Agent it must be
-/// fetched with, its type and size when known.
+/// A stream as yt-dlp found it: the address (on YouTube's own video host only), the User-Agent it must be fetched
+/// with, its type and size when known.
 #[derive(Debug, PartialEq)]
-pub struct AudioStream {
+pub struct MediaStream {
     pub url: String,
     pub user_agent: Option<String>,
     pub mime: &'static str,
     pub len: Option<u64>,
 }
 
-pub fn parse_audio_stream(j: &Value) -> Option<AudioStream> {
-    let url = j["url"].as_str()?;
-    let u = url::Url::parse(url).ok()?;
-    if u.scheme() != "https" || !u.host_str().is_some_and(|h| h.ends_with(".googlevideo.com")) {
-        return None;
-    }
-    let mime = match j["ext"].as_str() {
-        Some("m4a" | "mp4") => "audio/mp4",
-        _ => "audio/webm",
+pub fn parse_stream(j: &Value) -> Option<MediaStream> {
+    let url = j["url"].as_str().filter(|u| crate::ytstream::youtube_media(u))?;
+    let mp4 = matches!(j["ext"].as_str(), Some("m4a" | "mp4"));
+    let video = j["vcodec"].as_str().is_some_and(|c| c != "none");
+    let mime = match (video, mp4) {
+        (true, true) => "video/mp4",
+        (true, false) => "video/webm",
+        (false, true) => "audio/mp4",
+        (false, false) => "audio/webm",
     };
     let user_agent = j["http_headers"]["User-Agent"].as_str().filter(|ua| ua.len() <= 512 && ua.chars().all(|c| (' '..='~').contains(&c))).map(String::from);
-    Some(AudioStream { url: url.to_string(), user_agent, mime, len: j["filesize"].as_u64() })
+    Some(MediaStream { url: url.to_string(), user_agent, mime, len: j["filesize"].as_u64() })
 }
 
-/// A song's sound through yt-dlp, with the sign-in when there is one (age-restricted songs, Premium quality).
-pub async fn audio_stream(app: &AppHandle, id: &str, cookies: &Option<Cookies>) -> Result<AudioStream, String> {
+/// What yt-dlp found of a video: the part asked for (a picture comes with its sound), the captions people wrote
+/// (name, language, address) and the chapters.
+#[derive(Debug, PartialEq)]
+pub struct Streams {
+    pub first: MediaStream,
+    pub sound: Option<MediaStream>,
+    pub captions: Vec<(String, String, String)>,
+    pub chapters: Vec<(u32, String)>,
+    pub title: String,
+    pub channel: String,
+    pub duration: Option<f64>,
+}
+
+pub fn parse_streams(j: &Value) -> Option<Streams> {
+    let parts = j["requested_formats"].as_array();
+    let caption = |(lang, forms): (&String, &Value)| {
+        let vtt = forms.as_array()?.iter().find(|f| f["ext"] == "vtt")?;
+        Some((vtt["name"].as_str().unwrap_or(lang).to_string(), lang.clone(), vtt["url"].as_str()?.to_string()))
+    };
+    let chapter = |c: &Value| Some((c["start_time"].as_f64()? as u32, c["title"].as_str()?.to_string()));
+    Some(Streams {
+        first: parse_stream(parts.and_then(|p| p.first()).unwrap_or(j))?,
+        sound: parts.and_then(|p| p.get(1)).and_then(parse_stream),
+        captions: j["subtitles"].as_object().into_iter().flatten().filter_map(caption).collect(),
+        chapters: j["chapters"].as_array().into_iter().flatten().filter_map(chapter).collect(),
+        title: j["title"].as_str().unwrap_or_default().to_string(),
+        channel: j["channel"].as_str().or(j["uploader"].as_str()).unwrap_or_default().to_string(),
+        duration: j["duration"].as_f64(),
+    })
+}
+
+/// A song's sound (`height` None) or a video's picture and sound through yt-dlp, with the sign-in when there is one
+/// (age-restricted videos, Premium quality).
+pub async fn streams(app: &AppHandle, id: &str, cookies: &Option<Cookies>, height: Option<u32>) -> Result<Streams, String> {
     if !valid_video_id(id) {
         return Err("Not a YouTube video.".into());
     }
     let exe = ytdlp(app)?;
     let (mut argv, copy) = cookie_args(cookies, &streaming_dir(app, "session")?)?;
-    argv.extend(audio_stream_args(id, &streaming_dir(app, "ytdlp-cache")?, js_runtime(app).ok()));
+    argv.extend(stream_args(id, height, &streaming_dir(app, "ytdlp-cache")?, js_runtime(app).ok()));
     let o = tauri::async_runtime::spawn_blocking(move || command(&exe).args(&argv).stdin(Stdio::null()).output()).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
     drop(copy);
     if !o.status.success() {
-        return Err(last_error(&o.stderr, "yt-dlp couldn't open this song."));
+        return Err(last_error(&o.stderr, "yt-dlp couldn't open this video."));
     }
     let j: Value = serde_json::from_slice(&o.stdout).map_err(|_| "Unexpected reply from yt-dlp.")?;
-    parse_audio_stream(&j).ok_or_else(|| "yt-dlp gave an address Qistara won't fetch.".into())
+    parse_streams(&j).ok_or_else(|| "yt-dlp gave an address Qistara won't fetch.".into())
 }
 
 fn last_error(stderr: &[u8], fallback: &str) -> String {
@@ -1109,10 +1112,10 @@ pub fn sweep_cookies(app: &AppHandle) {
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Video {
-    id: String,
-    title: String,
-    channel: String,
-    duration: Option<f64>,
+    pub id: String,
+    pub title: String,
+    pub channel: String,
+    pub duration: Option<f64>,
 }
 
 pub fn valid_video_id(id: &str) -> bool {
@@ -1159,7 +1162,34 @@ pub async fn youtube_search(app: AppHandle, query: String, cookies: Option<Cooki
     if q.is_empty() || q.len() > 200 {
         return Err("Type what to search for.".into());
     }
-    flat(app, format!("ytsearch30:{q}"), cookies).await
+    match crate::ytweb::search(q).await {
+        Ok(found) => Ok(found),
+        Err(e) => {
+            log::info!("YouTube search through yt-dlp: {e}");
+            flat(app, format!("ytsearch30:{q}"), cookies).await
+        }
+    }
+}
+
+/// What a link names: a playlist anyone can open, or one video.
+#[derive(Debug, PartialEq)]
+enum Link {
+    Playlist(String),
+    Video(String),
+}
+
+fn link(url: &str) -> Option<Link> {
+    let u = url::Url::parse(url).ok()?;
+    let get = |k: &str| u.query_pairs().find(|(q, _)| q == k).map(|(_, v)| v.into_owned());
+    match get("list") {
+        Some(l) => crate::ytweb::valid_playlist(&l).then_some(Link::Playlist(l)),
+        None => {
+            let mut path = u.path().trim_matches('/').split('/');
+            let first = path.next().unwrap_or_default().to_string();
+            let id = if u.host_str() == Some("youtu.be") { Some(first) } else if first == "watch" { get("v") } else { path.next().filter(|_| matches!(first.as_str(), "shorts" | "live" | "embed")).map(str::to_owned) };
+            id.filter(|i| valid_video_id(i)).map(Link::Video)
+        }
+    }
 }
 
 /// A playlist, album or channel link, or "liked" for your Liked Music (needs sign-in).
@@ -1170,7 +1200,19 @@ pub async fn youtube_list(app: AppHandle, url: String, cookies: Option<Cookies>)
     if !valid_url(&url) || !["youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com", "youtu.be"].contains(&host.as_str()) {
         return Err("That isn't a YouTube link.".into());
     }
-    flat(app, url, cookies).await
+    // a playlist or a video YouTube answers for itself, at once; yt-dlp takes the rest, and what that couldn't open
+    let quick = match link(&url) {
+        Some(Link::Playlist(id)) => crate::ytweb::playlist(&id).await,
+        Some(Link::Video(id)) => crate::ytstream::video(&app, &id).await.map(|v| vec![v]),
+        None => Err("not a playlist or video YouTube lists to guests".into()),
+    };
+    match quick {
+        Ok(found) => Ok(found),
+        Err(e) => {
+            log::info!("YouTube link through yt-dlp: {e}");
+            flat(app, url, cookies).await
+        }
+    }
 }
 
 /// Before a YouTube track plays: Err with the fix when YouTube can't work here yet.
@@ -1183,16 +1225,6 @@ pub fn youtube_ready(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn asks_for_a_music_videos_picture_with_fixed_arguments() {
-        let a = video_url_args("dQw4w9WgXcQ", Path::new("/c"), Some("deno:/x/deno".into()));
-        assert_eq!(&a[..6], ["--ignore-config", "--cache-dir", "/c", "--no-warnings", "--no-playlist", "-g"]);
-        assert_eq!(&a[6..8], ["-f", MUSIC_VIDEO_FORMAT]);
-        assert_eq!(&a[a.len() - 2..], ["--", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
-        assert!(a.windows(2).any(|w| w == ["--js-runtimes", "deno:/x/deno"]));
-        assert!(!video_url_args("dQw4w9WgXcQ", Path::new("/c"), None).contains(&"--js-runtimes".to_string()));
-    }
 
     #[test]
     fn fuzz_progress_lines_never_panic() {
@@ -1391,18 +1423,53 @@ mod tests {
 
     #[test]
     fn reads_a_songs_stream_from_yt_dlp_and_keeps_to_youtubes_host() {
-        let a = audio_stream_args("dQw4w9WgXcQ", Path::new("/c"), None);
+        let a = stream_args("dQw4w9WgXcQ", None, Path::new("/c"), None);
         assert_eq!(&a[a.len() - 2..], ["--", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
         assert!(a.windows(2).any(|w| w == ["-f", "bestaudio/best"]) && a.contains(&"-j".to_string()));
         let j = serde_json::json!({ "url": "https://rr1---sn-x.googlevideo.com/videoplayback?expire=1", "ext": "m4a", "filesize": 4000,
             "http_headers": { "User-Agent": "Mozilla/5.0 (X11)" } });
-        assert_eq!(parse_audio_stream(&j), Some(AudioStream { url: j["url"].as_str().unwrap().into(), user_agent: Some("Mozilla/5.0 (X11)".into()), mime: "audio/mp4", len: Some(4000) }));
+        assert_eq!(parse_stream(&j), Some(MediaStream { url: j["url"].as_str().unwrap().into(), user_agent: Some("Mozilla/5.0 (X11)".into()), mime: "audio/mp4", len: Some(4000) }));
         for bad in ["http://rr1---sn-x.googlevideo.com/v", "https://evil.example/googlevideo.com", "https://googlevideo.com.evil.example/v", "file:///etc/passwd"] {
-            assert_eq!(parse_audio_stream(&serde_json::json!({ "url": bad })), None, "{bad}");
+            assert_eq!(parse_stream(&serde_json::json!({ "url": bad })), None, "{bad}");
         }
         // a header that could break the request line is dropped
         let j = serde_json::json!({ "url": "https://r.googlevideo.com/v", "http_headers": { "User-Agent": "a\r\nHost: evil" } });
-        assert_eq!(parse_audio_stream(&j).unwrap().user_agent, None);
+        assert_eq!(parse_stream(&j).unwrap().user_agent, None);
+    }
+
+    #[test]
+    fn tells_a_playlist_link_from_a_videos() {
+        let video = Some(Link::Video("dQw4w9WgXcQ".into()));
+        for v in ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=43s", "https://youtu.be/dQw4w9WgXcQ?si=x", "https://m.youtube.com/shorts/dQw4w9WgXcQ", "https://music.youtube.com/watch?v=dQw4w9WgXcQ"] {
+            assert_eq!(link(v), video, "{v}");
+        }
+        let list = Some(Link::Playlist("PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI".into()));
+        assert_eq!(link("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"), list);
+        assert_eq!(link("https://music.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"), list);
+        // yt-dlp's: channels, Liked Music, mixes
+        for other in ["https://www.youtube.com/@tameimpala", "https://music.youtube.com/playlist?list=LM", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ", "https://www.youtube.com/"] {
+            assert_eq!(link(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn reads_a_videos_picture_sound_captions_and_chapters_from_yt_dlp() {
+        let a = stream_args("dQw4w9WgXcQ", Some(720), Path::new("/c"), Some("deno:/x/deno".into()));
+        assert!(a[0] == "--ignore-config" && a.windows(2).any(|w| w == ["-S", "res:720,fps,vcodec:h264"]) && a.windows(2).any(|w| w == ["--js-runtimes", "deno:/x/deno"]));
+        assert_eq!(&a[a.len() - 2..], ["--", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
+        let j = serde_json::json!({
+            "requested_formats": [
+                { "url": "https://r1.googlevideo.com/v", "ext": "mp4", "vcodec": "avc1.640028", "filesize": 9 },
+                { "url": "https://r1.googlevideo.com/a", "ext": "webm", "vcodec": "none" },
+            ],
+            "subtitles": { "de": [{ "ext": "srv1", "url": "https://x/1" }, { "ext": "vtt", "url": "https://x/2", "name": "German" }], "live_chat": [{ "ext": "json", "url": "https://x/3" }] },
+            "chapters": [{ "start_time": 0.0, "end_time": 5.0, "title": "Intro" }, { "start_time": 5.0, "title": "Main" }],
+        });
+        let s = parse_streams(&j).unwrap();
+        assert_eq!((s.first.mime, s.first.len, s.sound.unwrap().mime), ("video/mp4", Some(9), "audio/webm"));
+        assert_eq!(s.captions, [("German".to_string(), "de".to_string(), "https://x/2".to_string())]);
+        assert_eq!(s.chapters, [(0, "Intro".to_string()), (5, "Main".to_string())]);
+        assert_eq!(parse_streams(&serde_json::json!({ "requested_formats": [{ "url": "https://evil.example/v" }] })), None);
     }
 
     #[test]

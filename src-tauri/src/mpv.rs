@@ -213,15 +213,41 @@ fn file_options(s: &str) -> bool {
     })
 }
 
-/// What `video-add` may open over a song: a video file, YouTube's own video host (musicvideo.svelte.ts gets the URL
-/// from yt-dlp), or a listening session's loopback proxy.
+/// What `video-add` may open over a song: a video file, or an address on this computer (the streaming engine's for a
+/// YouTube video, a listening session's proxy).
 fn video_source(os: Os, s: &str) -> bool {
-    local_on(os, s)
-        || url::Url::parse(s).is_ok_and(|u| match u.scheme() {
-            "https" => u.host_str().is_some_and(|h| h.ends_with(".googlevideo.com")),
-            "http" => u.host_str() == Some("127.0.0.1") && u.port().is_some(),
-            _ => false,
-        })
+    local_on(os, s) || url::Url::parse(s).is_ok_and(|u| u.scheme() == "http" && u.host_str() == Some("127.0.0.1") && u.port().is_some())
+}
+
+/// Captions of the playing YouTube video (youtube.svelte.ts), with the name and language the menu shows.
+fn captions(src: &str, name: &str, lang: &str) -> bool {
+    matches!(crate::ytstream::parse_url(src), Some((_, crate::ytstream::Ask::Captions(_), _)))
+        && name.chars().count() <= 200
+        && !name.chars().any(char::is_control)
+        && lang.len() <= 20
+        && lang.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+/// What mpv gets for a checked command that names one of the streaming engine's addresses: a YouTube video's picture
+/// is opened along with its sound and chapters, and captions are only fetched once they're chosen.
+#[cfg(desktop)]
+fn with_parts(name: &str, mut args: Vec<Value>) -> Vec<Value> {
+    use crate::ytstream::{parse_url, Ask, Part};
+    let Some((base, ask, id)) = args.first().and_then(Value::as_str).and_then(parse_url) else { return args };
+    match (name, ask) {
+        ("loadfile", Ask::Media(Part::Picture)) => {
+            let own = format!("audio-files-append={base}yt/{id},chapters-file={base}ytc/{id}");
+            let opts = args.get(3).and_then(Value::as_str).map_or(own.clone(), |o| format!("{o},{own}"));
+            let mode = args.get(1).cloned().unwrap_or(json!("replace"));
+            args = vec![args[0].clone(), mode, json!(-1), json!(opts)];
+        }
+        ("sub-add", Ask::Captions(_)) => {
+            let url = args[0].as_str().unwrap_or_default();
+            args[0] = json!(format!("edl://!no_clip;!delay_open,media_type=sub,codec=webvtt;%{}%{url}", url.len()));
+        }
+        _ => {}
+    }
+    args
 }
 
 /// A local file, a stream or a ytdl:// web page: never mpv's other protocols (av://, lavf://, edl://, fd://…).
@@ -269,6 +295,7 @@ pub fn check_command_on(os: Os, name: &str, args: &[Value]) -> Result<(), String
         ("video-add", [src, "select"]) => video_source(os, src),
         ("seek", [t, "absolute" | "relative"]) => num(t),
         ("sub-add", [p, "select"]) => local_on(os, p),
+        ("sub-add", [p, "auto", name, lang]) => captions(p, name, lang),
         ("af-command", ["pre", "volume", v]) => v.strip_suffix("dB").is_some_and(num),
         ("af-command", [l, "f" | "w" | "g", v]) => eq_label(l) && num(v),
         ("playlist-remove", [i]) => index(i),
@@ -384,7 +411,18 @@ fn libmpv_problem() -> Option<String> {
 #[tauri::command]
 pub async fn mpv_command(window: WebviewWindow, name: String, args: Vec<Value>) -> Result<(), String> {
     check_command(&name, &args)?;
-    on_mpv(window, move |w| w.mpv().command(&name, &args, w.label())).await
+    let args = with_parts(&name, args);
+    on_mpv(window, move |w| {
+        let done = w.mpv().command(&name, &args, w.label());
+        // mpv before 0.38 (Ubuntu 24.04 has 0.37) takes a file's options as the third argument, not the fourth
+        match args.as_slice() {
+            [path, mode, _, opts] if name == "loadfile" && done.is_err() => {
+                w.mpv().command(&name, &vec![path.clone(), mode.clone(), opts.clone()], w.label())
+            }
+            _ => done,
+        }
+    })
+    .await
 }
 
 #[cfg(desktop)]
@@ -527,7 +565,9 @@ mod tests {
             ("loadfile", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/yt/dQw4w9WgXcQ", "replace", -1, "start=30"])),
             ("loadfile", json!(["ytdl://https://www.youtube.com/watch?v=dQw4w9WgXcQ", "append", -1, format!("ytdl-format={VIDEO_FORMAT}")])),
             ("loadfile", json!(["ytdl://https://www.youtube.com/watch?v=dQw4w9WgXcQ", "replace", -1, format!("start=61,ytdl-format={VIDEO_FORMAT}")])),
-            ("video-add", json!(["https://rr3---sn-a5mekn6s.googlevideo.com/videoplayback?expire=1&itag=137", "select"])),
+            ("loadfile", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/ytv/dQw4w9WgXcQ", "replace", -1, "start=30"])),
+            ("video-add", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/ytv/dQw4w9WgXcQ", "select"])),
+            ("sub-add", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/yts/dQw4w9WgXcQ/3", "auto", "Português (Brasil)", "pt-BR"])),
             ("video-add", json!([r"D:\Videos\Song (Official Video).mkv", "select"])),
             ("video-add", json!(["http://127.0.0.1:52344/9f2c/7", "select"])),
             ("set", json!(["audio-delay", "-1.3"])), ("set", json!(["vid", "no"])),
@@ -542,8 +582,31 @@ mod tests {
     }
 
     #[test]
+    fn opens_a_youtube_videos_sound_chapters_and_captions_along_with_its_picture() {
+        let at = |what: &str| format!("http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/{what}");
+        let (video, sound, chapters) = (at("ytv/dQw4w9WgXcQ"), at("yt/dQw4w9WgXcQ"), at("ytc/dQw4w9WgXcQ"));
+        let with = |name: &str, args: Value| Value::from(with_parts(name, args.as_array().unwrap().clone()));
+        let own = format!("audio-files-append={sound},chapters-file={chapters}");
+        assert_eq!(with("loadfile", json!([video, "append"])), json!([video, "append", -1, own]));
+        assert_eq!(with("loadfile", json!([video, "replace", -1, "start=61"])), json!([video, "replace", -1, format!("start=61,{own}")]));
+        let cc = at("yts/dQw4w9WgXcQ/0");
+        assert_eq!(with("sub-add", json!([cc, "auto", "English", "en"])), json!([format!("edl://!no_clip;!delay_open,media_type=sub,codec=webvtt;%{}%{cc}", cc.len()), "auto", "English", "en"]));
+        // anything else goes to mpv as it is
+        for (name, args) in [("loadfile", json!([sound, "append"])), ("loadfile", json!([r"D:\a.flac", "replace"])), ("video-add", json!([video, "select"])), ("stop", json!([]))] {
+            assert_eq!(with(name, args.clone()), args);
+        }
+    }
+
+    #[test]
     fn refuses_what_could_run_programs_or_write_files() {
         for (name, args) in [
+            ("sub-add", json!(["https://evil.example/a.vtt", "auto", "English", "en"])),
+            ("sub-add", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/yt/dQw4w9WgXcQ", "auto", "English", "en"])),
+            ("sub-add", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/yts/dQw4w9WgXcQ/0", "auto", "a\nb", "en"])),
+            ("sub-add", json!(["http://127.0.0.1:52345/0f1e2d3c4b5a69788796a5b4c3d2e1f0/yts/dQw4w9WgXcQ/0", "auto", "English", "en,x=1"])),
+            ("loadfile", json!([r"D:\a.mkv", "replace", -1, "audio-files-append=http://evil.example/a"])),
+            ("loadfile", json!([r"D:\a.mkv", "replace", -1, r"chapters-file=C:\secret"])),
+            ("video-add", json!(["https://rr3---sn-a5mekn6s.googlevideo.com/videoplayback?expire=1&itag=137", "select"])),
             ("run", json!(["calc.exe"])), ("subprocess", json!([["calc.exe"]])), ("load-script", json!([r"C:\x.lua"])),
             ("keybind", json!(["a", "run calc"])), ("screenshot-to-file", json!([r"C:\x.png"])),
             ("dump-cache", json!([0, "no", r"C:\x.bat"])), ("set", json!(["script-opts", "ytdl_hook-ytdl_path=calc.exe"])),

@@ -118,6 +118,7 @@ fn client() -> Result<tauri_plugin_http::reqwest::Client, String> {
     use tauri_plugin_http::reqwest::{redirect::Policy, Client};
     Client::builder()
         .user_agent(crate::UA)
+        .no_gzip() // the models as published: their SHA-256 is checked
         .redirect(Policy::custom(|a| if a.url().scheme() == "https" { a.follow() } else { a.stop() }))
         .build()
         .map_err(|e| e.to_string())

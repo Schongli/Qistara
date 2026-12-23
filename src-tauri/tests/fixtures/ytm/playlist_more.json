@@ -1,0 +1,392 @@
+{
+ "first": {
+  "musicPlaylistShelfRenderer": {
+   "contents": [
+    {
+     "musicResponsiveListItemRenderer": {
+      "thumbnail": {
+       "musicThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/fOT0BUpITw8/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lQxUm6qlQgfTVJOZ69azKFd_rx-Q",
+           "width": 400,
+           "height": 225
+          }
+         ]
+        },
+        "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+        "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+       }
+      },
+      "flexColumns": [
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "BELLAKEO",
+            "navigationEndpoint": {
+             "watchEndpoint": {
+              "videoId": "fOT0BUpITw8",
+              "playlistId": "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI",
+              "playerParams": "iAQB8AUB",
+              "loggingContext": {
+               "vssLoggingContext": {
+                "serializedContextData": "GiJQTEZncXVMbkw1OWFsQ2xfMlRRdk9pRDVWZ20xaENhR1NJ"
+               }
+              },
+              "watchEndpointMusicSupportedConfigs": {
+               "watchEndpointMusicConfig": {
+                "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+        }
+       },
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "Peso Pluma",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "UCzmabbKsmXlWnI9N2kKQ4lA",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+               }
+              }
+             }
+            }
+           },
+           {
+            "text": " & "
+           },
+           {
+            "text": "Anitta",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "UCI99G32byWj1aH13pbxnTEw",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+        }
+       },
+       {
+        "musicResponsiveListItemFlexColumnRenderer": {
+         "text": {},
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+        }
+       }
+      ],
+      "fixedColumns": [
+       {
+        "musicResponsiveListItemFixedColumnRenderer": {
+         "text": {
+          "runs": [
+           {
+            "text": "3:55"
+           }
+          ]
+         },
+         "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH",
+         "size": "MUSIC_RESPONSIVE_LIST_ITEM_FIXED_COLUMN_SIZE_SMALL"
+        }
+       }
+      ],
+      "playlistItemData": {
+       "playlistSetVideoId": "1340FCE24CA0D6A9",
+       "videoId": "fOT0BUpITw8",
+       "voteSortValue": 1704207624
+      }
+     }
+    },
+    {
+     "continuationItemRenderer": {
+      "trigger": "CONTINUATION_TRIGGER_ON_ITEM_PRESCAN_VISIBLE",
+      "continuationEndpoint": {
+       "continuationCommand": {
+        "token": "4qmFsgKHARIkVkxQTEZncXVMbkw1OWFsQ2xfMlRRdk9pRDVWZ20xaENhR1NJGjplaDVRVkRwRFIxRnBSVVZaTlZGcldrSk5WR016VGtSSk5VMTZVWGxQUkZtU0FRTUl1Z1R3QVFBJTNEmgIiUExGZ3F1TG5MNTlhbENsXzJUUXZPaUQ1VmdtMWhDYUdTSQ%3D%3D",
+        "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "next": {
+  "onResponseReceivedActions": [
+   {
+    "appendContinuationItemsAction": {
+     "continuationItems": [
+      {
+       "musicResponsiveListItemRenderer": {
+        "thumbnail": {
+         "musicThumbnailRenderer": {
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://i.ytimg.com/vi/1STyaZA7-BY/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3kJ4BvOTJcmrCPq6a7wlWruZgVxqw",
+             "width": 400,
+             "height": 225
+            }
+           ]
+          },
+          "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+          "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+         }
+        },
+        "flexColumns": [
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "Holy Night / Cantique de Noël (The Chosen Performance)",
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "1STyaZA7-BY",
+                "playlistId": "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI",
+                "playerParams": "iAQB8AUB",
+                "loggingContext": {
+                 "vssLoggingContext": {
+                  "serializedContextData": "GiJQTEZncXVMbkw1OWFsQ2xfMlRRdk9pRDVWZ20xaENhR1NJ"
+                 }
+                },
+                "watchEndpointMusicSupportedConfigs": {
+                 "watchEndpointMusicConfig": {
+                  "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+          }
+         },
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "Virginia Bocelli",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UC0A3CRJdM6rfSlWtL16OPmQ",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              }
+             },
+             {
+              "text": ", "
+             },
+             {
+              "text": "Matteo Bocelli",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCMS8xRalYk1dIY6yZQZseKA",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              }
+             },
+             {
+              "text": " & "
+             },
+             {
+              "text": "Andrea Bocelli",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCN0yeXZgAizy8VhiLj0-tIg",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+          }
+         },
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {},
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+          }
+         }
+        ],
+        "fixedColumns": [
+         {
+          "musicResponsiveListItemFixedColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "4:26"
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH",
+           "size": "MUSIC_RESPONSIVE_LIST_ITEM_FIXED_COLUMN_SIZE_SMALL"
+          }
+         }
+        ],
+        "playlistItemData": {
+         "playlistSetVideoId": "F9BFA17742934286",
+         "videoId": "1STyaZA7-BY",
+         "voteSortValue": 1704207624
+        }
+       }
+      },
+      {
+       "musicResponsiveListItemRenderer": {
+        "thumbnail": {
+         "musicThumbnailRenderer": {
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.googleusercontent.com/1_LAt8OFaNQJM1VZa9QFB6OnwKhi2OuwGw9DatKXd0ZWOXyHzyPIx3yUFluotwgQKTNAHa4flj9u9gAL=w60-h60-l90-rj",
+             "width": 60,
+             "height": 60
+            },
+            {
+             "url": "https://yt3.googleusercontent.com/1_LAt8OFaNQJM1VZa9QFB6OnwKhi2OuwGw9DatKXd0ZWOXyHzyPIx3yUFluotwgQKTNAHa4flj9u9gAL=w120-h120-l90-rj",
+             "width": 120,
+             "height": 120
+            }
+           ]
+          },
+          "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+          "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+         }
+        },
+        "flexColumns": [
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "Federal Contraband 2",
+              "navigationEndpoint": {
+               "watchEndpoint": {
+                "videoId": "Ke9A6XV2H38",
+                "playlistId": "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI",
+                "playerParams": "iAQB8AUB",
+                "loggingContext": {
+                 "vssLoggingContext": {
+                  "serializedContextData": "GiJQTEZncXVMbkw1OWFsQ2xfMlRRdk9pRDVWZ20xaENhR1NJ"
+                 }
+                },
+                "watchEndpointMusicSupportedConfigs": {
+                 "watchEndpointMusicConfig": {
+                  "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+          }
+         },
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "Pooh Shiesty",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCHP-7P6ChK4-jiFoz62RcUg",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+          }
+         },
+         {
+          "musicResponsiveListItemFlexColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "Federal Contraband 2",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "MPREb_eMVLDe27KCd",
+                "browseEndpointContextSupportedConfigs": {
+                 "browseEndpointContextMusicConfig": {
+                  "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                 }
+                }
+               }
+              }
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+          }
+         }
+        ],
+        "fixedColumns": [
+         {
+          "musicResponsiveListItemFixedColumnRenderer": {
+           "text": {
+            "runs": [
+             {
+              "text": "7:18"
+             }
+            ]
+           },
+           "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH",
+           "size": "MUSIC_RESPONSIVE_LIST_ITEM_FIXED_COLUMN_SIZE_SMALL"
+          }
+         }
+        ],
+        "playlistItemData": {
+         "playlistSetVideoId": "7B4BAA6E707C52EC",
+         "videoId": "Ke9A6XV2H38",
+         "voteSortValue": 1704207624
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

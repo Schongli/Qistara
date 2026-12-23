@@ -1,12 +1,18 @@
 // Up Next. The queue here is the truth; mpv's playlist only ever holds [current, next] so
 // track changes are gapless, and every queue edit re-syncs the "next" slot.
 import { untrack } from 'svelte'
-import { cmd, engine, loadTrack, lock, mpv, seek, set, warm } from './player.svelte'
-import { autoplayPicks, indexAfterMove, insertAfter, move, nextIndex, shuffleRest, type Repeat } from './queue'
+import { cmd, engine, loadTrack, lock, mpv, onMpvEvent, restart, seek, set, warm } from './player.svelte'
+import { autoplayPicks, indexAfterMove, insertAfter, move, nextIndex, shuffleRest, worthResuming, type Repeat } from './queue'
 import { lib, type Track } from './library.svelte'
-import { kvGet, kvSet } from './persist'
+import { kvGet, kvLoad, kvSet } from './persist'
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from './nav.svelte'
+import { youtubeSongId } from './lyricsources'
+import { streamedId } from './streamend'
+import { plural, time } from './format'
+
+/** A YouTube song in the saved queue: enough to make its track again. */
+export type Kept = Pick<Track, 'path' | 'title' | 'artist' | 'album' | 'duration' | 'art' | 'kind'>
 
 class Queue {
   items = $state.raw<Track[]>([])
@@ -25,6 +31,7 @@ class Queue {
   upNext = $derived(this.items.slice(this.index + 1))
 
   constructor() {
+    restart.run = () => this.#start(false, restart.at || undefined)
     $effect.root(() => {
       // mpv moved on to the appended track by itself (gapless advance)
       $effect(() => {
@@ -72,11 +79,24 @@ class Queue {
 
   async play(tracks: Track[], start = 0, shuffle = false) {
     if (!tracks.length || this.#following()) return
+    this.#plays++
     this.#order = tracks.map((t) => t.id)
     this.shuffle = shuffle
     this.items = shuffle ? shuffleRest([tracks[start], ...tracks.filter((_, i) => i !== start)], 0) : tracks
     this.index = shuffle ? 0 : start
     await this.#start()
+  }
+
+  #plays = 0
+  /** Plays a long list at once and adds the rest of it once it's here, unless something else was played meanwhile. */
+  async playGrowing(tracks: Track[], rest: Promise<Track[]>, start = 0, shuffle = false) {
+    await this.play(tracks, start, shuffle)
+    const mine = this.#plays
+    const more = await rest
+    if (mine !== this.#plays || !more.length || lock.following) return
+    this.#order = [...this.#order, ...more.map((t) => t.id)]
+    this.items = this.shuffle ? shuffleRest([...this.items, ...more], this.index) : [...this.items, ...more]
+    await this.#syncNext()
   }
 
   playNext(tracks: Track[]) {
@@ -118,9 +138,24 @@ class Queue {
   remove(i: number) {
     if (this.#following()) return
     if (i === this.index) return
+    this.#undoable(`Removed “${this.items[i].title}”.`, [this.items[i]])
     this.items = this.items.filter((_, j) => j !== i)
     if (i < this.index) this.index--
     return this.#syncNext()
+  }
+
+  /** Says what is about to leave Up Next, with an Undo that brings the queue back as it was (or, once another song
+   *  plays that wasn't in it, puts what was taken out next). */
+  #undoable(text: string, gone: Track[]) {
+    const before = this.items
+    const run = () => {
+      const at = before.indexOf(this.current!)
+      if (at < 0) return this.playNext(gone)
+      this.items = before
+      this.index = at
+      return this.#syncNext()
+    }
+    toast(text, { label: 'Undo', run })
   }
 
   reorder(from: number, to: number) {
@@ -132,6 +167,7 @@ class Queue {
 
   clearUpNext() {
     if (this.#following()) return
+    this.#undoable(`Cleared ${plural(this.upNext.length, 'song')} from Up Next.`, this.upNext)
     this.items = this.items.slice(0, this.index + 1)
     return this.#syncNext()
   }
@@ -180,19 +216,31 @@ class Queue {
   async #restore(byId: Map<number, Track>) {
     const s = await kvGet<Saved>('queue')
     if (!s) return
-    const items = s.ids.map((id) => byId.get(id)).filter((t): t is Track => !!t)
-    const index = items.findIndex((t) => t.id === s.ids[s.index])
-    if (index < 0) return
+    const at = await kvGet<{ id: number; time: number }>('queuePos')
+    const made = s.ids.map((id) => byId.get(id) ?? (s.yt?.[id] ? this.revive?.(s.yt[id]) : null))
+    const now = made[s.index]
+    const items = made.filter((t): t is Track => !!t)
+    const index = now ? items.indexOf(now) : -1
+    if (!now || index < 0) return
+    const from = at ? (at.id === s.ids[s.index] ? at.time : 0) : (s.time ?? 0)
     this.items = items
     this.index = index
     this.shuffle = s.shuffle
     this.repeat = s.repeat
     this.autoplay = s.autoplay ?? true
     this.#order = items.map((t) => t.id)
+    // a YouTube song waits for Play (player.svelte.ts restart): starting Qistara doesn't call YouTube
+    if (now.id <= 0) {
+      mpv.time = restart.at = Math.max(0, from - 2)
+      return void kvSet('queuePos', { id: now.id, time: from }) // its id is new
+    }
     await set('pause', true)
-    await loadTrack(items[index], 'replace', s.time - 2)
+    await loadTrack(now, 'replace', from - 2)
     await this.#syncNext()
   }
+
+  /** Makes a saved YouTube song's track again. Set by youtube.svelte.ts. */
+  revive: ((k: Kept) => Track | null) | null = null
 
   /** Reopens the current file where it is (pause kept), e.g. after switching exclusive mode. */
   async reload() {
@@ -220,24 +268,24 @@ class Queue {
     this.index = -1
   }
 
-  async #start(paused = false) {
+  /** Opens the current song, from `at` or, for a YouTube video, from where it was left. */
+  async #start(paused = false, at?: number) {
     const t = this.current
     if (!t) return
-    // mpv's ytdl hook (YouTube videos, and songs the streaming engine couldn't open) needs yt-dlp and a JavaScript
-    // runtime: say what's missing rather than fail without a sound
-    if (t.path.startsWith('ytdl://') && (t.kind === 'video' || engine.viaHook.has(t.path))) {
+    restart.at = 0
+    // mpv's ytdl hook (what the streaming engine couldn't open) needs yt-dlp and a JavaScript runtime: say what's
+    // missing rather than fail without a sound
+    if (engine.viaHook.has(t.path)) {
       const missing = await invoke('youtube_ready').then(() => '', String)
       if (missing) return toast(missing)
     }
     await resumePoint()
-    if (paused) {
-      await set('pause', true)
-      await loadTrack(t, 'replace')
-    } else {
-      await loadTrack(t, 'replace')
-      // keep-open pauses at the end of a file, and the pause carries over to the next load
-      await set('pause', false)
-    }
+    const from = at ?? leftAt(t)
+    if (paused) await set('pause', true)
+    await loadTrack(t, 'replace', from)
+    // keep-open pauses at the end of a file, and the pause carries over to the next load
+    if (!paused) await set('pause', false)
+    if (at === undefined && from) toast(`Carrying on from ${time(from)}.`, { label: 'Start Over', run: () => this.current === t && seek(0) })
     await this.#syncNext()
   }
 
@@ -292,9 +340,9 @@ class Queue {
     }
     if (n < 0 && this.autoplay && this.repeat === 'off' && t.id <= 0) this.#extend(t)
     this.appended = n >= 0 && this.repeat !== 'one' && !this.stopAfterCurrent ? this.items[n] : null
-    if (this.appended) await loadTrack(this.appended, 'append')
-    // the song after that, fetched ahead too (loading the next one already does it for that one)
-    if (this.appended) warm([this.items[n + 1]])
+    if (this.appended) await loadTrack(this.appended, 'append', leftAt(this.appended))
+    // the next two songs, fetched ahead
+    if (this.appended) warmSoon([this.appended, this.items[n + 1]])
   }
 
   #resuming = false
@@ -307,8 +355,7 @@ class Queue {
     this.#resuming = true
     try {
       this.index = i
-      // an mpv older than 0.38 (some Linux systems) can't open a file at a time: from its start, then
-      await loadTrack(t, 'replace', at > 2 ? at - 2 : undefined).catch(() => loadTrack(t, 'replace'))
+      await loadTrack(t, 'replace', at > 2 ? at - 2 : undefined)
       await set('pause', false)
       await this.#syncNext()
       // the moved-on notice can still be on its way: let it pass while holding
@@ -319,27 +366,58 @@ class Queue {
   }
 }
 
+let soon: (Track | undefined)[] = []
+/** Fetches the next songs ahead, once the current one is heard: before that it would only hold its start up. */
+function warmSoon(tracks: (Track | undefined)[]) {
+  soon = tracks
+  if (!mpv.loading) fetchSoon()
+}
+const fetchSoon = () => warm(soon.splice(0))
+onMpvEvent((e) => e.event === 'playback-restart' && fetchSoon())
+
+// Where long YouTube videos were left (seconds, by video id, the latest last): a music video starts over. mpv's own
+// watch-later files go by address, and the streaming engine's addresses change every run.
+const LEFT_KEPT = 300
+const LONG = 10 * 60
+let left: Record<string, number> | null = null
+kvLoad<Record<string, number>>('ytLeft').then((v) => (left = v ?? {}), () => {})
+const leftAt = (t: Track) => (t.kind === 'video' && left?.[youtubeSongId(t.path) ?? '']) || undefined
+
 // mpv's watch-later file holds the position, audio/subtitle choice and subtitle delay.
 // A video watched to (nearly) the end starts over next time, as in VLC.
-function resumePoint() {
-  if (!mpv.path || mpv.idle || !mpv.tracks.some((x) => x.type === 'video' && !x.image)) return Promise.resolve()
-  const nearEnd = mpv.duration > 0 && mpv.duration - mpv.time < Math.min(30, mpv.duration * 0.05)
-  return cmd(nearEnd ? 'delete-watch-later-config' : 'write-watch-later-config').catch(() => {})
+async function resumePoint() {
+  // (a music video over a song is an added track: the song starts from its beginning next time)
+  if (!mpv.path || mpv.idle || !mpv.tracks.some((x) => x.type === 'video' && !x.image && !x.external)) return
+  const keep = worthResuming(mpv.time, mpv.duration)
+  const id = streamedId(mpv.path)
+  if (!id) return cmd(keep ? 'write-watch-later-config' : 'delete-watch-later-config').catch(() => {})
+  if (!left || mpv.duration < LONG) return
+  delete left[id]
+  if (keep) left[id] = Math.floor(mpv.time)
+  left = Object.fromEntries(Object.entries(left).slice(-LEFT_KEPT))
+  void kvSet('ytLeft', left)
 }
 
-type Saved = { ids: number[]; index: number; shuffle: boolean; repeat: Repeat; autoplay?: boolean; time: number }
+/** `ids`: track ids; `yt`: the YouTube songs among them. `time` was kept here up to 0.6.0-beta.2, now in queuePos. */
+type Saved = { ids: number[]; index: number; shuffle: boolean; repeat: Repeat; autoplay?: boolean; time?: number; yt?: Record<number, Kept> }
 
 function save(items: Track[], index: number, shuffle: boolean, repeat: Repeat, autoplay: boolean) {
-  // restore() drops ids that are gone from the library (ad-hoc opened files never come back)
+  // restore() drops ids that are gone from the library (ad-hoc opened files never come back). Of the streams only
+  // YouTube's are kept: a server song's address carries your sign-in
   const ids = items.map((t) => t.id)
-  kvSet('queue', { ids, index, shuffle, repeat, autoplay, time: mpv.time } satisfies Saved)
+  const yt: Record<number, Kept> = {}
+  for (const { id, path, title, artist, album, duration, art, kind } of items) {
+    if (id <= 0 && youtubeSongId(path)) yt[id] = { path, title, artist, album, duration, art, kind }
+  }
+  kvSet('queue', { ids, index, shuffle, repeat, autoplay, yt } satisfies Saved)
 }
 
 export const queue = new Queue()
 
-// position survives a restart: save it every few seconds while playing
+// position survives a restart: save it every few seconds while playing (apart from the queue, which can be thousands
+// of songs long)
 setInterval(() => {
-  if (mpv.pause || !queue.current || queue.index < 0 || lock.following) return
-  save(queue.items, queue.index, queue.shuffle, queue.repeat, queue.autoplay)
+  if (mpv.pause || mpv.idle || !queue.current || queue.index < 0 || lock.following) return
+  kvSet('queuePos', { id: queue.current.id, time: mpv.time })
   if (queue.current.kind === 'video') resumePoint() // survives a crash or a closed window
 }, 5000)

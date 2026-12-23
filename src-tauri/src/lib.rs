@@ -23,6 +23,7 @@ mod user;
 mod ytdlp;
 mod ytmusic;
 mod ytstream;
+mod ytweb;
 
 use notify_debouncer_mini::{new_debouncer, notify::RecommendedWatcher, notify::RecursiveMode, Debouncer};
 use std::path::Path;
@@ -70,7 +71,8 @@ struct Library {
   stream_art_dir: String,
 }
 
-#[tauri::command]
+// (async): a sleeping disk or a big library must not hold up the window, which runs plain commands itself
+#[tauri::command(async)]
 fn library(lib: State<Lib>) -> Res<Library> {
   let c = lib.db.lock().unwrap();
   Ok(Library {
@@ -142,7 +144,7 @@ fn lyrics_dir(lib: &Lib, key: &str) -> std::path::PathBuf {
   }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn lyrics(path: String) -> Option<lyrics::Found> {
   lyrics::local(Path::new(&path))
 }
@@ -396,7 +398,7 @@ fn read_text(path: String, playlist: Option<bool>) -> Res<String> {
 }
 
 /// A picked image file, staged so the tag editor can preview it before embedding.
-#[tauri::command]
+#[tauri::command(async)]
 fn stage_image(lib: State<Lib>, path: String) -> Res<String> {
   let bytes = std::fs::read(&path).map_err(err)?;
   if !matches!(image::guess_format(&bytes), Ok(image::ImageFormat::Png | image::ImageFormat::Jpeg)) {
@@ -493,7 +495,7 @@ async fn art_color(lib: State<'_, Lib>, art: String) -> Res<Option<String>> {
 
 /// A listening session shows guests the host's cover of a library song: a 160 px JPEG small enough to send
 /// with the song's details (64 KB at most).
-#[tauri::command]
+#[tauri::command(async)]
 fn session_art(lib: State<Lib>, art: String) -> Option<String> {
   use base64::Engine;
   let img = image::open(art_file(&lib, &art)?).ok()?.thumbnail(160, 160).to_rgb8();
@@ -535,7 +537,7 @@ async fn storage_usage(app: AppHandle) -> Res<Storage> {
 
 /// Empties streaming/: server and YT Music covers and their lyrics. The sign-in copy of a session in use and
 /// a download in progress (streaming/tmp) are left alone; the library is never touched.
-#[tauri::command]
+#[tauri::command(async)]
 fn clear_streaming_cache(app: AppHandle, lib: State<Lib>, dl: State<ytdlp::Downloads>) -> Res<()> {
   let root = lib.stream_art.dir.parent().ok_or("no data folder")?.to_path_buf();
   for sub in ["art", "lyrics"] {
@@ -548,7 +550,7 @@ fn clear_streaming_cache(app: AppHandle, lib: State<Lib>, dl: State<ytdlp::Downl
 }
 
 /// Lyrics found online for library songs: the next play looks them up again.
-#[tauri::command]
+#[tauri::command(async)]
 fn clear_lyrics_cache(lib: State<Lib>) {
   clear_dir(&lib.art.dir.with_file_name("lyrics"));
 }
@@ -585,7 +587,7 @@ fn vivid(img: &image::DynamicImage) -> Option<String> {
     .then(|| format!("#{:02x}{:02x}{:02x}", (sum[0] / w) as u8, (sum[1] / w) as u8, (sum[2] / w) as u8))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn cover(lib: State<Lib>, path: String) -> Option<String> {
   lib.art.large(Path::new(&path)).map(|p| p.to_string_lossy().into_owned())
 }
@@ -762,10 +764,10 @@ pub fn run() {
       spotify::spotify_tracks, spotify::spotify_player, spotify::spotify_control, japanese::japanese_words, japanese::japanese_install, japanese::japanese_remove,
       translate::google_translate,
       quran::quran_fetch, quran::quran_pauses, ytdlp::tools_status, ytdlp::tool_install, ytdlp::ytdlp_update,
-      ytdlp::download_add, ytdlp::download_cancel, ytdlp::youtube_search, ytdlp::youtube_list, ytdlp::youtube_ready, ytdlp::download_probe, ytdlp::youtube_video_url,
+      ytdlp::download_add, ytdlp::download_cancel, ytdlp::youtube_search, ytdlp::youtube_list, ytdlp::youtube_ready, ytdlp::download_probe,
       session::session_host, session::session_share, session::session_state, session::session_chat, session::session_kick,
       session::session_join, session::session_leave, session_art, discord::discord_set, discord::discord_ready,
-      ytmusic::ytm_home, ytmusic::ytm_search, ytmusic::ytm_album, ytmusic::ytm_artist, ytmusic::ytm_playlist, ytmusic::ytm_radio,
+      ytmusic::ytm_home, ytmusic::ytm_search, ytmusic::ytm_album, ytmusic::ytm_artist, ytmusic::ytm_playlist, ytmusic::ytm_radio, ytmusic::ytm_more, ytmusic::ytm_suggest,
       japanese::japanese_status,
       subsonic::subsonic_status, subsonic::subsonic_connect, subsonic::subsonic_logout, subsonic::subsonic_call,
       subsonic::subsonic_stream, subsonic::subsonic_cover, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
@@ -773,7 +775,7 @@ pub fn run() {
       apple::apple_logout, apple::apple_playlists, apple::apple_tracks, mpv::mpv_init, mpv::mpv_command, mpv::mpv_set,
       mpv::mpv_ytdl_sign_in, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,
       translate_local::mt_status, translate_local::mt_remove, translate_local::mt_file, ytstream::ytstream_url,
-      ytstream::ytstream_warm, ytstream::ytstream_test, account::account_sign_in, account::account_status,
+      ytstream::ytstream_warm, ytstream::ytstream_captions, ytstream::ytstream_why, ytstream::ytstream_test, account::account_sign_in, account::account_status,
       account::account_sign_out, ytmusic::ytm_library
     ])
     .build(tauri::generate_context!())

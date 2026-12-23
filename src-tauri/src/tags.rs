@@ -97,7 +97,12 @@ pub fn write(path: &Path, edit: &Edit) -> Result<(), String> {
 
         let mut tagged = lofty::read_from_path(&tmp).map_err(|e| e.to_string())?;
         if tagged.primary_tag().is_none() {
-            tagged.insert_tag(Tag::new(tagged.primary_tag_type()));
+            // an MP3 with only an old ID3v1 or APE tag: the new tag starts from it, or the fields that weren't
+            // edited would be gone from the library, which reads the primary tag
+            let kind = tagged.primary_tag_type();
+            let mut tag = tagged.first_tag().cloned().unwrap_or_else(|| Tag::new(kind));
+            tag.re_map(kind);
+            tagged.insert_tag(tag);
         }
         let tag = tagged.primary_tag_mut().ok_or("this format has no writable tag")?;
         apply(tag, edit)?;
@@ -169,6 +174,24 @@ mod tests {
             assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1, "{f}: no temp file left");
             std::fs::remove_file(&p).unwrap();
         }
+    }
+
+    #[test]
+    fn an_old_tag_keeps_its_other_fields() {
+        let d = tempfile::tempdir().unwrap();
+        let p = copy("b.mp3", d.path());
+        let kinds: Vec<_> = lofty::read_from_path(&p).unwrap().tags().iter().map(|t| t.tag_type()).collect();
+        for k in kinds {
+            k.remove_from_path(&p, WriteOptions::default()).unwrap();
+        }
+        let mut old = Tag::new(lofty::tag::TagType::Id3v1);
+        old.set_title("Old Title".into());
+        old.set_artist("Old Artist".into());
+        old.save_to_path(&p, WriteOptions::default()).unwrap();
+        write(&p, &Edit { title: Some("New Title".into()), ..Default::default() }).unwrap();
+        let t = lofty::read_from_path(&p).unwrap();
+        let tag = t.primary_tag().unwrap();
+        assert_eq!((tag.title().as_deref(), tag.artist().as_deref()), (Some("New Title"), Some("Old Artist")));
     }
 
     #[test]

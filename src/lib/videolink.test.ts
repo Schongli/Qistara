@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { parseVideoId } from './videolink'
+import { isYouTubeLink, parseVideoId } from './videolink'
+
+describe('a pasted text', () => {
+  it('is opened only when it is a YouTube link', () => {
+    for (const s of ['https://youtu.be/dQw4w9WgXcQ', ' https://music.youtube.com/playlist?list=PLx \n', 'http://m.youtube.com/watch?v=dQw4w9WgXcQ']) expect(isYouTubeLink(s), s).toBe(true)
+    for (const s of ['', 'dQw4w9WgXcQ', 'https://youtube.com.evil.example/x', 'https://example.com/?u=https://youtu.be/x', 'see https://youtu.be/dQw4w9WgXcQ', 'https://']) {
+      expect(isYouTubeLink(s), s).toBe(false)
+    }
+  })
+})
 
 describe('music video links', () => {
   it('finds the video in any YouTube link', () => {

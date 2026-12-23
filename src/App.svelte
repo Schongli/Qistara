@@ -40,7 +40,8 @@
   import TagEditor from './components/TagEditor.svelte'
   import { createPlaylist, updatePlaylist } from './lib/library.svelte'
   import type { Rules } from './lib/smart'
-  import { lib, love } from './lib/library.svelte'
+  import { lib } from './lib/library.svelte'
+  import { loveAny } from './lib/ytsaved.svelte'
   import { nav, ui } from './lib/nav.svelte'
   import { queue } from './lib/queue.svelte'
   import { mpv, seek, SHOWS_VIDEO, startMpv, togglePause } from './lib/player.svelte'
@@ -51,7 +52,7 @@
   import MusicVideoSheet from './components/MusicVideoSheet.svelte'
   import PlaybackSetup from './components/PlaybackSetup.svelte'
   import { toggleVideo } from './lib/musicvideo.svelte'
-  import { openFiles } from './lib/open'
+  import { openFiles, pasteLink } from './lib/open'
   import './lib/media.svelte'
   import './lib/settings.svelte'
   import './lib/lyrics.svelte'
@@ -119,7 +120,7 @@
     'Ctrl+Down': { run: () => setVolume(Math.max(0, volume() - 5)) },
     'Ctrl+S': { run: () => (video ? false : queue.toggleShuffle()) },
     'Ctrl+R': { run: () => queue.cycleRepeat() },
-    'Ctrl+L': { run: () => (queue.current && queue.current.id > 0 ? love(queue.current) : false) },
+    'Ctrl+L': { run: () => (queue.current ? loveAny(queue.current) : false) },
     'Ctrl+Shift+L': { run: () => panel('lyrics') },
     'Ctrl+Shift+Q': { run: () => panel('queue') },
     'Ctrl+Shift+V': { run: () => toggleVideo() },
@@ -142,7 +143,7 @@
   })
 </script>
 
-<svelte:window onkeydown={keys} onmouseup={(e) => e.button === 3 && nav.back()} />
+<svelte:window onkeydown={keys} onpaste={pasteLink} onmouseup={(e) => e.button === 3 && nav.back()} />
 
 {#if ui.mini}<MiniPlayer />{/if}
 <div class="app" class:video class:hidden={ui.mini}>
@@ -239,7 +240,12 @@
   <SurahPicker track={ui.quranPick} onclose={() => (ui.quranPick = null)} />
 {/if}
 <ContextMenu />
-{#if ui.toast}<div class="toast" role="status">{ui.toast}</div>{/if}
+{#if ui.toast}
+  {@const { text, action } = ui.toast}
+  <div class="toast" role="status">
+    {text}{#if action}<button class="act press" onclick={() => { const { run } = action; ui.toast = null; run() }}>{action.label}</button>{/if}
+  </div>
+{/if}
 
 <style>
   .app { position: relative; height: 100vh; display: flex; flex-direction: column; }
@@ -250,6 +256,8 @@
     padding: 9px 16px; border-radius: var(--r-lg); background: var(--bar); backdrop-filter: var(--blur);
     border: 1px solid var(--sep); box-shadow: var(--shadow-pop); animation: rise 220ms var(--ease-out);
   }
+  .toast .act { margin: -4px -8px -4px 12px; padding: 4px 8px; border-radius: var(--r-sm); font-weight: 650; color: var(--accent); }
+  .toast .act:hover { background: var(--fill-2); }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
   .main { position: relative; flex: 1; min-width: 0; background: var(--bg); }
   .content { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--bar-h) + 28px) 28px 48px; }

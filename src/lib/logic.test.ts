@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { byName, quality, time, totalTime } from './format'
-import { autoplayPicks, indexAfterMove, insertAfter, move, nextIndex, shuffleRest } from './queue'
+import { autoplayPicks, indexAfterMove, insertAfter, move, nextIndex, shuffleRest, worthResuming } from './queue'
 import { project, rubberband, velocity } from './gesture'
 import { matchTracks } from './musicbrainz'
 
@@ -93,4 +93,13 @@ describe('autoplay', () => {
     const all = [t(2, { lastPlayed: now - 60 }), t(3, { artist: 'Z', genre: 'Z' }), t(4)]
     expect(autoplayPicks(all, seed, new Set(), 2, () => 0, now).map((x) => x.id)).toEqual([4, 3])
   })
+})
+
+it('resumes from the middle, not from the first moments or the end', () => {
+  expect(worthResuming(3, 3600)).toBe(false)
+  expect(worthResuming(90, 3600)).toBe(true)
+  expect(worthResuming(3575, 3600)).toBe(false) // the last half minute of an hour
+  expect(worthResuming(170, 200)).toBe(true) // 5 % of a song is 10 s
+  expect(worthResuming(192, 200)).toBe(false)
+  expect(worthResuming(90, 0)).toBe(true) // length not known yet
 })

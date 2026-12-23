@@ -1,14 +1,15 @@
 // Fast YouTube playback, the way Sonora does it (written for Qistara, none of its code): ask YouTube's player API
-// for a song's sound from a guest client whose stream addresses need no deciphering, check the address with a
-// two-byte read, keep it until shortly before it expires, and serve mpv from a loopback server that fetches it in
-// ranges and asks again when YouTube refuses an address mid-song. The next songs and the one under the pointer are
-// looked up and their first megabyte fetched ahead, so they start at once. yt-dlp (the user's sign-in included) is
-// the fallback when the guest clients can't open a song.
+// for a video's sound and picture from a guest client whose stream addresses need no deciphering, check a new
+// client's address with a two-byte read, keep it until shortly before it expires, and serve mpv from a loopback
+// server that fetches it in ranges and asks again when YouTube refuses an address midway. The next songs and the one
+// under the pointer are looked up and their first megabyte fetched ahead, so they start at once. yt-dlp (the user's
+// sign-in included) is the fallback when the guest clients can't open a video. A client YouTube refuses twice is set
+// aside, so a client that stops working costs two songs a little time, not every song.
 //
 // Only the video id and the client's description go to YouTube: no cookies, and the visitor id YouTube hands out
 // is kept in memory for this run only. The server listens on 127.0.0.1, answers only Host: 127.0.0.1:<port> and a
 // path with this run's random token, and fetches only https addresses on YouTube's video host.
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Write;
@@ -21,29 +22,36 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_http::reqwest;
 
 const PLAYER: &str = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
-/// The guest clients asked, in order: their stream addresses come signed, with nothing to decipher.
+/// The guest clients asked, in order: their stream addresses come signed, with nothing to decipher and no proof-of-
+/// origin token. YouTube retires these from time to time (ANDROID_VR 1.65 and IOS were refused everywhere from
+/// August 2026): yt-dlp's `INNERTUBE_CLIENTS` (extractor/youtube/_base.py) shows what works now.
 const CLIENTS: [Client; 2] = [
     Client {
-        name: "ANDROID_VR",
-        id: "28",
-        version: "1.65.10",
-        user_agent: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-        device: &[("deviceMake", "Oculus"), ("deviceModel", "Quest 3"), ("osName", "Android"), ("osVersion", "12L"), ("androidSdkVersion", "32")],
+        name: "VISIONOS",
+        id: "101",
+        version: "1.02",
+        user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+        device: &[("deviceMake", "Apple"), ("deviceModel", "RealityDevice17,1"), ("osName", "visionOS"), ("osVersion", "26.5.23O471")],
     },
+    // for "made for kids" videos, which the first one doesn't get
     Client {
-        name: "IOS",
-        id: "5",
-        version: "20.10.4",
-        user_agent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+        name: "IOS_PRODUCER",
+        id: "92",
+        version: "0.147.945",
+        user_agent: "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
         device: &[("deviceMake", "Apple"), ("deviceModel", "iPhone16,2"), ("osName", "iPhone"), ("osVersion", "18.3.2.22D82")],
     },
 ];
+/// Refused this often in a row, a client isn't asked again this run.
+const SET_ASIDE: i8 = -2;
 /// How much is fetched per request from YouTube's video host (it slows down long single reads).
 const CHUNK: u64 = 1 << 20;
+/// The same for a picture, which is some ten times bigger.
+const PICTURE_CHUNK: u64 = 8 << 20;
 /// What is fetched ahead for a song that will probably play next.
 const AHEAD: usize = 1 << 20;
 /// Streams kept; their read-ahead bytes stay within MAX_AHEAD in all.
-const KEEP: usize = 32;
+const KEEP: usize = 64;
 const MAX_AHEAD: usize = 16 << 20;
 /// An address is used until this long before YouTube says it expires.
 const MARGIN: u64 = 30 * 60;
@@ -59,7 +67,49 @@ struct Client {
     device: &'static [(&'static str, &'static str)],
 }
 
-/// A song's sound: where to fetch it and how.
+/// What is asked of a video: its sound, or its picture alone (mpv plays the two together, mpv.rs with_sound).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Part {
+    Sound,
+    Picture,
+}
+type Key = (String, Part);
+
+/// How the page wants YouTube's streams: yt-dlp's sign-in, Premium sound, and the tallest picture.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Want {
+    cookies: Option<crate::ytdlp::Cookies>,
+    premium: bool,
+    height: u32,
+}
+
+impl Default for Want {
+    fn default() -> Self {
+        Self { cookies: None, premium: false, height: 1080 }
+    }
+}
+
+/// What a video says about itself besides its streams.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct About {
+    title: String,
+    channel: String,
+    duration: Option<f64>,
+    captions: Vec<Caption>,
+    /// (seconds, title)
+    chapters: Vec<(u32, String)>,
+}
+
+/// Captions a video carries: the track's name and language, and YouTube's address for them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Caption {
+    name: String,
+    lang: String,
+    #[serde(skip)]
+    url: String,
+}
+
+/// One part of a video: where to fetch it and how.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stream {
     url: String,
@@ -75,27 +125,31 @@ pub struct Stream {
     /// YouTube's format number: a renewed address continues a song only when it's the same format and length
     itag: Option<u32>,
     ahead: Option<Arc<Vec<u8>>>,
+    about: Arc<About>,
 }
 
 #[derive(Default)]
 pub struct Engine {
     /// (port, token) once the server runs
     server: OnceLock<(u16, String)>,
-    streams: Mutex<HashMap<String, Stream>>,
-    order: Mutex<VecDeque<String>>,
+    streams: Mutex<HashMap<Key, Stream>>,
+    order: Mutex<VecDeque<Key>>,
     visitor: Mutex<Option<String>>,
     /// the client that worked last
     client: AtomicUsize,
-    warming: Mutex<HashSet<String>>,
-    /// the sign-in yt-dlp uses and whether Premium quality is wanted: what the page last asked with
-    wants: Mutex<(Option<crate::ytdlp::Cookies>, bool)>,
-    /// one lookup per song at a time
+    warming: Mutex<HashSet<Key>>,
+    /// what mpv is reading now (how many reads of each): never fetched ahead at the same time
+    playing: Mutex<HashMap<Key, usize>>,
+    /// what the page last asked with
+    want: Mutex<Want>,
+    /// one lookup per video at a time
     busy: Mutex<HashMap<String, Arc<tauri::async_runtime::Mutex<()>>>>,
-    /// songs no engine could open lately, and why: asked again at once, they fail at once (mpv then plays them
+    /// videos no engine could open lately, and why: asked again at once, they fail at once (mpv then plays them
     /// through its hook without waiting for the same lookups twice)
-    failed: Mutex<HashMap<String, (Instant, String)>>,
-    /// guest clients whose addresses YouTube stopped serving mid-song this run: not asked again
-    distrusted: Mutex<HashSet<usize>>,
+    failed: Mutex<HashMap<Key, (Instant, String)>>,
+    /// what this run knows of each guest client: 1 its addresses work, 0 nothing yet, below that how often in a row
+    /// they were refused (SET_ASIDE: not asked again)
+    trust: Mutex<[i8; CLIENTS.len()]>,
 }
 
 /// How long a song that couldn't be opened isn't looked up again.
@@ -150,7 +204,7 @@ fn valid_id(id: &str) -> bool {
 fn body(c: &Client, id: &str, visitor: Option<&str>) -> Value {
     let mut client = json!({ "clientName": c.name, "clientVersion": c.version, "hl": "en", "gl": "US" });
     for (k, v) in c.device {
-        client[*k] = if *k == "androidSdkVersion" { json!(v.parse::<u32>().unwrap_or(0)) } else { json!(v) };
+        client[*k] = json!(v);
     }
     if let Some(v) = visitor {
         client["visitorData"] = json!(v);
@@ -159,24 +213,107 @@ fn body(c: &Client, id: &str, visitor: Option<&str>) -> Value {
         "playbackContext": { "contentPlaybackContext": { "html5Preference": "HTML5_PREF_WANTS" } } })
 }
 
-/// The sound to play from a player reply: the best audio format whose address is plain (not ciphered), the
-/// original language when a song has dubbed tracks, without dynamic-range compression. Err says why not.
-pub fn pick_audio(reply: &Value) -> Result<(String, &'static str, Option<u64>), String> {
+/// Why a live stream isn't played from here: it has no fixed length. mpv's hook plays it (youtube.svelte.ts).
+const LIVE: &str = "a live stream";
+
+/// The formats in a player reply whose address is plain (not ciphered). Err says why there are none.
+fn formats(reply: &Value) -> Result<impl Iterator<Item = &Value>, String> {
     let status = reply["playabilityStatus"]["status"].as_str().unwrap_or("");
     if status != "OK" {
         let why = reply["playabilityStatus"]["reason"].as_str().unwrap_or(status);
         return Err(format!("YouTube: {why}"));
     }
-    let formats = reply["streamingData"]["adaptiveFormats"].as_array().ok_or("YouTube sent no streams")?;
+    if reply["videoDetails"]["isLive"].as_bool().unwrap_or(false) {
+        return Err(LIVE.into());
+    }
+    let all = reply["streamingData"]["adaptiveFormats"].as_array().ok_or("YouTube sent no streams")?;
+    Ok(all.iter().filter(|f| f["url"].as_str().is_some_and(youtube_media)))
+}
+
+type Found = (String, &'static str, Option<u64>);
+
+fn found(f: &Value) -> Found {
+    let mime = ["audio/mp4", "video/mp4", "video/webm"].into_iter().find(|m| f["mimeType"].as_str().is_some_and(|t| t.starts_with(m))).unwrap_or("audio/webm");
+    (f["url"].as_str().unwrap_or_default().to_string(), mime, f["contentLength"].as_str().and_then(|n| n.parse().ok()))
+}
+
+/// The sound to play from a player reply: the best audio format, in the original language when a video has dubbed
+/// tracks, without dynamic-range compression.
+pub fn pick_audio(reply: &Value) -> Result<Found, String> {
     let audio = |f: &&Value| {
         f["mimeType"].as_str().is_some_and(|m| m.starts_with("audio/"))
-            && f["url"].as_str().is_some_and(youtube_media)
             && !f["isDrc"].as_bool().unwrap_or(false)
             && f["audioTrack"]["audioIsDefault"].as_bool().unwrap_or(true)
     };
-    let best = formats.iter().filter(audio).max_by_key(|f| f["bitrate"].as_u64().unwrap_or(0)).ok_or("no plain audio stream (this client would need deciphering)")?;
-    let mime = if best["mimeType"].as_str().unwrap_or("").starts_with("audio/mp4") { "audio/mp4" } else { "audio/webm" };
-    Ok((best["url"].as_str().unwrap_or_default().to_string(), mime, best["contentLength"].as_str().and_then(|n| n.parse().ok())))
+    let best = formats(reply)?.filter(audio).max_by_key(|f| f["bitrate"].as_u64().unwrap_or(0));
+    best.map(found).ok_or_else(|| "no plain audio stream (this client would need deciphering)".into())
+}
+
+/// The picture to play: the sharpest up to `height` lines (the short side, so an upright video counts the same),
+/// then the most frames; H.264 before VP9 before AV1, because every graphics chip decodes it. HDR only when that's
+/// all there is.
+pub fn pick_video(reply: &Value, height: u32) -> Result<Found, String> {
+    let lines = |f: &Value| f["height"].as_u64().unwrap_or(0).min(f["width"].as_u64().unwrap_or(u64::MAX));
+    let codec = |f: &Value| {
+        let t = f["mimeType"].as_str().unwrap_or("");
+        if t.contains("avc1") { 3 } else if t.contains("vp9") || t.contains("vp09.00") { 2 } else { 1 }
+    };
+    let video: Vec<&Value> = formats(reply)?.filter(|f| f["mimeType"].as_str().is_some_and(|m| m.starts_with("video/"))).collect();
+    let hdr = |f: &Value| f["qualityLabel"].as_str().is_some_and(|q| q.contains("HDR"));
+    let fits = video.iter().filter(|f| lines(f) <= height as u64).max_by_key(|f| (!hdr(f), lines(f), f["fps"].as_u64().unwrap_or(0), codec(f), f["bitrate"].as_u64().unwrap_or(0)));
+    fits.or_else(|| video.iter().min_by_key(|f| lines(f))).map(|f| found(f)).ok_or_else(|| "no plain picture stream".into())
+}
+
+/// Chapters written in a video's description, as YouTube reads them: a line per chapter starting with its time, the
+/// first at 0:00, at least three, in order.
+pub fn chapters_in(description: &str) -> Vec<(u32, String)> {
+    let at = |line: &str| -> Option<(u32, String)> {
+        let line = line.trim_start_matches(|c: char| c.is_whitespace() || "-–—•*►▶([".contains(c));
+        let (time, title) = line.split_at(line.find(|c: char| !c.is_ascii_digit() && c != ':')?);
+        let title = title.trim_matches(|c: char| c.is_whitespace() || "-–—•*:|)]".contains(c));
+        (!title.is_empty()).then_some((crate::ytmusic::seconds(time)? as u32, title.chars().take(200).collect()))
+    };
+    let all: Vec<(u32, String)> = description.lines().filter_map(at).collect();
+    let ok = all.len() >= 3 && all[0].0 == 0 && all.windows(2).all(|w| w[0].0 < w[1].0);
+    if ok { all } else { Vec::new() }
+}
+
+/// Chapters as an ffmetadata file, which mpv reads (`chapters-file`).
+fn ffmetadata(chapters: &[(u32, String)]) -> String {
+    let clean = |t: &str| t.chars().filter(|c| !c.is_control()).flat_map(|c| if "=;#\\".contains(c) { vec!['\\', c] } else { vec![c] }).collect::<String>();
+    let one = |(i, (at, title)): (usize, &(u32, String))| {
+        let end = chapters.get(i + 1).map_or(at + 1, |n| n.0);
+        format!("[CHAPTER]\nTIMEBASE=1/1\nSTART={at}\nEND={end}\ntitle={}\n", clean(title))
+    };
+    format!(";FFMETADATA1\n{}", chapters.iter().enumerate().map(one).collect::<String>())
+}
+
+/// Only YouTube's own caption addresses are fetched.
+fn youtube_captions(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| u.scheme() == "https" && u.host_str() == Some("www.youtube.com") && u.path() == "/api/timedtext")
+}
+
+/// The captions and chapters in a player reply; people's captions come before YouTube's automatic ones.
+fn about(reply: &Value) -> About {
+    let tracks = reply["captions"]["playerCaptionsTracklistRenderer"]["captionTracks"].as_array();
+    let auto = |t: &&Value| t["kind"] == "asr";
+    let mut tracks: Vec<&Value> = tracks.into_iter().flatten().collect();
+    tracks.sort_by_key(auto);
+    let name = |n: &Value| n["simpleText"].as_str().map(str::to_owned).unwrap_or_else(|| n["runs"].as_array().into_iter().flatten().filter_map(|r| r["text"].as_str()).collect());
+    let caption = |t: &Value| {
+        let mut url = url::Url::parse(t["baseUrl"].as_str()?).ok()?;
+        let rest: Vec<(String, String)> = url.query_pairs().filter(|(k, _)| k != "fmt").map(|(k, v)| (k.into(), v.into())).collect();
+        url.query_pairs_mut().clear().extend_pairs(rest).append_pair("fmt", "vtt");
+        Some(Caption { name: name(&t["name"]), lang: t["languageCode"].as_str()?.to_string(), url: url.into() }).filter(|c| youtube_captions(&c.url))
+    };
+    let d = &reply["videoDetails"];
+    About {
+        title: d["title"].as_str().unwrap_or_default().to_string(),
+        channel: d["author"].as_str().unwrap_or_default().trim_end_matches(" - Topic").to_string(),
+        duration: d["lengthSeconds"].as_str().and_then(|n| n.parse().ok()),
+        captions: tracks.into_iter().filter_map(caption).collect(),
+        chapters: chapters_in(d["shortDescription"].as_str().unwrap_or("")),
+    }
 }
 
 /// The visitor id in YouTube's sw.js_data reply (a base64 "Cg…" string), for a client YouTube wants one from.
@@ -233,55 +370,114 @@ impl Engine {
         serde_json::from_str(&r.text().await.map_err(|e| e.to_string())?).map_err(|_| "unexpected reply".to_string())
     }
 
-    /// One guest client: its reply, asked again with a visitor id when YouTube wants one.
-    async fn guest(&self, i: usize, id: &str) -> Result<Stream, String> {
+    /// One guest client: the part asked for from its reply (asked again with a visitor id when YouTube wants one),
+    /// and the other part when that's there too, so a video needs one lookup.
+    async fn guest(&self, i: usize, id: &str, part: Part, height: u32) -> Result<(Stream, Option<Stream>), String> {
         let c = &CLIENTS[i];
         let known = self.visitor.lock().unwrap().clone();
         let mut reply = self.ask(c, id, known.as_deref()).await?;
-        if pick_audio(&reply).is_err() && known.is_none()
+        if formats(&reply).err().is_some_and(|e| e != LIVE) && known.is_none()
             && let Some(v) = self.visitor().await {
                 reply = self.ask(c, id, Some(&v)).await?;
             }
         if let Some(v) = reply["responseContext"]["visitorData"].as_str().and_then(|v| visitor_in(&format!("\"{v}\""))) {
             self.visitor.lock().unwrap().get_or_insert(v);
         }
-        let (url, mime, len) = pick_audio(&reply)?;
-        Ok(Stream { expires: expires(&url), itag: itag(&url), url, user_agent: c.user_agent.into(), mime, len, engine: c.name, client: Some(i), ahead: None })
+        let about = Arc::new(about(&reply));
+        let stream = |(url, mime, len): Found| Stream { expires: expires(&url), itag: itag(&url), url, user_agent: c.user_agent.into(), mime, len, engine: c.name, client: Some(i), ahead: None, about: about.clone() };
+        let (sound, picture) = (pick_audio(&reply).map(stream), pick_video(&reply, height).map(stream));
+        match part {
+            Part::Sound => Ok((sound?, picture.ok())),
+            Part::Picture => Ok((picture?, sound.ok())),
+        }
     }
 
-    /// A song's sound: the guest clients (the one that worked last first), each address checked; then yt-dlp with
-    /// the user's sign-in. With Premium quality chosen and a sign-in, yt-dlp is asked first.
-    async fn resolve(&self, app: &AppHandle, id: &str) -> Result<Stream, String> {
+    /// Whether a guest client's address can be used. One from a client whose addresses worked this run is taken as it
+    /// is (if YouTube refuses it after all, `serve` asks again); another is tried deep in the file first.
+    async fn usable(&self, i: usize, s: &Stream) -> Result<bool, String> {
+        if self.trust.lock().unwrap()[i] > 0 {
+            return Ok(true);
+        }
+        let ok = probe(s).await?;
+        if ok {
+            self.trust.lock().unwrap()[i] = 1;
+        } else {
+            self.refused(i);
+        }
+        Ok(ok)
+    }
+
+    /// YouTube refused this client's address where it was tried.
+    fn refused(&self, i: usize) {
+        let mut trust = self.trust.lock().unwrap();
+        trust[i] = trust[i].min(0) - 1;
+        if trust[i] == SET_ASIDE {
+            log::warn!("stream: YouTube refuses {}'s addresses; using the others for this run", CLIENTS[i].name);
+        }
+    }
+
+    /// YouTube refused an address midway. The first time it may just have expired, or the computer moved to another
+    /// network: the client's next address is tried deep in the file again. Refused `again`, the client is set aside.
+    fn refused_midway(&self, s: &Stream, again: bool) {
+        let Some(i) = s.client else { return };
+        let mut trust = self.trust.lock().unwrap();
+        trust[i] = if again { SET_ASIDE } else { trust[i].min(0) };
+        if again {
+            log::warn!("stream: {}'s addresses stop midway; using the others for this run", CLIENTS[i].name);
+        }
+    }
+
+    /// The guest clients to ask, the one that worked last first, without those set aside.
+    fn clients(&self) -> Vec<usize> {
+        let first = self.client.load(SeqCst) % CLIENTS.len();
+        let trust = *self.trust.lock().unwrap();
+        (0..CLIENTS.len()).map(|n| (first + n) % CLIENTS.len()).filter(|&i| trust[i] > SET_ASIDE).collect()
+    }
+
+    /// One part of a video: the guest clients, then yt-dlp with the user's sign-in. For Premium sound with a sign-in,
+    /// yt-dlp is asked first. The other part, found on the way, is kept.
+    async fn resolve(&self, app: &AppHandle, id: &str, part: Part) -> Result<Stream, String> {
         let started = Instant::now();
-        let (cookies, premium) = self.wants.lock().unwrap().clone();
-        let premium = premium && cookies.is_some();
+        let want = self.want.lock().unwrap().clone();
+        let premium = want.premium && want.cookies.is_some();
+        let other = if part == Part::Sound { Part::Picture } else { Part::Sound };
         let mut why = Vec::new();
-        if premium {
-            match with_ytdlp(app, id, &cookies).await {
-                Ok(s) => {
+        if premium && part == Part::Sound {
+            match with_ytdlp(app, id, part, &want).await {
+                Ok((s, _)) => {
                     log::info!("stream {id}: yt-dlp (Premium quality) in {} ms", started.elapsed().as_millis());
                     return Ok(s);
                 }
                 Err(e) => why.push(format!("yt-dlp: {e}")),
             }
         }
-        let first = self.client.load(SeqCst) % CLIENTS.len();
-        let distrusted = self.distrusted.lock().unwrap().clone();
-        for i in (0..CLIENTS.len()).map(|n| (first + n) % CLIENTS.len()).filter(|i| !distrusted.contains(i)) {
-            match self.guest(i, id).await {
-                Ok(s) if probe(&s).await => {
-                    self.client.store(i, SeqCst);
-                    log::info!("stream {id}: {} in {} ms", s.engine, started.elapsed().as_millis());
-                    return Ok(s);
-                }
-                Ok(_) => why.push(format!("{}: address refused deep in the file", CLIENTS[i].name)),
-                Err(e) => why.push(format!("{}: {e}", CLIENTS[i].name)),
-            }
+        for i in self.clients() {
+            let e = match self.guest(i, id, part, want.height).await {
+                Ok((s, too)) => match self.usable(i, &s).await {
+                    Ok(true) => {
+                        self.client.store(i, SeqCst);
+                        log::info!("stream {id}: {} in {} ms", s.engine, started.elapsed().as_millis());
+                        if let Some(o) = too.filter(|_| !(premium && other == Part::Sound) && self.cached(id, other).is_none()) {
+                            self.keep(id, other, o);
+                        }
+                        return Ok(s);
+                    }
+                    Ok(false) => "address refused deep in the file".into(),
+                    Err(e) => e,
+                },
+                // no client or yt-dlp lookup changes that: mpv's hook plays it
+                Err(e) if e == LIVE => return Err(e),
+                Err(e) => e,
+            };
+            why.push(format!("{}: {e}", CLIENTS[i].name));
         }
-        if !premium {
-            match with_ytdlp(app, id, &cookies).await {
-                Ok(s) => {
+        if !(premium && part == Part::Sound) {
+            match with_ytdlp(app, id, part, &want).await {
+                Ok((s, too)) => {
                     log::info!("stream {id}: yt-dlp in {} ms ({})", started.elapsed().as_millis(), why.join("; "));
+                    if let Some(o) = too {
+                        self.keep(id, other, o);
+                    }
                     return Ok(s);
                 }
                 Err(e) => why.push(format!("yt-dlp: {e}")),
@@ -293,22 +489,12 @@ impl Engine {
     }
 
     /// The sign-in and quality the page asks with; a change drops what was found with the old ones.
-    fn ask_with(&self, cookies: Option<crate::ytdlp::Cookies>, premium: bool) {
-        let mut wants = self.wants.lock().unwrap();
-        if *wants != (cookies.clone(), premium) {
-            *wants = (cookies, premium);
-            drop(wants);
+    fn ask_with(&self, new: Want) {
+        let mut want = self.want.lock().unwrap();
+        if *want != new {
+            *want = new;
+            drop(want);
             self.forget_all();
-        }
-    }
-
-    /// YouTube stopped serving this client's address mid-song even after asking again: its addresses aren't used
-    /// for the rest of the run (the other client and yt-dlp are).
-    fn distrust(&self, s: &Stream) {
-        if let Some(i) = s.client
-            && self.distrusted.lock().unwrap().insert(i)
-        {
-            log::warn!("stream: {} addresses stop mid-song; using the others for this run", CLIENTS[i].name);
         }
     }
 
@@ -319,16 +505,17 @@ impl Engine {
         self.failed.lock().unwrap().clear();
     }
 
-    fn cached(&self, id: &str) -> Option<Stream> {
-        self.streams.lock().unwrap().get(id).filter(|s| fresh(s)).cloned()
+    fn cached(&self, id: &str, part: Part) -> Option<Stream> {
+        self.streams.lock().unwrap().get(&(id.to_string(), part)).filter(|s| fresh(s)).cloned()
     }
 
-    fn keep(&self, id: &str, s: Stream) {
+    fn keep(&self, id: &str, part: Part, s: Stream) {
+        let key = (id.to_string(), part);
         let mut streams = self.streams.lock().unwrap();
         let mut order = self.order.lock().unwrap();
-        order.retain(|x| x != id);
-        order.push_back(id.to_string());
-        streams.insert(id.to_string(), s);
+        order.retain(|x| *x != key);
+        order.push_back(key.clone());
+        streams.insert(key, s);
         while order.len() > KEEP {
             if let Some(old) = order.pop_front() {
                 streams.remove(&old);
@@ -346,15 +533,16 @@ impl Engine {
         }
     }
 
-    fn forget(&self, id: &str) {
-        self.streams.lock().unwrap().remove(id);
-        self.failed.lock().unwrap().remove(id);
+    fn forget(&self, id: &str, part: Part) {
+        let key = (id.to_string(), part);
+        self.streams.lock().unwrap().remove(&key);
+        self.failed.lock().unwrap().remove(&key);
     }
 
-    /// The stream for a song, from what's kept or looked up now. A song is looked up once at a time: a second
-    /// ask (mpv opening the song while it's being fetched ahead) waits for the first.
-    async fn stream(&self, app: &AppHandle, id: &str) -> Result<Stream, String> {
-        if let Some(s) = self.cached(id) {
+    /// A stream, from what's kept or looked up now. A video is looked up once at a time: a second ask (mpv opening
+    /// the song while it's being fetched ahead, or its sound while its picture is looked up) waits for the first.
+    async fn stream(&self, app: &AppHandle, id: &str, part: Part) -> Result<Stream, String> {
+        if let Some(s) = self.cached(id, part) {
             return Ok(s);
         }
         let lock = {
@@ -365,52 +553,109 @@ impl Engine {
             busy.entry(id.to_string()).or_default().clone()
         };
         let _one = lock.lock().await;
-        if let Some(s) = self.cached(id) {
+        if let Some(s) = self.cached(id, part) {
             return Ok(s);
         }
-        if let Some((_, why)) = self.failed.lock().unwrap().get(id).filter(|(at, _)| at.elapsed() < FAILED_FOR) {
+        let key = (id.to_string(), part);
+        if let Some((_, why)) = self.failed.lock().unwrap().get(&key).filter(|(at, _)| at.elapsed() < FAILED_FOR) {
             return Err(why.clone());
         }
-        match self.resolve(app, id).await {
+        match self.resolve(app, id, part).await {
             Ok(s) => {
-                self.keep(id, s.clone());
+                self.keep(id, part, s.clone());
                 Ok(s)
             }
             Err(e) => {
                 let mut failed = self.failed.lock().unwrap();
                 failed.retain(|_, (at, _)| at.elapsed() < FAILED_FOR);
-                failed.insert(id.to_string(), (Instant::now(), e.clone()));
+                failed.insert(key, (Instant::now(), e.clone()));
                 Err(e)
             }
         }
     }
 
-    /// Looks a song up and fetches its first megabyte, unless that's already done.
-    async fn warm(&self, app: &AppHandle, id: &str) {
-        if self.cached(id).is_some_and(|s| s.ahead.is_some()) || !self.warming.lock().unwrap().insert(id.to_string()) {
+    /// Looks a stream up and fetches its first megabyte, unless that's already done.
+    async fn warm(&self, app: &AppHandle, id: &str, part: Part) {
+        let key = (id.to_string(), part);
+        if self.cached(id, part).is_some_and(|s| s.ahead.is_some()) || !self.warming.lock().unwrap().insert(key.clone()) {
             return;
         }
-        if let Ok(s) = self.stream(app, id).await
-            && s.ahead.is_none() {
-                let end = s.len.map_or(AHEAD as u64, |n| n.min(AHEAD as u64)).saturating_sub(1);
-                if let Ok(Ok(bytes)) = fetch(&s, 0, end).await
-                    && let Some(k) = self.streams.lock().unwrap().get_mut(id).filter(|k| k.url == s.url) {
-                        k.ahead = Some(Arc::new(bytes));
-                    }
-            }
-        self.warming.lock().unwrap().remove(id);
+        if let Ok(s) = self.stream(app, id, part).await {
+            self.fetch_ahead(&key, &s).await;
+        }
+        self.warming.lock().unwrap().remove(&key);
     }
 
-    fn url(&self, id: &str) -> Option<String> {
-        self.server.get().map(|(port, token)| format!("http://127.0.0.1:{port}/{token}/yt/{id}"))
+    /// The first megabyte of a stream, kept for when mpv asks. Stops as soon as mpv reads the stream itself: the two
+    /// would share the connection's speed for the same bytes, just when the song should start.
+    async fn fetch_ahead(&self, key: &Key, s: &Stream) {
+        let taken = || self.playing.lock().unwrap().contains_key(key);
+        if s.ahead.is_some() || taken() {
+            return;
+        }
+        let end = s.len.map_or(AHEAD as u64, |n| n.min(AHEAD as u64)).saturating_sub(1);
+        let Ok(Ok(mut r)) = open(s, 0, end).await else { return };
+        let mut bytes = Vec::with_capacity(end as usize + 1);
+        while bytes.len() <= end as usize {
+            match r.chunk().await {
+                _ if taken() => return,
+                Ok(Some(c)) => bytes.extend_from_slice(&c),
+                _ => return,
+            }
+        }
+        bytes.truncate(end as usize + 1);
+        if let Some(k) = self.streams.lock().unwrap().get_mut(key).filter(|k| k.url == s.url) {
+            k.ahead = Some(Arc::new(bytes));
+        }
+    }
+
+    /// What's known about a video already looked up.
+    fn about(&self, id: &str) -> Arc<About> {
+        self.cached(id, Part::Picture).or_else(|| self.cached(id, Part::Sound)).map(|s| s.about).unwrap_or_default()
+    }
+
+    fn url(&self, what: &str, id: &str) -> Option<String> {
+        self.server.get().map(|(port, token)| format!("http://127.0.0.1:{port}/{token}/{what}/{id}"))
     }
 }
 
-/// The stream yt-dlp finds, with the user's sign-in.
-async fn with_ytdlp(app: &AppHandle, id: &str, cookies: &Option<crate::ytdlp::Cookies>) -> Result<Stream, String> {
-    let a = crate::ytdlp::audio_stream(app, id, cookies).await?;
-    let user_agent = a.user_agent.unwrap_or_else(|| "Mozilla/5.0".into());
-    Ok(Stream { expires: expires(&a.url), itag: itag(&a.url), url: a.url, user_agent, mime: a.mime, len: a.len, engine: "yt-dlp", client: None, ahead: None })
+/// Marks a stream as being read by mpv for as long as it lives.
+struct Playing<'a>(&'a Engine, Key);
+
+impl<'a> Playing<'a> {
+    fn new(e: &'a Engine, key: Key) -> Self {
+        *e.playing.lock().unwrap().entry(key.clone()).or_default() += 1;
+        Self(e, key)
+    }
+}
+
+impl Drop for Playing<'_> {
+    fn drop(&mut self) {
+        let mut playing = self.0.playing.lock().unwrap();
+        if let Some(n) = playing.get_mut(&self.1) {
+            *n -= 1;
+            if *n == 0 {
+                playing.remove(&self.1);
+            }
+        }
+    }
+}
+
+/// The part asked for as yt-dlp finds it, with the user's sign-in, and a video's sound along with its picture.
+async fn with_ytdlp(app: &AppHandle, id: &str, part: Part, want: &Want) -> Result<(Stream, Option<Stream>), String> {
+    let found = crate::ytdlp::streams(app, id, &want.cookies, (part == Part::Picture).then_some(want.height)).await?;
+    let about = Arc::new(About {
+        title: found.title,
+        channel: found.channel,
+        duration: found.duration,
+        captions: found.captions.into_iter().map(|(name, lang, url)| Caption { name, lang, url }).filter(|c| youtube_captions(&c.url)).collect(),
+        chapters: found.chapters,
+    });
+    let stream = |a: crate::ytdlp::MediaStream| Stream {
+        expires: expires(&a.url), itag: itag(&a.url), url: a.url, user_agent: a.user_agent.unwrap_or_else(|| "Mozilla/5.0".into()),
+        mime: a.mime, len: a.len, engine: "yt-dlp", client: None, ahead: None, about: about.clone(),
+    };
+    Ok((stream(found.first), found.sound.map(stream)))
 }
 
 fn get(s: &Stream, start: u64, end: u64) -> Result<reqwest::RequestBuilder, String> {
@@ -422,21 +667,26 @@ fn get(s: &Stream, start: u64, end: u64) -> Result<reqwest::RequestBuilder, Stri
 }
 
 /// A two-byte read deep in the file (where a seek goes, and where some clients' addresses stop working): YouTube
-/// serves this address to us all the way through.
-async fn probe(s: &Stream) -> bool {
+/// serves this address to us all the way through. Err: the network failed, which says nothing about the address.
+async fn probe(s: &Stream) -> Result<bool, String> {
     let at = s.len.map_or(0, |n| n.saturating_sub(2).min(PROBE_AT));
-    matches!(fetch(s, at, at + 1).await, Ok(Ok(_)))
+    Ok(fetch(s, at, at + 1).await?.is_ok())
 }
 
-/// Bytes `start..=end` of a stream, or the status YouTube answered with instead (a refusal, a redirect it wasn't
-/// allowed to follow, or a reply that isn't that range).
-async fn fetch(s: &Stream, start: u64, end: u64) -> Result<Result<Vec<u8>, u16>, String> {
-    let r = get(s, start, end)?.timeout(Duration::from_secs(20)).send().await.map_err(|e| e.to_string())?;
+/// YouTube's reply for bytes `start..=end` of a stream, or the status it answered with instead (a refusal, a
+/// redirect it wasn't allowed to follow, or a reply that isn't that range).
+async fn open(s: &Stream, start: u64, end: u64) -> Result<Result<reqwest::Response, u16>, String> {
+    let r = get(s, start, end)?.send().await.map_err(|e| e.without_url().to_string())?;
     let status = r.status().as_u16();
-    if !fits(status, r.headers().get("content-range").and_then(|v| v.to_str().ok()), start) {
-        return Ok(Err(status));
+    let ok = fits(status, r.headers().get("content-range").and_then(|v| v.to_str().ok()), start);
+    Ok(if ok { Ok(r) } else { Err(status) })
+}
+
+async fn fetch(s: &Stream, start: u64, end: u64) -> Result<Result<Vec<u8>, u16>, String> {
+    match open(s, start, end).await? {
+        Ok(r) => Ok(Ok(r.bytes().await.map_err(|e| e.without_url().to_string())?.to_vec())),
+        Err(status) => Ok(Err(status)),
     }
-    Ok(Ok(r.bytes().await.map_err(|e| e.to_string())?.to_vec()))
 }
 
 /// The total length from a `Content-Range: bytes a-b/total` reply.
@@ -454,15 +704,12 @@ enum Piece {
 
 /// Passes bytes `at..=to` from YouTube on to mpv as they arrive. Err: mpv went away (a seek, or the song ended).
 async fn relay(stream: &Stream, mut out: &TcpStream, at: u64, to: u64) -> Result<Piece, String> {
-    let mut r = match get(stream, at, to)?.send().await {
-        Ok(r) => r,
-        Err(e) => return Ok(Piece::Dropped(e.to_string())),
+    // (never bytes from anywhere but `at`: a whole file sent for a range would play as noise)
+    let mut r = match open(stream, at, to).await {
+        Ok(Ok(r)) => r,
+        Ok(Err(status)) => return Ok(Piece::Refused(status)),
+        Err(e) => return Ok(Piece::Dropped(e)),
     };
-    let status = r.status().as_u16();
-    // never pass on bytes from anywhere but `at` (a whole file sent for a range would play as noise)
-    if !fits(status, r.headers().get("content-range").and_then(|v| v.to_str().ok()), at) {
-        return Ok(Piece::Refused(status));
-    }
     let mut sent = 0u64;
     let want = to - at + 1;
     loop {
@@ -488,15 +735,49 @@ async fn relay(stream: &Stream, mut out: &TcpStream, at: u64, to: u64) -> Result
 
 // ---- the loopback server mpv plays from ----
 
-/// The video id in a request for /<token>/yt/<id> to 127.0.0.1:<port> itself: (id, HEAD?, Range header).
-pub fn parse_stream_request(head: &str, port: u16, token: &str) -> Option<(String, bool, Option<String>)> {
+/// What the server answers for a video.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Ask {
+    Media(Part),
+    /// its chapters as ffmetadata (mpv.rs with_sound)
+    Chapters,
+    /// its captions, by number
+    Captions(usize),
+}
+
+/// What a path of this server asks for: yt/<id> (sound), ytv/<id> (picture), ytc/<id> (chapters), yts/<id>/<number>.
+pub fn parse_ask(path: &str) -> Option<(Ask, &str)> {
+    let (what, rest) = path.split_once('/')?;
+    let (id, n) = rest.split_once('/').map_or((rest, None), |(id, n)| (id, Some(n)));
+    let ask = match (what, n) {
+        ("yt", None) => Ask::Media(Part::Sound),
+        ("ytv", None) => Ask::Media(Part::Picture),
+        ("ytc", None) => Ask::Chapters,
+        ("yts", Some(n)) if n.len() <= 3 && n.bytes().all(|b| b.is_ascii_digit()) => Ask::Captions(n.parse().ok()?),
+        _ => return None,
+    };
+    valid_id(id).then_some((ask, id))
+}
+
+/// One of this server's own addresses, as the page hands it to mpv (mpv.rs): (everything before the ask, the ask, id).
+pub fn parse_url(url: &str) -> Option<(&str, Ask, &str)> {
+    let rest = url.strip_prefix("http://127.0.0.1:")?;
+    let (port, rest) = rest.split_once('/')?;
+    let (token, path) = rest.split_once('/')?;
+    let ok = port.parse::<u16>().is_ok() && token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit());
+    let (ask, id) = parse_ask(path).filter(|_| ok)?;
+    Some((&url[..url.len() - path.len()], ask, id))
+}
+
+/// A request for one of the server's paths, to 127.0.0.1:<port> itself: (what, id, HEAD?, Range header).
+pub fn parse_stream_request(head: &str, port: u16, token: &str) -> Option<(Ask, String, bool, Option<String>)> {
     let mut lines = head.lines();
     let mut first = lines.next()?.split(' ');
     let method = first.next()?;
-    let id = first.next()?.strip_prefix('/')?.strip_prefix(token)?.strip_prefix("/yt/")?;
+    let (ask, id) = parse_ask(first.next()?.strip_prefix('/')?.strip_prefix(token)?.strip_prefix('/')?)?;
     let headers: Vec<(String, String)> = lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect();
     let get = |k: &str| headers.iter().find(|(h, _)| h == k).map(|(_, v)| v.clone());
-    (valid_id(id) && matches!(method, "GET" | "HEAD") && get("host")? == format!("127.0.0.1:{port}")).then(|| (id.to_string(), method == "HEAD", get("range")))
+    (matches!(method, "GET" | "HEAD") && get("host")? == format!("127.0.0.1:{port}")).then(|| (ask, id.to_string(), method == "HEAD", get("range")))
 }
 
 fn start_server(app: &AppHandle, engine: &Engine) -> Result<(), String> {
@@ -517,11 +798,19 @@ fn start_server(app: &AppHandle, engine: &Engine) -> Result<(), String> {
             let (app, token) = (app.clone(), token.clone());
             std::thread::spawn(move || {
                 let _ = s.set_read_timeout(Some(Duration::from_secs(20)));
+                // the headers and the first bytes go out as they're written, not held back for a fuller packet
+                let _ = s.set_nodelay(true);
                 let mut buf = Vec::new();
-                if let Some((id, head, range)) = crate::session::read_head(&s, &mut buf).and_then(|h| parse_stream_request(&h, port, &token))
-                    && let Err(e) = serve(&app, &s, &id, head, range.as_deref()) {
+                if let Some((ask, id, head, range)) = crate::session::read_head(&s, &mut buf).and_then(|h| parse_stream_request(&h, port, &token)) {
+                    let done = match ask {
+                        Ask::Media(part) => serve(&app, &s, &id, part, head, range.as_deref()),
+                        Ask::Chapters => serve_text(&s, "text/plain", Ok(ffmetadata(&app.state::<Engine>().about(&id).chapters)), head),
+                        Ask::Captions(n) => serve_text(&s, "text/vtt", rt(captions(&app.state::<Engine>().about(&id), n)), head),
+                    };
+                    if let Err(e) = done {
                         log::debug!("stream {id}: {e}");
                     }
+                }
                 let _ = s.shutdown(std::net::Shutdown::Both);
             });
         }
@@ -529,27 +818,45 @@ fn start_server(app: &AppHandle, engine: &Engine) -> Result<(), String> {
     Ok(())
 }
 
-fn serve(app: &AppHandle, s: &TcpStream, id: &str, head: bool, range: Option<&str>) -> Result<(), String> {
+fn serve(app: &AppHandle, s: &TcpStream, id: &str, part: Part, head: bool, range: Option<&str>) -> Result<(), String> {
     let engine = app.state::<Engine>();
     let started = Instant::now();
-    let stream = match rt(engine.stream(app, id)) {
+    let _playing = Playing::new(&engine, (id.to_string(), part));
+    let stream = match rt(engine.stream(app, id, part)) {
         Ok(st) => st,
         Err(e) => return fail(s, e),
     };
     if range.is_none_or(|r| r.starts_with("bytes=0-")) {
-        log::info!("stream {id}: ready for mpv after {} ms{}", started.elapsed().as_millis(), if stream.ahead.is_some() { " (fetched ahead)" } else { "" });
+        log::info!("stream {id}: {part:?} ready for mpv after {} ms{}", started.elapsed().as_millis(), if stream.ahead.is_some() { " (fetched ahead)" } else { "" });
     }
-    // a refused address: first a fresh one from the same client (it may just have expired); refused again, that
-    // client is set aside and the others (then yt-dlp) are asked
+    // a refused address: first a fresh one (it may just have expired); refused again, that client is set aside and
+    // the others (then yt-dlp) are asked
     let mut asked = 0;
     respond(s, id, stream, head, range, |old| {
         asked += 1;
-        if asked > 1 {
-            engine.distrust(old);
-        }
-        engine.forget(id);
-        rt(engine.stream(app, id))
+        engine.refused_midway(old, asked > 1);
+        engine.forget(id, part);
+        rt(engine.stream(app, id, part))
     })
+}
+
+/// A video's captions from YouTube, as WebVTT.
+async fn captions(about: &About, n: usize) -> Result<String, String> {
+    let c = about.captions.get(n).filter(|c| youtube_captions(&c.url)).ok_or("no such captions")?;
+    let r = http().get(&c.url).timeout(Duration::from_secs(15)).header("User-Agent", CLIENTS[0].user_agent).send().await.map_err(|e| e.without_url().to_string())?;
+    let r = r.error_for_status().map_err(|e| e.without_url().to_string())?;
+    let text = r.text().await.map_err(|e| e.without_url().to_string())?;
+    // YouTube answers a request it doesn't like with an empty page
+    if text.trim_start().starts_with("WEBVTT") { Ok(text) } else { Err("YouTube sent no captions".into()) }
+}
+
+fn serve_text(mut s: &TcpStream, mime: &str, text: Result<String, String>, head: bool) -> Result<(), String> {
+    let text = match text {
+        Ok(t) => t,
+        Err(e) => return fail(s, e),
+    };
+    let headers = format!("HTTP/1.1 200 OK\r\nContent-Type: {mime}; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n", text.len());
+    s.write_all(headers.as_bytes()).and_then(|()| if head { Ok(()) } else { s.write_all(text.as_bytes()) }).map_err(|e| e.to_string())
 }
 
 fn fail(mut s: &TcpStream, why: String) -> Result<(), String> {
@@ -588,9 +895,10 @@ fn pump(out: &TcpStream, id: &str, mut stream: Stream, mut at: u64, end: u64, mu
         o.write_all(&ahead[at as usize..to]).map_err(|e| e.to_string())?;
         at = to as u64;
     }
+    let chunk = if stream.mime.starts_with("video/") { PICTURE_CHUNK } else { CHUNK };
     let (mut renewed, mut retried) = (0, 0);
     while at <= end {
-        match rt(relay(&stream, out, at, (at + CHUNK - 1).min(end)))? {
+        match rt(relay(&stream, out, at, (at + chunk - 1).min(end)))? {
             Piece::Sent(n) => {
                 at += n;
                 retried = 0;
@@ -619,30 +927,66 @@ fn pump(out: &TcpStream, id: &str, mut stream: Stream, mut at: u64, end: u64, mu
 
 // ---- commands ----
 
-/// The address mpv plays a YouTube song from (player.svelte.ts loadTrack). It answers at once: the song is looked
-/// up now and the server waits for it when mpv asks, so a song lined up next costs nothing until it plays. A song
-/// no engine can open fails in mpv, and the page plays it through mpv's ytdl hook instead (youtube.svelte.ts).
+/// The address mpv plays a YouTube song from, or with `picture` a YouTube video's picture (player.svelte.ts
+/// loadTrack). It answers at once: the video is looked up when mpv asks, so a song lined up next costs nothing until
+/// it's fetched ahead (ytstream_warm) or plays. A video no engine can open fails in mpv, and the page plays it
+/// through mpv's ytdl hook instead (youtube.svelte.ts).
 #[tauri::command]
-pub fn ytstream_url(app: AppHandle, engine: State<'_, Engine>, id: String, cookies: Option<crate::ytdlp::Cookies>, premium: bool) -> Result<String, String> {
+pub fn ytstream_url(app: AppHandle, engine: State<'_, Engine>, id: String, picture: bool, want: Want) -> Result<String, String> {
     if !valid_id(&id) {
         return Err("Not a YouTube video.".into());
     }
     start_server(&app, &engine)?;
-    engine.ask_with(cookies, premium);
-    let url = engine.url(&id).ok_or("The stream server isn't running.")?;
-    tauri::async_runtime::spawn(async move { app.state::<Engine>().warm(&app, &id).await });
-    Ok(url)
+    engine.ask_with(want);
+    engine.url(if picture { "ytv" } else { "yt" }, &id).ok_or("The stream server isn't running.".into())
 }
 
-/// Songs that will probably play soon (the next in the queue, the one under the pointer): looked up and their
-/// first megabyte fetched, two at a time, so they start at once.
-#[tauri::command]
-pub fn ytstream_warm(app: AppHandle, engine: State<'_, Engine>, ids: Vec<String>, cookies: Option<crate::ytdlp::Cookies>, premium: bool) {
-    engine.ask_with(cookies, premium);
-    for id in ids.into_iter().filter(|i| valid_id(i)).take(2) {
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move { app.state::<Engine>().warm(&app, &id).await });
+/// A video by its id, for a pasted link (ytdlp.rs youtube_list): its name comes with its streams, so it's also ready
+/// to play.
+pub async fn video(app: &AppHandle, id: &str) -> Result<crate::ytdlp::Video, String> {
+    let engine = app.state::<Engine>();
+    let a = engine.stream(app, id, Part::Sound).await?.about;
+    if a.title.is_empty() {
+        return Err("the video came without a title".into());
     }
+    Ok(crate::ytdlp::Video { id: id.into(), title: a.title.clone(), channel: a.channel.clone(), duration: a.duration })
+}
+
+#[derive(Deserialize)]
+pub struct Soon {
+    id: String,
+    picture: bool,
+}
+
+/// What will probably play soon (the next in the queue, the one under the pointer): looked up and its first megabyte
+/// fetched, two at a time, so it starts at once. With nothing named, it only gets YouTube's visitor id, which also
+/// opens the connection the first lookup uses.
+#[tauri::command]
+pub fn ytstream_warm(app: AppHandle, engine: State<'_, Engine>, soon: Vec<Soon>, want: Want) {
+    engine.ask_with(want);
+    if soon.is_empty() {
+        tauri::async_runtime::spawn(async move { app.state::<Engine>().visitor().await });
+        return;
+    }
+    for s in soon.into_iter().filter(|s| valid_id(&s.id)).take(2) {
+        let app = app.clone();
+        let part = if s.picture { Part::Picture } else { Part::Sound };
+        tauri::async_runtime::spawn(async move { app.state::<Engine>().warm(&app, &s.id, part).await });
+    }
+}
+
+/// A playing video's captions, for mpv's subtitle menu: each with the address mpv reads it from once it's chosen.
+#[tauri::command]
+pub fn ytstream_captions(engine: State<'_, Engine>, id: String) -> Vec<(String, Caption)> {
+    let list = engine.about(&id).captions.clone();
+    list.into_iter().take(100).enumerate().filter_map(|(i, c)| Some((format!("{}/{i}", engine.url("yts", &id)?), c))).collect()
+}
+
+/// Why the engine couldn't open a video just now, in YouTube's words when it said ("Video unavailable").
+#[tauri::command]
+pub fn ytstream_why(engine: State<'_, Engine>, id: String) -> Option<String> {
+    let failed = engine.failed.lock().unwrap();
+    [Part::Picture, Part::Sound].into_iter().find_map(|p| failed.get(&(id.clone(), p))).filter(|(at, _)| at.elapsed() < FAILED_FOR).map(|(_, why)| why.clone())
 }
 
 #[derive(Serialize)]
@@ -657,12 +1001,14 @@ pub struct TestResult {
 
 /// Settings › Streaming › Test: looks a known song up afresh, reads its start (timing both) and its middle.
 #[tauri::command]
-pub async fn ytstream_test(app: AppHandle, engine: State<'_, Engine>, cookies: Option<crate::ytdlp::Cookies>, premium: bool) -> Result<TestResult, String> {
+pub async fn ytstream_test(app: AppHandle, engine: State<'_, Engine>, want: Want) -> Result<TestResult, String> {
     const ID: &str = "dQw4w9WgXcQ"; // public, a few megabytes of sound, there for good
-    engine.ask_with(cookies, premium);
-    engine.forget(ID);
+    engine.ask_with(want);
+    engine.forget(ID, Part::Sound);
+    // every client gets another chance: YouTube may serve one again it refused earlier
+    *engine.trust.lock().unwrap() = Default::default();
     let started = Instant::now();
-    let s = engine.resolve(&app, ID).await?;
+    let s = engine.resolve(&app, ID, Part::Sound).await?;
     let resolve_ms = started.elapsed().as_millis() as u64;
     let at = Instant::now();
     if let Err(status) = fetch(&s, 0, 64 * 1024 - 1).await? {
@@ -712,11 +1058,61 @@ mod tests {
     }
 
     #[test]
+    fn picks_a_picture_every_graphics_chip_decodes() {
+        let v = |codec: &str, w: u32, h: u32, fps: u32, label: &str| json!({ "mimeType": format!("video/{}; codecs=\"{codec}\"", if codec.starts_with("vp") { "webm" } else { "mp4" }),
+            "width": w, "height": h, "fps": fps, "qualityLabel": label, "bitrate": 1, "contentLength": "9", "url": format!("https://r1.googlevideo.com/v?c={codec}&h={h}&f={fps}") });
+        let r = reply(json!([
+            { "mimeType": "audio/webm; codecs=\"opus\"", "bitrate": 9_000_000, "url": "https://r1.googlevideo.com/a" },
+            v("av01.0.08M.08", 1920, 1080, 30, "1080p"), v("avc1.640028", 1920, 1080, 30, "1080p"), v("vp9", 1920, 1080, 30, "1080p"),
+            v("vp9.2", 1920, 1080, 60, "1080p60 HDR"), v("vp9", 3840, 2160, 30, "2160p"), v("avc1.4d401f", 1280, 720, 30, "720p"), v("vp9", 1280, 720, 60, "720p60"),
+        ]));
+        let at = |h| { let (url, mime, _) = pick_video(&r, h).unwrap(); (url.split_once('?').unwrap().1.to_string(), mime) };
+        assert_eq!(at(1080), ("c=avc1.640028&h=1080&f=30".into(), "video/mp4"));
+        assert_eq!(at(2160), ("c=vp9&h=2160&f=30".into(), "video/webm"));
+        assert_eq!(at(720).0, "c=vp9&h=720&f=60", "smoother before the easier codec");
+        assert_eq!(at(144).0, "c=vp9&h=720&f=60".replace("vp9", "avc1.4d401f").replace("f=60", "f=30"), "nothing that small: the smallest there is");
+        // an upright 1080p video is 1920 lines high, and still 1080p
+        let upright = reply(json!([v("avc1.640028", 1080, 1920, 30, "1080p"), v("avc1.4d401f", 720, 1280, 30, "720p")]));
+        assert!(pick_video(&upright, 1080).unwrap().0.contains("h=1920"));
+        assert!(pick_video(&reply(json!([])), 1080).is_err());
+    }
+
+    #[test]
+    fn leaves_live_streams_to_mpvs_hook() {
+        let mut r = reply(json!([{ "mimeType": "audio/mp4", "bitrate": 1, "url": "https://r1.googlevideo.com/a?live=1" }]));
+        r["videoDetails"] = json!({ "isLive": true });
+        assert_eq!(pick_audio(&r).unwrap_err(), LIVE);
+        assert_eq!(pick_video(&r, 1080).unwrap_err(), LIVE);
+    }
+
+    #[test]
+    fn reads_chapters_as_youtube_does() {
+        let d = "My talk\n\n0:00 Intro\n▶ 1:05 - The first part\n(10:30) Questions = answers; #1\n1:02:03 End\nMore at 12:00 on my channel";
+        let c = chapters_in(d);
+        assert_eq!(c, [(0, "Intro".into()), (65, "The first part".into()), (630, "Questions = answers; #1".into()), (3723, "End".into())]);
+        assert_eq!(ffmetadata(&c[..3]), ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=65\ntitle=Intro\n[CHAPTER]\nTIMEBASE=1/1\nSTART=65\nEND=630\ntitle=The first part\n[CHAPTER]\nTIMEBASE=1/1\nSTART=630\nEND=631\ntitle=Questions \\= answers\\; \\#1\n");
+        for not in ["", "0:00 Only\n1:00 Two", "1:00 a\n2:00 b\n3:00 c", "0:00 a\n5:00 b\n3:00 c", "0:00\n1:00\n2:00"] {
+            assert!(chapters_in(not).is_empty(), "{not}");
+        }
+    }
+
+    #[test]
+    fn lists_only_youtubes_own_captions() {
+        let base = "https://www.youtube.com/api/timedtext?v=x&fmt=srv3&lang=en";
+        let track = |url: &str, name: &str, kind: &str| json!({ "baseUrl": url, "name": { "simpleText": name }, "languageCode": "en", "kind": kind });
+        let mut r = reply(json!([]));
+        r["captions"]["playerCaptionsTracklistRenderer"]["captionTracks"] = json!([track(base, "English (auto-generated)", "asr"), track(base, "English", ""), track("https://evil.example/api/timedtext", "No", ""), track("http://www.youtube.com/api/timedtext", "No", "")]);
+        let a = about(&r);
+        assert_eq!(a.captions.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["English", "English (auto-generated)"]);
+        assert_eq!(a.captions[0].url, "https://www.youtube.com/api/timedtext?v=x&lang=en&fmt=vtt");
+    }
+
+    #[test]
     fn describes_the_client_and_the_song_only() {
         let b = body(&CLIENTS[0], "dQw4w9WgXcQ", Some("CgtWaXNpdG9y"));
         assert_eq!(b["videoId"], "dQw4w9WgXcQ");
-        assert_eq!(b["context"]["client"]["clientName"], "ANDROID_VR");
-        assert_eq!(b["context"]["client"]["androidSdkVersion"], 32);
+        assert_eq!(b["context"]["client"]["clientName"], "VISIONOS");
+        assert_eq!(b["context"]["client"]["osVersion"], "26.5.23O471");
         assert_eq!(b["context"]["client"]["visitorData"], "CgtWaXNpdG9y");
         assert!(body(&CLIENTS[1], "dQw4w9WgXcQ", None)["context"]["client"].get("visitorData").is_none());
     }
@@ -732,7 +1128,19 @@ mod tests {
     #[test]
     fn serves_only_its_own_requests() {
         let ok = "GET /tok/yt/dQw4w9WgXcQ HTTP/1.1\r\nHost: 127.0.0.1:5000\r\nRange: bytes=0-";
-        assert_eq!(parse_stream_request(ok, 5000, "tok"), Some(("dQw4w9WgXcQ".into(), false, Some("bytes=0-".into()))));
+        assert_eq!(parse_stream_request(ok, 5000, "tok"), Some((Ask::Media(Part::Sound), "dQw4w9WgXcQ".into(), false, Some("bytes=0-".into()))));
+        for (path, ask) in [("ytv/dQw4w9WgXcQ", Ask::Media(Part::Picture)), ("ytc/dQw4w9WgXcQ", Ask::Chapters), ("yts/dQw4w9WgXcQ/12", Ask::Captions(12))] {
+            assert_eq!(parse_ask(path), Some((ask, "dQw4w9WgXcQ")));
+        }
+        for bad in ["ytv/dQw4w9WgXcQ/1", "yts/dQw4w9WgXcQ", "yts/dQw4w9WgXcQ/-1", "yts/dQw4w9WgXcQ/1/2", "ytx/dQw4w9WgXcQ", "yt/short"] {
+            assert_eq!(parse_ask(bad), None, "{bad}");
+        }
+        let token = "0123456789abcdef0123456789abcdef";
+        let url = format!("http://127.0.0.1:5000/{token}/ytv/dQw4w9WgXcQ");
+        assert_eq!(parse_url(&url), Some((&url[..url.len() - "ytv/dQw4w9WgXcQ".len()], Ask::Media(Part::Picture), "dQw4w9WgXcQ")));
+        for bad in ["http://127.0.0.1:5000/tok/ytv/dQw4w9WgXcQ".to_string(), format!("http://127.0.0.1:x/{token}/ytv/dQw4w9WgXcQ"), format!("http://127.0.0.1.evil.example:5000/{token}/ytv/dQw4w9WgXcQ"), format!("https://127.0.0.1:5000/{token}/ytv/dQw4w9WgXcQ")] {
+            assert_eq!(parse_url(&bad), None, "{bad}");
+        }
         for bad in [
             "GET /tok/yt/dQw4w9WgXcQ HTTP/1.1\r\nHost: evil.example:5000",
             "GET /other/yt/dQw4w9WgXcQ HTTP/1.1\r\nHost: 127.0.0.1:5000",
@@ -750,18 +1158,22 @@ mod tests {
     fn keeps_recent_streams_and_drops_read_ahead_first() {
         let e = Engine::default();
         let s = |exp: u64, ahead: usize| Stream { ahead: Some(Arc::new(vec![0; ahead])), expires: exp, ..fake("https://r.googlevideo.com/a", None) };
-        for i in 0..40 {
-            e.keep(&format!("id{i:09}"), s(0, AHEAD));
+        for i in 0..=KEEP {
+            e.keep(&format!("id{i:09}"), Part::Sound, s(0, AHEAD));
         }
+        let key = |id: &str| (id.to_string(), Part::Sound);
         let streams = e.streams.lock().unwrap();
         assert_eq!(streams.len(), KEEP);
-        assert!(streams.contains_key("id000000039") && !streams.contains_key("id000000000"));
+        assert!(streams.contains_key(&key("id000000064")) && !streams.contains_key(&key("id000000000")));
         let total: usize = streams.values().filter_map(|s| s.ahead.as_ref()).map(|a| a.len()).sum();
-        assert!(total <= MAX_AHEAD && streams["id000000039"].ahead.is_some());
+        assert!(total <= MAX_AHEAD && streams[&key("id000000064")].ahead.is_some());
         drop(streams);
         // an address about to expire is looked up again
-        e.keep("soon_expire", s(now() + 60, 0));
-        assert!(e.cached("soon_expire").is_none());
+        e.keep("soon_expire", Part::Sound, s(now() + 60, 0));
+        assert!(e.cached("soon_expire", Part::Sound).is_none());
+        // a video's sound and picture are kept apart
+        e.keep("dQw4w9WgXcQ", Part::Picture, s(0, 0));
+        assert!(e.cached("dQw4w9WgXcQ", Part::Sound).is_none() && e.cached("dQw4w9WgXcQ", Part::Picture).is_some());
     }
 
     #[test]
@@ -782,7 +1194,7 @@ mod tests {
     }
 
     fn fake(url: &str, len: Option<u64>) -> Stream {
-        Stream { url: url.into(), user_agent: "test".into(), mime: "audio/webm", len, expires: 0, engine: "test", client: None, itag: Some(251), ahead: None }
+        Stream { url: url.into(), user_agent: "test".into(), mime: "audio/webm", len, expires: 0, engine: "test", client: None, itag: Some(251), ahead: None, about: Arc::default() }
     }
 
     /// Stands in for YouTube's video host, serving `body` by path:
@@ -874,7 +1286,7 @@ mod tests {
         assert!(how.is_ok() && got == body[..], "{how:?}");
         let (got, how) = played(hop.clone(), 1_500_000, end, |_| Err("a redirect isn't a refusal".into()));
         assert!(how.is_ok() && got == body[1_500_000..]);
-        assert!(rt(probe(&hop)), "the deep probe follows it too");
+        assert_eq!(rt(probe(&hop)), Ok(true), "the deep probe follows it too");
     }
 
     #[test]
@@ -897,10 +1309,10 @@ mod tests {
         let body = song();
         let port = fake_youtube(body.clone(), None);
         let len = Some(body.len() as u64);
-        assert!(rt(probe(&fake(&format!("http://127.0.0.1:{port}/new"), len))));
+        assert_eq!(rt(probe(&fake(&format!("http://127.0.0.1:{port}/new"), len))), Ok(true));
         // serves the start, refuses past the first megabyte: rejected before a song plays from it
-        assert!(!rt(probe(&fake(&format!("http://127.0.0.1:{port}/deep"), len))));
-        assert!(!rt(probe(&fake(&format!("http://127.0.0.1:{port}/whole"), len))));
+        assert_eq!(rt(probe(&fake(&format!("http://127.0.0.1:{port}/deep"), len))), Ok(false));
+        assert_eq!(rt(probe(&fake(&format!("http://127.0.0.1:{port}/whole"), len))), Ok(false));
     }
 
     #[test]
@@ -919,12 +1331,64 @@ mod tests {
         assert!(how.is_ok() && got == body[..]);
     }
 
+    /// The cause of slow starts in 0.6.0-beta.2: YouTube refused both guest clients' addresses, and every song asked
+    /// and tried both again before yt-dlp got its turn.
     #[test]
-    fn sets_aside_a_client_whose_addresses_stop_mid_song() {
+    fn stops_asking_a_client_whose_addresses_youtube_refuses() {
+        let body = song();
+        let port = fake_youtube(body.clone(), None);
+        let s = |path: &str| fake(&format!("http://127.0.0.1:{port}{path}"), Some(body.len() as u64));
         let e = Engine::default();
-        e.distrust(&Stream { client: Some(1), ..fake("https://r.googlevideo.com/a", None) });
-        e.distrust(&fake("https://r.googlevideo.com/a", None)); // yt-dlp's: nothing to set aside
-        assert_eq!(*e.distrusted.lock().unwrap(), HashSet::from([1]));
+        assert_eq!(e.clients(), [0, 1]);
+        assert_eq!(rt(e.usable(0, &s("/deep"))), Ok(false));
+        assert_eq!(e.clients(), [0, 1], "once can be one video's own trouble");
+        assert_eq!(rt(e.usable(0, &s("/deep"))), Ok(false));
+        assert_eq!(e.clients(), [1], "twice in a row: set aside");
+        // no network says nothing about the client
+        let gone = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        for _ in 0..3 {
+            assert!(rt(e.usable(1, &fake(&format!("http://127.0.0.1:{gone}/x"), Some(9)))).is_err());
+        }
+        assert_eq!(e.clients(), [1]);
+    }
+
+    #[test]
+    fn tries_only_a_new_clients_address_before_using_it() {
+        let body = song();
+        let port = fake_youtube(body.clone(), None);
+        let s = |path: &str| Stream { client: Some(0), ..fake(&format!("http://127.0.0.1:{port}{path}"), Some(body.len() as u64)) };
+        let e = Engine::default();
+        assert_eq!(rt(e.usable(0, &s("/new"))), Ok(true));
+        assert_eq!(rt(e.usable(0, &s("/deep"))), Ok(true), "a client that worked isn't tried again for every song");
+        // until YouTube refuses one of its addresses midway: the next one is tried first…
+        e.refused_midway(&s("/deep"), false);
+        assert_eq!(e.clients(), [0, 1]);
+        assert_eq!(rt(e.usable(0, &s("/new"))), Ok(true));
+        // …and a client whose fresh address is refused midway too is set aside
+        e.refused_midway(&s("/deep"), true);
+        assert_eq!(e.clients(), [1]);
+        e.refused_midway(&fake("https://r.googlevideo.com/a", None), true); // yt-dlp's: nothing to set aside
+        assert_eq!(e.clients(), [1]);
+    }
+
+    /// The other cause: a song's first megabyte was fetched twice at once, for mpv and ahead, sharing the connection.
+    #[test]
+    fn fetches_ahead_only_what_mpv_isnt_reading_itself() {
+        let body = song();
+        let port = fake_youtube(body.clone(), None);
+        let e = Engine::default();
+        let key = ("dQw4w9WgXcQ".to_string(), Part::Sound);
+        let s = fake(&format!("http://127.0.0.1:{port}/new"), Some(body.len() as u64));
+        e.keep(&key.0, key.1, s.clone());
+        let ahead = || e.cached(&key.0, key.1).unwrap().ahead.map(|a| a.len());
+        {
+            let (_first, _second) = (Playing::new(&e, key.clone()), Playing::new(&e, key.clone()));
+            drop(_second);
+            rt(e.fetch_ahead(&key, &s));
+            assert_eq!(ahead(), None, "mpv reads it itself");
+        }
+        rt(e.fetch_ahead(&key, &s));
+        assert_eq!(ahead(), Some(AHEAD), "nothing reads it: the first megabyte is kept for later");
     }
 
     /// On a machine that reaches YouTube: `cargo test --lib real_youtube -- --ignored --nocapture`
@@ -935,9 +1399,9 @@ mod tests {
         let mut worked = 0;
         for (i, c) in CLIENTS.iter().enumerate() {
             let started = Instant::now();
-            match rt(e.guest(i, "dQw4w9WgXcQ")) {
-                Ok(s) => {
-                    let ok = rt(probe(&s));
+            match rt(e.guest(i, "dQw4w9WgXcQ", Part::Sound, 1080)) {
+                Ok((s, picture)) => {
+                    let ok = rt(probe(&s)) == Ok(true) && picture.is_some_and(|p| rt(probe(&p)) == Ok(true));
                     println!("{}: {} itag {:?}, {:?} bytes, found in {} ms, serves deep in the file: {ok}", c.name, s.mime, s.itag, s.len, started.elapsed().as_millis());
                     worked += ok as usize;
                 }
@@ -965,7 +1429,7 @@ mod tests {
                 for c in l.incoming().flatten() {
                     std::thread::spawn(move || {
                         let mut buf = Vec::new();
-                        let (_, head, range) = crate::session::read_head(&c, &mut buf).and_then(|h| parse_stream_request(&h, me, "tok")).unwrap();
+                        let (_, _, head, range) = crate::session::read_head(&c, &mut buf).and_then(|h| parse_stream_request(&h, me, "tok")).unwrap();
                         let st = Stream { mime: "audio/flac", ..fake(&format!("http://127.0.0.1:{up}{path}"), Some(len)) };
                         let _ = respond(&c, "dQw4w9WgXcQ", st, head, range.as_deref(), |_| Err("no".into()));
                     });

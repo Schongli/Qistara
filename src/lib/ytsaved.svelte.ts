@@ -1,0 +1,44 @@
+// YouTube songs you saved and the ones you played lately, in kv like the rest of the app state (YT Music › Saved and
+// Listen Again). They aren't in the library: they have no file, so no plays, ratings or tags.
+import { kvLoad, kvSet } from './persist'
+import { lib, love, type Track } from './library.svelte'
+import type { Kept } from './queue.svelte'
+import { toast } from './nav.svelte'
+import { whenPlayed } from './stats.svelte'
+import { videoId } from './youtube.svelte'
+
+const HEARD = 60
+
+export const saved = $state({ songs: [] as Kept[], heard: [] as Kept[], loaded: false })
+// nothing is saved until the stored lists are in, so they are never overwritten by shorter ones
+Promise.all([kvLoad<Kept[]>('ytSaved'), kvLoad<Kept[]>('ytHeard')]).then(([songs, heard]) => {
+  saved.songs = songs ?? []
+  saved.heard = heard ?? []
+  saved.loaded = true
+}, (e) => console.warn('saved YouTube songs:', e))
+
+const kept = ({ path, title, artist, album, duration, art }: Track): Kept => ({ path, title, artist, album, duration, art, kind: 'audio' })
+const put = (songs: Kept[]) => {
+  saved.songs = songs
+  kvSet('ytSaved', $state.snapshot(songs))
+}
+
+export const isSaved = (t: Track) => saved.songs.some((s) => s.path === t.path)
+
+/** Saves a YouTube song, or takes it out again (which can be undone). */
+export function toggleSaved(t: Track) {
+  if (!saved.loaded || !videoId(t)) return
+  const at = saved.songs.findIndex((s) => s.path === t.path)
+  if (at < 0) return put([kept(t), ...saved.songs])
+  put(saved.songs.toSpliced(at, 1))
+  toast(`Removed “${t.title}” from your saved songs.`, { label: 'Undo', run: () => put(saved.songs.toSpliced(at, 0, kept(t))) })
+}
+
+/** Love for whatever is playing: a library song is loved, a YouTube song is saved. */
+export const loveAny = (t: Track) => (t.id > 0 ? love(lib.byId.get(t.id) ?? t) : toggleSaved(t))
+
+whenPlayed((t) => {
+  if (!saved.loaded || !videoId(t)) return
+  saved.heard = [kept(t), ...saved.heard.filter((s) => s.path !== t.path)].slice(0, HEARD)
+  kvSet('ytHeard', $state.snapshot(saved.heard))
+})

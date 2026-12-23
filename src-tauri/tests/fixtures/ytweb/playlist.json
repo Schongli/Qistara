@@ -1,0 +1,299 @@
+{
+ "contents": [
+  {
+   "lockupViewModel": {
+    "contentId": "fOT0BUpITw8",
+    "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+    "contentImage": {
+     "thumbnailViewModel": {
+      "overlays": [
+       {
+        "thumbnailBottomOverlayViewModel": {
+         "badges": [
+          {
+           "thumbnailBadgeViewModel": {
+            "text": "3:55"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    "metadata": {
+     "lockupMetadataViewModel": {
+      "title": {
+       "content": "BELLAKEO (Video Oficial) - Peso Pluma, Anitta"
+      },
+      "metadata": {
+       "contentMetadataViewModel": {
+        "metadataRows": [
+         {
+          "metadataParts": [
+           {
+            "text": {
+             "content": "Peso Pluma",
+             "commandRuns": [
+              {
+               "startIndex": 0,
+               "length": 10,
+               "onTap": {
+                "innertubeCommand": {
+                 "browseEndpoint": {
+                  "browseId": "UCzrM_068Odho89mTRrrxqbA",
+                  "canonicalBaseUrl": "/channel/UCzrM_068Odho89mTRrrxqbA"
+                 }
+                }
+               }
+              }
+             ],
+             "styleRuns": [
+              {
+               "startIndex": 0,
+               "length": 10,
+               "weightLabel": "FONT_WEIGHT_NORMAL"
+              },
+              {
+               "startIndex": 10,
+               "styleRunExtensions": {
+                "styleRunColorMapExtension": {
+                 "colorMap": [
+                  {
+                   "key": "USER_INTERFACE_THEME_LIGHT",
+                   "value": 4284506208
+                  },
+                  {
+                   "key": "USER_INTERFACE_THEME_DARK",
+                   "value": 4289374890
+                  }
+                 ]
+                }
+               }
+              }
+             ],
+             "attachmentRuns": [
+              {
+               "startIndex": 10,
+               "length": 0,
+               "element": {
+                "type": {
+                 "imageType": {
+                  "image": {
+                   "sources": [
+                    {
+                     "clientResource": {
+                      "imageName": "AUDIO_BADGE"
+                     },
+                     "width": 14,
+                     "height": 14
+                    }
+                   ]
+                  }
+                 }
+                },
+                "properties": {
+                 "layoutProperties": {
+                  "height": {
+                   "value": 14,
+                   "unit": "DIMENSION_UNIT_POINT"
+                  },
+                  "width": {
+                   "value": 14,
+                   "unit": "DIMENSION_UNIT_POINT"
+                  },
+                  "margin": {
+                   "left": {
+                    "value": 4,
+                    "unit": "DIMENSION_UNIT_POINT"
+                   }
+                  }
+                 }
+                }
+               },
+               "alignment": "ALIGNMENT_VERTICAL_CENTER"
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "metadataParts": [
+           {
+            "text": {
+             "content": "791M views"
+            }
+           },
+           {
+            "text": {
+             "content": "3 years ago"
+            },
+            "accessibilityLabel": "3 years ago"
+           }
+          ]
+         }
+        ],
+        "delimiter": " • "
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "lockupViewModel": {
+    "contentId": "NFvDHYMzj9U",
+    "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+    "contentImage": {
+     "thumbnailViewModel": {
+      "overlays": [
+       {
+        "thumbnailBottomOverlayViewModel": {
+         "badges": [
+          {
+           "thumbnailBadgeViewModel": {
+            "text": "10:50"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    "metadata": {
+     "lockupMetadataViewModel": {
+      "title": {
+       "content": "Arcángel - FN8 ( Video Lyric )"
+      },
+      "metadata": {
+       "contentMetadataViewModel": {
+        "metadataRows": [
+         {
+          "metadataParts": [
+           {
+            "text": {
+             "content": "Arcangel",
+             "commandRuns": [
+              {
+               "startIndex": 0,
+               "length": 8,
+               "onTap": {
+                "innertubeCommand": {
+                 "browseEndpoint": {
+                  "browseId": "UCu4bj03KW4CwAsYtHSwMEsQ",
+                  "canonicalBaseUrl": "/channel/UCu4bj03KW4CwAsYtHSwMEsQ"
+                 }
+                }
+               }
+              }
+             ],
+             "styleRuns": [
+              {
+               "startIndex": 0,
+               "length": 8,
+               "weightLabel": "FONT_WEIGHT_NORMAL"
+              },
+              {
+               "startIndex": 8,
+               "styleRunExtensions": {
+                "styleRunColorMapExtension": {
+                 "colorMap": [
+                  {
+                   "key": "USER_INTERFACE_THEME_LIGHT",
+                   "value": 4284506208
+                  },
+                  {
+                   "key": "USER_INTERFACE_THEME_DARK",
+                   "value": 4289374890
+                  }
+                 ]
+                }
+               }
+              }
+             ],
+             "attachmentRuns": [
+              {
+               "startIndex": 8,
+               "length": 0,
+               "element": {
+                "type": {
+                 "imageType": {
+                  "image": {
+                   "sources": [
+                    {
+                     "clientResource": {
+                      "imageName": "AUDIO_BADGE"
+                     },
+                     "width": 14,
+                     "height": 14
+                    }
+                   ]
+                  }
+                 }
+                },
+                "properties": {
+                 "layoutProperties": {
+                  "height": {
+                   "value": 14,
+                   "unit": "DIMENSION_UNIT_POINT"
+                  },
+                  "width": {
+                   "value": 14,
+                   "unit": "DIMENSION_UNIT_POINT"
+                  },
+                  "margin": {
+                   "left": {
+                    "value": 4,
+                    "unit": "DIMENSION_UNIT_POINT"
+                   }
+                  }
+                 }
+                }
+               },
+               "alignment": "ALIGNMENT_VERTICAL_CENTER"
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "metadataParts": [
+           {
+            "text": {
+             "content": "32M views"
+            }
+           },
+           {
+            "text": {
+             "content": "3 years ago"
+            },
+            "accessibilityLabel": "3 years ago"
+           }
+          ]
+         }
+        ],
+        "delimiter": " • "
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "continuationItemViewModel": {
+    "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+    "continuationCommand": {
+     "innertubeCommand": {
+      "continuationCommand": {
+       "token": "4qmFsgKBARIkVkxQTEZncXVMbkw1OWFsQ2xfMlRRdk9pRDVWZ20xaENhR1NJGjRDQUY2SGxCVU9rTkhVV2xGUlZrMVVXdGFRazFVWXpOT1JFazFUWHBSZVU5RVdRJTNEJTNEmgIiUExGZ3F1TG5MNTlhbENsXzJUUXZPaUQ1VmdtMWhDYUdTSQ%3D%3D",
+       "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

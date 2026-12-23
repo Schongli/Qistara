@@ -2,10 +2,10 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { untrack } from 'svelte'
-import { mpv, onMpvEvent, seek, set, togglePause } from './player.svelte'
+import { mpv, onMpvEvent, playing, seek, togglePause } from './player.svelte'
 import { queue } from './queue.svelte'
 
-const publish = () => invoke('media_state', { playing: !mpv.pause && !!queue.current, position: mpv.time })
+const publish = () => invoke('media_state', { playing: playing() && !!queue.current, position: mpv.time })
 
 $effect.root(() => {
   $effect(() => {
@@ -15,7 +15,7 @@ $effect.root(() => {
   })
   // on play/pause only; seeks publish below. Never per tick.
   $effect(() => {
-    mpv.pause
+    playing()
     untrack(publish)
   })
 })
@@ -24,8 +24,8 @@ onMpvEvent((e) => e.event === 'playback-restart' && publish())
 listen<string>('media-key', ({ payload }) => {
   if (!queue.current) return
   if (payload === 'toggle') togglePause()
-  else if (payload === 'play') set('pause', false)
-  else if (payload === 'pause' || payload === 'stop') set('pause', true)
+  else if (payload === 'play') !playing() && togglePause()
+  else if (payload === 'pause' || payload === 'stop') playing() && togglePause()
   else if (payload === 'next') queue.next()
   else if (payload === 'previous') queue.prev()
 })

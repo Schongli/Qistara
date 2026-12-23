@@ -11,6 +11,13 @@ export const activate = (fn: () => void) => ({
   },
 })
 
+/** `use:seen={load}`: runs once the element comes near the screen, for lists that load on as you scroll down. */
+export function seen(el: HTMLElement, then: () => unknown) {
+  const o = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (o.disconnect(), then()), { rootMargin: '800px' })
+  o.observe(el)
+  return { destroy: () => o.disconnect() }
+}
+
 if (typeof document !== 'undefined') {
   let timer = 0
   let start: PointerEvent | null = null

@@ -7,7 +7,9 @@
   import Stars from './Stars.svelte'
   import { love, rate, type Track } from '../lib/library.svelte'
   import { queue } from '../lib/queue.svelte'
-  import { mpv, warmOnHover } from '../lib/player.svelte'
+  import { mpv, SHOWS_VIDEO, warmOnHover } from '../lib/player.svelte'
+  import { videoId, watchTrack } from '../lib/youtube.svelte'
+  import { isSaved, toggleSaved } from '../lib/ytsaved.svelte'
   import { openMenu, trackMenu } from '../lib/menu.svelte'
   import { plural, time } from '../lib/format'
   import { settings } from '../lib/settings.svelte'
@@ -18,7 +20,7 @@
     counts?: Map<number, number> // play counts for "Your Top"
     onreorder?: (from: number, to: number) => void
     onremove?: (i: number) => void
-    remote?: boolean // YouTube or server songs: no ratings or Love, they aren't in the library
+    remote?: boolean // YouTube or server songs: no ratings or Love, they aren't in the library (YouTube's can be saved)
   } = $props()
 
   let dragFrom = $state<number | null>(null)
@@ -55,7 +57,15 @@
       <span class="txt"><span class="ellipsis">{t.title}</span><span class="t-sub ellipsis">{t.artist}</span></span>
       <span class="album t-sub ellipsis">{t.album}</span>
       {#if counts}<span class="plays t-sub">{plural(counts.get(t.id) ?? 0, "play")}</span>{/if}
-      {#if remote}
+      {#if remote && videoId(t)}
+        <span class="rate">
+          {#if SHOWS_VIDEO}<button class="watch" aria-label="Watch the video of {t.title}" title="Watch video" onclick={() => queue.play([watchTrack(t)!])}><Icon name="FilmStrip" size={15} /></button>{/if}
+        </span>
+        {@const saved = isSaved(t)}
+        <button class="heart" class:loved={saved} aria-label={saved ? 'Remove from saved songs' : 'Save'} title={saved ? 'Remove from saved songs' : 'Save'} aria-pressed={saved} onclick={() => toggleSaved(t)}>
+          <Icon name="Heart" size={14} weight={saved ? 'fill' : 'regular'} />
+        </button>
+      {:else if remote}
         <span></span><span></span>
       {:else}
         <span class="rate"><Stars value={t.rating} onchange={(v) => rate(t, v)} /></span>
@@ -86,6 +96,9 @@
   .plays { font-variant-numeric: tabular-nums; }
   .rate { opacity: 0; transition: opacity 120ms; }
   .row:hover .rate, .rate:focus-within { opacity: 1; }
+  .watch { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--text-2); }
+  .watch:hover, .heart:hover { background: var(--fill-2); color: var(--text); }
+  .heart:focus-visible { opacity: 1; }
   .heart { display: grid; place-items: center; width: 26px; height: 26px; margin: 0 -6px; border-radius: var(--r-sm); color: var(--text-3); opacity: 0; }
   .heart.loved { color: var(--accent); opacity: 1; }
   .row:hover .heart { opacity: 1; }

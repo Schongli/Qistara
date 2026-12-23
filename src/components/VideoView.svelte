@@ -5,11 +5,12 @@
   import Icon from './Icon.svelte'
   import Slider from './Slider.svelte'
   import Caps from './Caps.svelte'
-  import { cmd, mpv, seek, set, togglePause, type MpvTrack } from '../lib/player.svelte'
+  import { cmd, mpv, playing, seek, set, togglePause, type MpvTrack } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { menu, openMenu, type MenuItem } from '../lib/menu.svelte'
   import { nudgeVolume, setVolume, volume } from '../lib/settings.svelte'
   import { time } from '../lib/format'
+  import { videoId } from '../lib/youtube.svelte'
   import { hasVideo, linkFor, mv, nudge, toggleVideo } from '../lib/musicvideo.svelte'
 
   const win = getCurrentWindow()
@@ -20,6 +21,8 @@
   let timer: ReturnType<typeof setTimeout>
 
   const t = $derived(queue.current)
+  // mpv would name a YouTube video, its sound and its captions after the streaming engine's addresses
+  const youtube = $derived(!!t && !!videoId(t))
   const duration = $derived(mpv.duration || t?.duration || 0)
   const audio = $derived(mpv.tracks.filter((x) => x.type === 'audio'))
   const subs = $derived(mpv.tracks.filter((x) => x.type === 'sub'))
@@ -53,7 +56,7 @@
     setTimeout(() => toast === msg && (toast = ''), 1600)
   }
   const label = (x: MpvTrack, i: number) =>
-    [x.title, x.lang?.toUpperCase(), x.codec?.toUpperCase(), x['demux-channel-count'] && `${x['demux-channel-count']}ch`]
+    [youtube && x.type === 'audio' ? '' : x.title, x.lang?.toUpperCase(), x.codec?.toUpperCase(), x['demux-channel-count'] && `${x['demux-channel-count']}ch`]
       .filter(Boolean).join(' · ') || `Track ${i + 1}`
   const check = (on: boolean, s: string) => `${on ? '✓' : ' '}  ${s}`
 
@@ -63,7 +66,7 @@
   const subMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: check(!subs.some((x) => x.selected), 'Off'), action: () => cmd('set', 'sid', 'no') },
-      ...subs.map((x, i): MenuItem => ({ label: check(x.selected, label(x, i) + (x.external ? ' (file)' : '')), action: () => cmd('set', 'sid', String(x.id)) })),
+      ...subs.map((x, i): MenuItem => ({ label: check(x.selected, label(x, i) + (x.external && !youtube ? ' (file)' : '')), action: () => cmd('set', 'sid', String(x.id)) })),
       'sep',
       { label: 'Add Subtitle File…', action: addSub },
       { label: `Delay −0.1 s  (now ${mpv.subDelay.toFixed(1)} s)`, action: () => set('sub-delay', +(mpv.subDelay - 0.1).toFixed(2)) },
@@ -149,7 +152,7 @@
 
   <header class="top" data-tauri-drag-region>
     <button class="icon-btn press" aria-label="Close video" onclick={close}><Icon name="CaretLeft" size={20} weight="bold" /></button>
-    <div class="title ellipsis" data-tauri-drag-region>{mpv.title ?? t?.title}</div>
+    <div class="title ellipsis" data-tauri-drag-region>{youtube ? t?.title : (mpv.title ?? t?.title)}</div>
     {#if !fullscreen}<Caps light />{/if}
   </header>
 
@@ -159,7 +162,7 @@
     <div class="info" role="dialog" aria-label="Media info">
       <h3>Media Info</h3>
       <dl>
-        <dt>File</dt><dd class="ellipsis">{t?.path}</dd>
+        <dt>{youtube ? 'From' : 'File'}</dt><dd class="ellipsis">{t?.path.replace('ytdl://', '')}</dd>
         <dt>Container</dt><dd>{mpv.container ?? '—'}</dd>
         {#if mpv.video}
           <dt>Video</dt><dd>{mpv.videoCodec ?? video?.codec} · {mpv.video.w}×{mpv.video.h}{mpv.fps ? ` · ${mpv.fps.toFixed(3).replace(/\.?0+$/, '')} fps` : ''}</dd>
@@ -177,7 +180,8 @@
     <div class="scrub">
       <span class="tm">{time(mpv.time)}</span>
       <div class="bar">
-        <Slider label="Seek" value={mpv.time} max={duration} live onchange={seek} />
+        <!-- a file on this computer follows the pointer; each of a stream's seeks is fetched, so it waits for the release -->
+        <Slider label="Seek" value={mpv.time} max={duration} live={!t || t.id > 0} tip={time} onchange={seek} />
         {#each mpv.chapters as c, i (i)}
           {#if i > 0 && duration}<span class="tick" style:left="{(c.time / duration) * 100}%"></span>{/if}
         {/each}
@@ -191,8 +195,8 @@
       <div class="group">
         <button class="icon-btn press" aria-label="Previous" onclick={() => queue.prev()}><Icon name="SkipBack" size={18} weight="fill" /></button>
         <button class="icon-btn press" aria-label="Back 10 seconds" onclick={() => seek(Math.max(0, mpv.time - 10))}><Icon name="ClockCounterClockwise" size={20} /></button>
-        <button class="icon-btn press play" aria-label={mpv.pause ? 'Play' : 'Pause'} onclick={togglePause}>
-          {#if mpv.pause}<Icon name="Play" size={26} weight="fill" />{:else}<Icon name="Pause" size={26} weight="fill" />{/if}
+        <button class="icon-btn press play ring" class:loading={mpv.loading} aria-busy={mpv.loading} aria-label={playing() ? 'Pause' : 'Play'} onclick={togglePause}>
+          {#if !playing()}<Icon name="Play" size={26} weight="fill" />{:else}<Icon name="Pause" size={26} weight="fill" />{/if}
         </button>
         <button class="icon-btn press" aria-label="Forward 10 seconds" onclick={() => seek(mpv.time + 10)}><Icon name="ClockClockwise" size={20} /></button>
         <button class="icon-btn press" aria-label="Next" onclick={() => queue.next()}><Icon name="SkipForward" size={18} weight="fill" /></button>
@@ -250,7 +254,7 @@
   .icon-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
   .icon-btn.on { color: #fff; background: rgba(255, 255, 255, 0.2); }
   .icon-btn:disabled { opacity: 0.35; background: none; }
-  .play { width: 44px; height: 44px; border-radius: 50%; color: #fff; }
+  .play { width: 44px; height: 44px; border-radius: 50%; color: #fff; --ring: #fff; }
   .spd { font-size: 10px; font-weight: 650; margin-left: 2px; }
   .vol { display: flex; align-items: center; gap: 8px; width: 140px; margin-left: 12px; color: rgba(255, 255, 255, 0.8); }
   .vol :global(.slider) { flex: 1; }

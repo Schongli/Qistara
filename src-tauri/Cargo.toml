@@ -24,7 +24,9 @@ log = "0.4"
 tauri = { version = "2.12.5", features = ["protocol-asset"] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2.8.4"
-tauri-plugin-http = "2.9.0"
+# gzip: YouTube's and the lyrics services' JSON is some ten times smaller compressed. File downloads whose bytes are
+# checked ask for them as they are (`no_gzip`).
+tauri-plugin-http = { version = "2.9.0", features = ["gzip"] }
 rusqlite = { version = "0.42.0", features = ["bundled"] }
 lofty = "0.25.5"
 walkdir = "2.5.0"

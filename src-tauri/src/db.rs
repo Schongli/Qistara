@@ -46,11 +46,18 @@ CREATE TABLE playlist_items(
 );
 "#, r#"
 CREATE TABLE kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"#, r#"
+-- removing a song looks for its plays and playlist entries: without these, by reading both tables whole
+CREATE INDEX plays_track ON plays(track_id);
+CREATE INDEX items_playlist ON playlist_items(playlist_id, pos);
+CREATE INDEX items_track ON playlist_items(track_id);
 "#];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let mut c = Connection::open(path)?;
     c.pragma_update(None, "journal_mode", "WAL")?;
+    // with WAL a crash of the app still loses nothing, and saving a setting doesn't wait for the disk
+    c.pragma_update(None, "synchronous", "NORMAL")?;
     c.pragma_update(None, "foreign_keys", true)?;
     let done: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
     for (i, sql) in MIGRATIONS.iter().enumerate().skip(done as usize) {

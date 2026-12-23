@@ -28,6 +28,11 @@
   const mixed = Object.fromEntries(all.map(([f]) => [f, common(f) === null])) as Record<F, boolean>
   let dirty = $state<F[]>([])
   const touch = (f: F) => !dirty.includes(f) && dirty.push(f)
+  /** Typed in: it wins over what MusicBrainz gave each song. */
+  function typed(f: F) {
+    touch(f)
+    for (const p of Object.values(perTrack)) delete p[f]
+  }
 
   let perTrack = $state<Record<string, Partial<Record<F, string>>>>({})
   let cover = $state<string | null>(null) // staged image path; '' = remove artwork
@@ -66,7 +71,10 @@
       set('year', d.year)
       set('genre', d.genre)
       const m = matchTracks(files, d.tracklist)
-      perTrack = Object.fromEntries(files.map((t, i) => [t.path, m[i] ? { title: m[i]!.title, artist: m[i]!.artist, track: String(m[i]!.position), disc: String(m[i]!.disc) } : {}]))
+      const found = m.map((x): Partial<Record<F, string>> => (x ? { title: x.title, artist: x.artist, track: String(x.position), disc: String(x.disc) } : {}))
+      // one song: into the fields, to be reviewed like the rest
+      if (single) for (const [f, v] of Object.entries(found[0])) set(f as F, v)
+      else perTrack = Object.fromEntries(files.map((t, i) => [t.path, found[i]]))
       looking = `Matched ${plural(m.filter(Boolean).length, 'track')}. Fetching artwork…`
       cover = await invoke<string>('fetch_cover', { url: coverUrl(r.id) }).catch(() => cover)
       looking = `Applied “${d.title}”. Review, then Save.`
@@ -120,7 +128,7 @@
               bind:value={values[f]}
               placeholder={mixed[f] && !dirty.includes(f) ? 'Mixed' : ''}
               inputmode={f === 'year' || f === 'track' || f === 'disc' ? 'numeric' : 'text'}
-              oninput={() => touch(f)}
+              oninput={() => typed(f)}
             />
           </label>
         {/each}

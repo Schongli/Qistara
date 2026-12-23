@@ -6,7 +6,7 @@
   import Toggle from '../components/Toggle.svelte'
   import {
     AUDIO_Q, VIDEO_Q, add, cancel, choiceLabel, clearFinished, defaultFolder, dl, install, needsFfmpeg, probe, refreshTools,
-    updateYtdlp, videoLabel, type Choice, type Probe, type VideoQ,
+    retry, updateYtdlp, videoLabel, type Choice, type Probe, type VideoQ,
   } from '../lib/downloads.svelte'
   import { settings } from '../lib/settings.svelte'
   import { mb, time } from '../lib/format'
@@ -164,6 +164,7 @@
           {#if j.status === 'done'}<span class="ok"><Icon name="CheckCircle" size={18} weight="fill" /></span>{/if}
           {#if j.status === 'failed'}<span class="bad"><Icon name="WarningCircle" size={18} weight="fill" /></span>{/if}
           {#if j.files.length}<button class="icon-btn" aria-label="Show in {FILE_MANAGER}" title="Show in {FILE_MANAGER}" onclick={() => revealItemInDir(j.files[j.files.length - 1])}><Icon name="FolderOpen" size={16} /></button>{/if}
+          {#if j.status === 'failed' || j.status === 'cancelled'}<button class="icon-btn" aria-label="Try again" title="Try again" onclick={() => retry(j)}><Icon name="ArrowsClockwise" size={15} /></button>{/if}
           {#if j.status === 'queued' || j.status === 'running'}<button class="icon-btn" aria-label="Cancel" title="Cancel" onclick={() => cancel(j.id)}><Icon name="X" size={15} weight="bold" /></button>{/if}
         </li>
       {/each}
@@ -174,7 +175,7 @@
     <h2 class="t-h2">Tools</h2>
     <div class="line">
       <span>yt-dlp <span class="t-sub">{dl.tools.ytdlp}</span></span>
-      <button class="btn press" onclick={updateYtdlp}><Icon name="ArrowsClockwise" size={14} />Check for Update</button>
+      <button class="btn press" onclick={updateYtdlp} disabled={dl.updating}><Icon name="ArrowsClockwise" size={14} />{dl.updating ? 'Checking…' : 'Check for Update'}</button>
     </div>
     <div class="line">
       <span>JavaScript runtime <span class="t-sub ellipsis">{runtime ?? 'not found: YouTube needs one'}</span></span>

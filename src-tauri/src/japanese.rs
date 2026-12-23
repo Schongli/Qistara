@@ -161,6 +161,7 @@ pub async fn japanese_install(app: AppHandle) -> Result<(), String> {
     let dir = dict_dir(&app)?;
     let client = Client::builder()
         .user_agent(crate::UA)
+        .no_gzip() // the archive as published: its md5 is checked
         .redirect(Policy::custom(|a| if a.url().scheme() == "https" { a.follow() } else { a.stop() }))
         .build()
         .map_err(|e| e.to_string())?;

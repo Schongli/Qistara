@@ -16,6 +16,9 @@ export function shuffleRest<T>(items: T[], index: number, rand = Math.random): T
   return [...items.slice(0, index + 1), ...rest]
 }
 
+/** A playback position worth coming back to: not the first moments, nor the last ones (it was watched to the end). */
+export const worthResuming = (at: number, duration: number) => at > 5 && !(duration > 0 && duration - at < Math.max(6, Math.min(30, duration * 0.05)))
+
 /** Index to play after `index`, or -1 when the queue ends. `manual` = user pressed next. */
 export function nextIndex(len: number, index: number, repeat: Repeat, manual: boolean): number {
   if (!len) return -1

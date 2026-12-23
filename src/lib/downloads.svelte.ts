@@ -48,6 +48,7 @@ export interface Job {
   id: number
   urls: string[]
   choice: Choice
+  dest: string
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   percent: number | null
   eta: string
@@ -62,21 +63,25 @@ export const dl = $state({
   // js: the JavaScript runtime YouTube uses; ffmpegDownload: false on macOS (Homebrew instead)
   tools: null as null | { ytdlp: string | null; ffmpeg: string | null; js: string | null; ffmpeg_download: boolean },
   installing: '' as '' | Tool,
+  updating: false,
   toolDone: 0,
   toolTotal: 0,
   error: '',
 })
 
-listen<Progress>('download-progress', ({ payload: p }) => {
+// a job that fails at once can report before download_add's own answer is here
+const early = new Map<number, Progress>()
+listen<Progress>('download-progress', ({ payload }) => progress(payload))
+function progress(p: Progress) {
   const j = dl.jobs.find((x) => x.id === p.id)
-  if (!j) return
+  if (!j) return void early.set(p.id, p)
   j.status = p.status
   if (p.percent !== undefined) j.percent = p.percent
   if (p.eta !== undefined) j.eta = p.eta
   if (p.title) j.title = p.title
   if (p.file) j.files.push(p.file)
   if (p.error) j.error = p.error
-})
+}
 listen<{ tool: string; done: number; total: number }>('tool-progress', ({ payload }) => {
   dl.toolDone = payload.done
   dl.toolTotal = payload.total
@@ -106,11 +111,14 @@ export async function install(tool: Tool) {
 
 export async function updateYtdlp() {
   dl.error = ''
+  dl.updating = true
   try {
-    await invoke('ytdlp_update')
+    toast(await invoke<string>('ytdlp_update'))
     await refreshTools()
   } catch (e) {
     dl.error = String(e)
+  } finally {
+    dl.updating = false
   }
 }
 
@@ -126,11 +134,20 @@ export async function add(urls: string[], choice: Choice, dest: string, addToLib
   dl.error = ''
   try {
     const id = await invoke<number>('download_add', { urls, choice, dest, cookies: ytCookies() })
-    dl.jobs = [{ id, urls, choice, status: 'queued', percent: null, eta: '', title: '', files: [], error: '' }, ...dl.jobs]
+    dl.jobs = [{ id, urls, choice, dest, status: 'queued', percent: null, eta: '', title: '', files: [], error: '' }, ...dl.jobs]
+    const said = early.get(id)
+    early.clear()
+    if (said) progress(said)
     if (addToLibrary && !inLibrary(dest)) await addFolder(dest)
   } catch (e) {
     dl.error = String(e)
   }
+}
+
+/** Downloads a failed or cancelled job's links again, as they were chosen. */
+export async function retry(j: Job) {
+  dl.jobs = dl.jobs.filter((x) => x.id !== j.id)
+  await add($state.snapshot(j.urls), $state.snapshot(j.choice), j.dest, false)
 }
 
 export const cancel = (id: number) => invoke('download_cancel', { id })

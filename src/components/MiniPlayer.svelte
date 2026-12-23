@@ -3,7 +3,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import Artwork from './Artwork.svelte'
   import Slider from './Slider.svelte'
-  import { mpv, seek, togglePause } from '../lib/player.svelte'
+  import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { exitMini } from '../lib/mini'
 
@@ -23,8 +23,8 @@
     </div>
     <div class="row">
       <button class="icon-btn press" aria-label="Previous" onclick={() => queue.prev()} disabled={!t}><Icon name="SkipBack" size={16} weight="fill" /></button>
-      <button class="icon-btn press play" aria-label={mpv.pause || !t ? 'Play' : 'Pause'} onclick={togglePause} disabled={!t}>
-        {#if mpv.pause || !t}<Icon name="Play" size={20} weight="fill" />{:else}<Icon name="Pause" size={20} weight="fill" />{/if}
+      <button class="icon-btn press play ring" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={playing() && t ? 'Pause' : 'Play'} onclick={togglePause} disabled={!t}>
+        {#if !playing() || !t}<Icon name="Play" size={20} weight="fill" />{:else}<Icon name="Pause" size={20} weight="fill" />{/if}
       </button>
       <button class="icon-btn press" aria-label="Next" onclick={() => queue.next()} disabled={!t}><Icon name="SkipForward" size={16} weight="fill" /></button>
       <span class="sp" data-tauri-drag-region></span>

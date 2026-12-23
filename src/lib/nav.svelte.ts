@@ -86,6 +86,9 @@ class Nav {
 export const nav = new Nav()
 
 
+/** The button on a toast: "Undo", "Start Over". */
+export interface ToastAction { label: string; run: () => unknown }
+
 export const ui = $state({
   nowPlaying: false,
   mini: false, // MiniPlayer: the same window, shrunk and kept on top
@@ -107,13 +110,13 @@ export const ui = $state({
   shortcuts: false,
   // "Music Video…" for this song (MusicVideoSheet)
   musicVideo: null as null | Track,
-  toast: '',
+  toast: null as null | { text: string; action?: ToastAction },
 })
 
 let toastTimer: ReturnType<typeof setTimeout>
-/** A short message at the bottom of the window (import results and the like). */
-export function toast(msg: string) {
-  ui.toast = msg
+/** A short message at the bottom of the window (import results and the like), with a button when it can be undone. */
+export function toast(text: string, action?: ToastAction) {
+  ui.toast = { text, action }
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => (ui.toast = ''), 4000)
+  toastTimer = setTimeout(() => (ui.toast = null), action ? 7000 : 4000)
 }

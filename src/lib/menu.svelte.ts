@@ -1,10 +1,11 @@
 import { ask } from '@tauri-apps/plugin-dialog'
-import { nav, ui } from './nav.svelte'
+import { nav, toast, ui } from './nav.svelte'
 import { albumKey, albumArtist, createPlaylist, deletePlaylist, lib, love, setPlaylistItems, type Album, type Playlist, type Track } from './library.svelte'
 import { queue } from './queue.svelte'
 import { isPinned, togglePin } from './pins.svelte'
 import { quickDownload } from './downloads.svelte'
-import { playItem, startRadio, type Item } from './ytmusic.svelte'
+import { itemTracks, linkOf, playItem, songTrack, startRadio, type Item } from './ytmusic.svelte'
+import { isSaved, toggleSaved } from './ytsaved.svelte'
 import { evaluate, type Rules } from './smart'
 import { exportPlaylist } from './playlistio'
 import { linkFor } from './musicvideo.svelte'
@@ -88,9 +89,15 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
     ...(editable.length ? [{ label: editable.length > 1 ? 'Get Info for Album…' : 'Get Info…', action: () => (ui.tagEditor = editable) }] : []),
     ...(local ? [{ label: "Qur'an: Choose Surah…", action: () => (ui.quranPick = t) }] : []),
     'sep',
+    ...(one && yt.length ? [
+      { label: isSaved(t) ? 'Remove from Saved Songs' : 'Save', action: () => toggleSaved(t) },
+      { label: 'Copy Link', action: () => copyLink(t.path.slice(YT.length)) },
+    ] : []),
     ...(yt.length ? [{ label: yt.length > 1 ? `Download ${yt.length} Songs` : 'Download', action: () => quickDownload(yt.map((x) => x.path.slice(YT.length))) }] : []),
   ])
 }
+
+const copyLink = (url: string) => navigator.clipboard.writeText(url).then(() => toast('Link copied.'), () => toast('Couldn’t copy the link.'))
 
 /** Plays the other version of a song: in place when it's the one playing, else on its own. */
 function playVersion(t: Track, other: Track | null) {
@@ -129,11 +136,15 @@ export const groupMenu = (tracks: Track[], open: () => void, name: string): Menu
 
 /** A YT Music card: a song, album, playlist or artist. */
 export function ytmMenu(i: Item, open: (i: Item) => void): MenuItem[] {
-  if (i.kind === 'song') return [{ label: 'Play', action: () => playItem(i) }]
+  if (i.kind === 'song') return trackMenu([songTrack(i)])
+  const withSongs = (then: (t: Track[]) => unknown) => () => itemTracks(i).then(then).catch((e) => toast(String(e)))
   return [
     { label: i.kind === 'artist' ? 'Play Top Songs' : 'Play', action: () => playItem(i) },
     { label: 'Shuffle', action: () => playItem(i, true) },
+    { label: 'Play Next', action: withSongs((t) => queue.playNext(t)) },
+    { label: 'Play Later', action: withSongs((t) => queue.playLater(t)) },
     'sep',
     { label: 'Open', action: () => open(i) },
+    { label: 'Copy Link', action: () => copyLink(linkOf(i)) },
   ]
 }

@@ -6,7 +6,7 @@
   import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import Icon from '../components/Icon.svelte'
   import { addFolder, lib, removeFolder, rescan } from '../lib/library.svelte'
-  import { mpv, OS, set } from '../lib/player.svelte'
+  import { engine, mpv, OS, set } from '../lib/player.svelte'
   import { pickable } from '../lib/signal'
   import { settings } from '../lib/settings.svelte'
   import { nav, ui } from '../lib/nav.svelte'
@@ -17,7 +17,7 @@
   import { ACCENTS } from '../lib/appearance.svelte'
   import { FAMILIES, LIGHT, OBSIDIAN, presetOf, type Family, type Palette, type ThemeId } from '../lib/themes'
   import { connect, finish, lastfm, refresh } from '../lib/lastfm.svelte'
-  import { defaultFolder, ytCookies } from '../lib/downloads.svelte'
+  import { defaultFolder } from '../lib/downloads.svelte'
   import { plural } from '../lib/format'
   import { LANGUAGES, languageName, targetFor } from '../lib/translate'
   import { installDictionary, learn } from '../lib/learn.svelte'
@@ -127,14 +127,14 @@
   }
 
   // ---- streaming (ytstream.rs): how fast a YouTube song starts from here ----
-  const ENGINES: Record<string, string> = { ANDROID_VR: 'Qistara’s engine', IOS: 'Qistara’s engine (second client)', 'yt-dlp': 'yt-dlp (fallback)' }
+  const ENGINES: Record<string, string> = { VISIONOS: 'Qistara’s engine', IOS_PRODUCER: 'Qistara’s engine (second client)', 'yt-dlp': 'yt-dlp (fallback)' }
   let testing = $state(false)
   let streamTest = $state('')
   async function testStreaming() {
     testing = true
     streamTest = ''
     try {
-      const r = await invoke<{ engine: string; resolveMs: number; firstByteMs: number; seekOk: boolean }>('ytstream_test', { cookies: ytCookies(), premium: settings.ytQuality === 'premium' })
+      const r = await invoke<{ engine: string; resolveMs: number; firstByteMs: number; seekOk: boolean }>('ytstream_test', { want: engine.want })
       streamTest = `${ENGINES[r.engine] ?? r.engine}: found in ${r.resolveMs} ms, sound ${r.firstByteMs} ms later, ${r.seekOk ? 'seeking works' : 'seeking refused (songs reopen through yt-dlp where they stop)'}`
     } catch (e) {
       streamTest = `Couldn’t stream: ${e}`
@@ -453,7 +453,7 @@
 
     <section>
       <h2 class="t-h2">Streaming</h2>
-      <p class="t-sub">YouTube and YT Music songs play from Qistara’s own streaming engine: it asks YouTube for the song’s sound directly and fetches the next songs ahead, so they start at once. A song it can’t open plays through yt-dlp instead.</p>
+      <p class="t-sub">YouTube and YT Music play from Qistara’s own streaming engine: it asks YouTube for a song or video directly and fetches the next songs ahead, so they start at once. What it can’t open plays through yt-dlp instead.</p>
       <div class="group">
         <div class="line">
           <span class="txt"><span>Test streaming</span><span class="hint" aria-live="polite">{testing ? 'Testing…' : streamTest || 'Times how long a song takes to be found and to start sounding, and checks seeking in it'}</span></span>

@@ -8,7 +8,7 @@
   import Artwork from './Artwork.svelte'
   import Slider from './Slider.svelte'
   import PanelContent from './PanelContent.svelte'
-  import { mpv, seek, togglePause } from '../lib/player.svelte'
+  import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { setVolume, volume } from '../lib/settings.svelte'
   import { queue } from '../lib/queue.svelte'
   import { ui } from '../lib/nav.svelte'
@@ -39,7 +39,7 @@
     })
   })
   $effect(() => {
-    art.target = mpv.pause ? 0.84 : 1
+    art.target = playing() ? 1 : 0.84
   })
 
   const t = $derived(queue.current)
@@ -106,7 +106,7 @@
           <div class="artist ellipsis">{t.artist}{t.album ? ` — ${t.album}` : ''}</div>
         </div>
         <div class="scrub">
-          <Slider label="Seek" value={mpv.time} max={duration} onchange={seek} />
+          <Slider label="Seek" value={mpv.time} max={duration} tip={time} onchange={seek} />
           <div class="times">
             <span>{time(mpv.time)}</span>
             {#if q?.badge}<span class="badge light" title={q.detail}>{q.badge}</span>{/if}
@@ -116,8 +116,8 @@
         <div class="transport">
           <button class="icon-btn press" class:on={queue.shuffle} aria-label="Shuffle" onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={18} weight="bold" /></button>
           <button class="icon-btn press big" aria-label="Previous" onclick={() => queue.prev()}><Icon name="SkipBack" size={30} weight="fill" /></button>
-          <button class="icon-btn press big play" aria-label={mpv.pause ? 'Play' : 'Pause'} onclick={togglePause}>
-            {#if mpv.pause}<Icon name="Play" size={42} weight="fill" />{:else}<Icon name="Pause" size={42} weight="fill" />{/if}
+          <button class="icon-btn press big play ring" class:loading={mpv.loading} aria-busy={mpv.loading} aria-label={playing() ? 'Pause' : 'Play'} onclick={togglePause}>
+            {#if !playing()}<Icon name="Play" size={42} weight="fill" />{:else}<Icon name="Pause" size={42} weight="fill" />{/if}
           </button>
           <button class="icon-btn press big" aria-label="Next" onclick={() => queue.next()}><Icon name="SkipForward" size={30} weight="fill" /></button>
           <button class="icon-btn press" class:on={queue.repeat !== 'off'} aria-label="Repeat {queue.repeat}" onclick={() => queue.cycleRepeat()}>
@@ -183,7 +183,7 @@
   .transport .icon-btn, .bottom .icon-btn { color: rgba(255, 255, 255, 0.72); }
   .transport .icon-btn.on, .bottom .icon-btn.on { color: #fff; background: rgba(255, 255, 255, 0.16); }
   .transport .big { color: #fff; width: 56px; height: 56px; border-radius: 50%; }
-  .transport .play { width: 68px; height: 68px; }
+  .transport .play { width: 68px; height: 68px; --ring: #fff; }
   .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
 
   .bottom { display: flex; align-items: center; gap: 8px; }

@@ -2,12 +2,14 @@
   // Pointer-driven slider: tracks the pointer 1:1 from pointer-down, keeps tracking outside
   // its bounds (pointer capture) and only commits on release unless `live` is set.
   // `wheel` (step per mouse-wheel notch) turns on scrolling over the slider to change it.
-  let { value, max = 1, label, live = false, wheel = 0, onchange, class: cls = '' }: {
+  // `tip` names the value under the pointer in a bubble above it (the time a click would seek to).
+  let { value, max = 1, label, live = false, wheel = 0, tip, onchange, class: cls = '' }: {
     value: number
     max?: number
     label: string
     live?: boolean
     wheel?: number
+    tip?: (v: number) => string
     onchange: (v: number) => void
     class?: string
   } = $props()
@@ -30,7 +32,9 @@
     drag = at(e)
     if (live) onchange(drag)
   }
+  let over = $state<number | null>(null)
   function moveTo(e: PointerEvent) {
+    if (tip) over = at(e)
     if (drag === null) return
     drag = at(e)
     if (live) onchange(drag)
@@ -72,12 +76,14 @@
   onpointerdown={down}
   onpointermove={moveTo}
   onpointerup={up}
-  onpointercancel={() => (drag = null)}
+  onpointercancel={() => (drag = over = null)}
+  onpointerleave={() => (over = null)}
   onkeydown={key}
   onwheel={scroll}
 >
   <div class="track"><div class="fill" style:width="{pct}%"></div></div>
   <div class="knob" style:left="{pct}%"></div>
+  {#if tip && max > 0 && (over ?? drag) !== null}<div class="tip" aria-hidden="true" style:left="{((drag ?? over)! / max) * 100}%">{tip((drag ?? over)!)}</div>{/if}
 </div>
 
 <style>
@@ -92,4 +98,8 @@
   }
   .slider:hover .knob, .dragging .knob, .slider:focus-visible .knob { opacity: 1; transform: scale(1); }
   .slider:focus-visible { outline-offset: 4px; }
+  .tip {
+    position: absolute; bottom: 20px; z-index: 1; padding: 2px 7px; border-radius: var(--r-xs); transform: translateX(-50%); pointer-events: none;
+    background: #1c1f26; color: #fff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-pop);
+  }
 </style>

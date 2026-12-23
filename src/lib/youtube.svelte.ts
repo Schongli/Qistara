@@ -1,15 +1,16 @@
-// YouTube through yt-dlp (ytdlp.rs): search results, pasted links and Liked Music become tracks whose
-// path is ytdl://<watch url>, which mpv's ytdl hook plays with our yt-dlp (player.svelte.ts).
+// YouTube: search results, pasted links and Liked Music (ytweb.rs, or yt-dlp for what it can't read) become tracks
+// whose path is ytdl://<watch url>. The streaming engine plays them (player.svelte.ts loadTrack); mpv's ytdl hook
+// with our yt-dlp plays what the engine can't.
 import { invoke } from '@tauri-apps/api/core'
 import { remoteTrack } from './radio.svelte'
 import { ytCookies } from './downloads.svelte'
 import './account.svelte'
-import { engine, mpv, onMpvEvent } from './player.svelte'
-import { queue } from './queue.svelte'
-import { toast } from './nav.svelte'
+import { cmd, engine, mpv, onMpvEvent, SHOWS_VIDEO } from './player.svelte'
+import { queue, type Kept } from './queue.svelte'
+import { nav, toast } from './nav.svelte'
 import { settings } from './settings.svelte'
 import type { Track } from './library.svelte'
-import { endedEarly, streamedId } from './streamend'
+import { endedEarly, lastReason, LIVE, streamedId } from './streamend'
 import { youtubeSongId } from './lyricsources'
 
 type Video = { id: string; title: string; channel: string; duration: number | null }
@@ -57,7 +58,7 @@ export function listenTrack(t: Track): Track | null {
 
 export const ytTrack = (v: Video) => videoTrack(v.id, { title: v.title, artist: v.channel, duration: v.duration ?? 0 })
 /** The video id of a YouTube track, if it is one. */
-export const videoId = (t: Track) => t.path.match(/^ytdl:\/\/https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})$/)?.[1] ?? null
+export const videoId = (t: Track) => youtubeSongId(t.path)
 
 async function run(title: string, cmd: string, args: Record<string, string>) {
   yt.loading = true
@@ -82,12 +83,20 @@ export const likedMusic = () => run('Liked Music', 'youtube_list', { url: 'liked
 $effect.root(() => {
   $effect(() => {
     const c = settings.ytCookies
-    engine.cookies = ytCookies()
-    engine.premium = settings.ytQuality === 'premium'
+    engine.want = { cookies: ytCookies(), premium: settings.ytQuality === 'premium', height: settings.ytVideo }
     if (!mpv.ready) return
     invoke('mpv_ytdl_sign_in', { cookies: c }).catch((e) => console.warn('YouTube playback sign-in:', e))
   })
 })
+
+/** A YouTube song kept in the database (the queue of last time, saved and played songs) as a track again. */
+export function revive(k: Kept): Track | null {
+  const id = youtubeSongId(k.path)
+  if (!id) return null
+  const t = videoTrack(id, { title: k.title, artist: k.artist, album: k.album, duration: k.duration, art: k.art })
+  return k.kind === 'video' && SHOWS_VIDEO ? watchTrack(t) : t
+}
+queue.revive = revive
 
 // where the playing file was: its path, time and length as mpv last reported them (end-file comes after them)
 let last = { path: '', time: 0, duration: 0 }
@@ -97,44 +106,86 @@ $effect.root(() => {
     if (path && time > 0 && duration > 0) last = { path, time, duration }
   })
 })
-// songs opened again through the engine because yt-dlp isn't there for the hook: once each
+
+/** Why mpv's hook can't be used (no yt-dlp or JavaScript runtime), or '' when it can. */
+const hookMissing = () => invoke('youtube_ready').then(() => '', String)
+
+// streams opened again through the engine after stopping early: once each, then through the hook
 const again = new Set<string>()
 
-/** Opens a YouTube song again from `at`: through mpv's hook when yt-dlp is there, else once more through the
- *  engine. False when neither is left to try. */
+/** Carries a stream on from where it stopped, `at`. False when nothing is left to try. */
 async function reopen(t: Track, at: number) {
-  const missing = await invoke('youtube_ready').then(() => '', String)
-  if (!missing) engine.viaHook.add(t.path)
-  else if (again.has(t.path)) return false
-  else again.add(t.path)
+  if (again.has(t.path)) {
+    if (await hookMissing()) return false
+    engine.viaHook.add(t.path)
+  } else again.add(t.path)
   void queue.resume(t, at)
   return true
 }
 
-onMpvEvent(async (e) => {
-  if (e.event === 'start-file') return void (last = { path: '', time: 0, duration: 0 })
-  if (e.event !== 'end-file') return
-  const reason = String(e.reason)
-  // a song whose stream stopped before its end isn't finished: it carries on from there (mpv may already have
-  // moved on to the next song)
-  const ended = last
-  const vid = streamedId(ended.path)
-  if (vid && endedEarly(reason, ended.time, ended.duration)) {
-    const t = queue.items.find((x) => x.kind === 'audio' && youtubeSongId(x.path) === vid)
-    if (t && !engine.viaHook.has(t.path)) {
-      console.warn(`YouTube stream stopped at ${Math.round(ended.time)} s of ${Math.round(ended.duration)} s (${reason}): opening it again there`)
-      if (await reopen(t, ended.time)) return
+/** A song or video that couldn't be opened. The hook is tried when it can help: for a live stream, and for what the
+ *  engine found but mpv couldn't play. Otherwise it says why; mpv has already moved on to what's next. */
+async function failed(t: Track, id: string, fileError: unknown) {
+  let why = String(fileError ?? '')
+  if (!engine.viaHook.has(t.path)) {
+    const said = await invoke<string | null>('ytstream_why', { id }).catch(() => null)
+    if (said && said !== LIVE) why = lastReason(said)
+    else {
+      const missing = await hookMissing()
+      if (!missing) {
+        engine.viaHook.add(t.path)
+        return void queue.resume(t, 0)
+      }
+      why = missing
     }
   }
-  // a YouTube song the streaming engine couldn't open plays through mpv's hook instead; one that fails there
-  // too says so rather than go silent
-  const t = queue.current
-  if (reason !== 'error' || !t?.path.startsWith('ytdl://')) return
-  if (t.kind === 'audio' && !engine.viaHook.has(t.path)) {
-    const missing = await invoke('youtube_ready').then(() => '', String)
-    if (missing) return toast(`Couldn't open this song. ${missing}`)
-    engine.viaHook.add(t.path)
-    return void queue.resume(t, 0)
+  const last = ++failures >= 3
+  if (last) {
+    // no network, most likely: don't run through the whole queue
+    failures = 0
+    await cmd('stop')
   }
-  toast(`Couldn't play this YouTube video${e.file_error ? ` (${e.file_error})` : ''}. Check for a yt-dlp update in Downloads.`)
+  toast(`${last ? 'Stopped: couldn’t' : 'Couldn’t'} play “${t.title}”. ${why}`)
+}
+let failures = 0 // in a row
+
+/** A YouTube video's captions join its subtitle menu; each is fetched when it's chosen (mpv.rs with_parts). */
+async function addCaptions(path: string) {
+  const id = path.includes('/ytv/') && streamedId(path)
+  if (!id) return
+  const found = await invoke<[string, { name: string; lang: string }][]>('ytstream_captions', { id })
+  for (const [url, c] of found) {
+    if (mpv.path !== path) return
+    await cmd('sub-add', url, 'auto', c.name, c.lang)
+  }
+}
+
+onMpvEvent(async (e) => {
+  if (e.event === 'start-file') return void (last = { path: '', time: 0, duration: 0 })
+  if (e.event === 'playback-restart') return void (failures = 0)
+  if (e.event === 'file-loaded') return void addCaptions(mpv.path ?? '').catch((e) => console.warn('YouTube captions:', e))
+  if (e.event !== 'end-file') return
+  const reason = String(e.reason)
+  const ended = last
+  const t = queue.current
+  // a song whose stream stopped before its end isn't finished: it carries on from there (mpv may already have
+  // moved on to the next song)
+  const vid = streamedId(ended.path)
+  if (vid && endedEarly(reason, ended.time, ended.duration)) {
+    const is = (x: Track) => youtubeSongId(x.path) === vid
+    const stopped = t && is(t) ? t : queue.items.find(is)
+    if (stopped) {
+      console.warn(`YouTube stream stopped at ${Math.round(ended.time)} s of ${Math.round(ended.duration)} s (${reason}): opening it again there`)
+      if (await reopen(stopped, ended.time)) return
+    }
+  }
+  const id = t && videoId(t)
+  if (reason === 'error' && id) await failed(t, id, e.file_error)
 })
+
+/** Opens a YouTube link (pasted, or typed in the search): a video plays, a playlist or album is listed. */
+export async function openLink(url: string) {
+  if (nav.route.name !== 'youtube') nav.go({ name: 'youtube' })
+  await lookUp(url)
+  if (!yt.error && yt.tracks.length === 1) await queue.play(yt.tracks)
+}

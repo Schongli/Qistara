@@ -2,11 +2,10 @@
 // count and lyrics); the video, from YouTube or from your library, is added on top as a picture-only track
 // (mpv.rs video-add) and kept in step by an offset you set. The same switch shows a YouTube song's own video.
 import { invoke } from '@tauri-apps/api/core'
-import { cmd, mpv, onMpvEvent, set } from './player.svelte'
+import { cmd, engine, mpv, onMpvEvent, set } from './player.svelte'
 import { queue } from './queue.svelte'
 import { kvLoad, kvSet } from './persist'
 import { lib, type Track } from './library.svelte'
-import { ytCookies } from './downloads.svelte'
 import { toast } from './nav.svelte'
 import { SHOWS_VIDEO } from './os'
 import { listenTrack, videoId, watchTrack } from './youtube.svelte'
@@ -44,15 +43,8 @@ export function setLink(t: Track, link: MusicVideo | null) {
   if (queue.current?.path === t.path) void (link ? attach(t) : detach())
 }
 
-// YouTube's stream addresses last some hours: ask yt-dlp once per video in a while
-const urls = new Map<string, { url: string; at: number }>()
-async function streamOf(id: string): Promise<string> {
-  const hit = urls.get(id)
-  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.url
-  const url = await invoke<string>('youtube_video_url', { id, cookies: ytCookies() })
-  urls.set(id, { url, at: Date.now() })
-  return url
-}
+/** The picture of a YouTube video, from the streaming engine. */
+const streamOf = (id: string) => invoke<string>('ytstream_url', { id, picture: true, want: engine.want })
 
 let attaching = 0
 /** Adds the song's video over it, in step. */

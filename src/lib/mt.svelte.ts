@@ -20,7 +20,7 @@ export const mt = $state({
   error: '',
 })
 
-export const refreshPacks = () => invoke<Pack[]>('mt_status').then((p) => (mt.installed = p), () => {})
+export const refreshPacks = () => invoke<Pack[]>('mt_status').then((p) => { mt.installed = p }, () => {})
 void refreshPacks()
 
 export async function loadCatalog(): Promise<Pack[]> {

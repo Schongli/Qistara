@@ -286,8 +286,8 @@ pub async fn tidal_tracks(app: AppHandle, playlist: Option<String>) -> Result<Ve
         q.extend(chunk.iter().map(|i| ("filter[id]", i.clone())));
         let page = get(&app, "/tracks", &q).await?;
         // keep the playlist's order: /tracks may answer in any order
-        let mut by_id: HashMap<String, Track> = tracks_of(&page).into_iter().collect();
-        out.extend(chunk.iter().filter_map(|i| by_id.remove(i)));
+        let by_id: HashMap<String, Track> = tracks_of(&page).into_iter().collect();
+        out.extend(chunk.iter().filter_map(|i| by_id.get(i).cloned())); // a song may be in it twice
     }
     Ok(out)
 }

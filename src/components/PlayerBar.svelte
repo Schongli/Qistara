@@ -8,17 +8,21 @@
   import { signal } from '../lib/signal.svelte'
   import { enterMini } from '../lib/mini'
   import { eq } from '../lib/eq.svelte'
-  import { mpv, seek, togglePause } from '../lib/player.svelte'
+  import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { nav, ui } from '../lib/nav.svelte'
-  import { albumKey, lib, love } from '../lib/library.svelte'
+  import { albumKey, lib } from '../lib/library.svelte'
+  import { isSaved, loveAny } from '../lib/ytsaved.svelte'
+  import { videoId } from '../lib/youtube.svelte'
   import { quality, time } from '../lib/format'
   import { setVolume, volume } from '../lib/settings.svelte'
   import { hasVideo, toggleVideo, videoShowing } from '../lib/musicvideo.svelte'
 
   const t = $derived(queue.current)
   // the library's copy: Love patches it, not the queue's
-  const loved = $derived(t && t.id > 0 ? (lib.byId.get(t.id)?.loved ?? t.loved) : false)
+  const loved = $derived(t ? (t.id > 0 ? (lib.byId.get(t.id)?.loved ?? t.loved) : isSaved(t)) : false)
+  const youtube = $derived(!!t && !!videoId(t))
+  const loveLabel = $derived(youtube ? (loved ? 'Remove from saved songs' : 'Save this song') : loved ? 'Unlove' : 'Love')
   const q = $derived(t ? quality(t) : null)
   const duration = $derived(mpv.duration || t?.duration || 0)
   const icy = $derived(mpv.metadata?.['icy-title'] ?? '')
@@ -40,8 +44,8 @@
         <button class="title ellipsis" disabled={t.id <= 0} onclick={() => nav.go({ name: 'album', key: albumKey(t) })}>{live && icy ? icy : t.title}</button>
         <div class="sub ellipsis">{live ? (icy ? t.title : 'Live stream') : t.artist}</div>
       </div>
-      {#if t.id > 0}
-        <button class="icon-btn press love" class:on={loved} aria-label={loved ? 'Unlove' : 'Love'} aria-pressed={loved} onclick={() => love(lib.byId.get(t.id) ?? t)}>
+      {#if t.id > 0 || youtube}
+        <button class="icon-btn press love" class:on={loved} aria-label={loveLabel} title="{loveLabel} (Ctrl+L)" aria-pressed={loved} onclick={() => loveAny(t)}>
           <Icon name="Heart" size={16} weight={loved ? 'fill' : 'regular'} />
         </button>
       {/if}
@@ -52,8 +56,8 @@
     <div class="transport">
       <button class="icon-btn press shuf" class:on={queue.shuffle} aria-label="Shuffle" aria-pressed={queue.shuffle} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={16} weight="bold" /></button>
       <button class="icon-btn press prev" aria-label="Previous" onclick={() => queue.prev()} disabled={!t}><Icon name="SkipBack" size={18} weight="fill" /></button>
-      <button class="play press" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={mpv.pause || !t ? 'Play' : 'Pause'} onclick={togglePause} disabled={!t}>
-        {#if mpv.pause || !t}<Icon name="Play" size={18} weight="fill" />{:else}<Icon name="Pause" size={18} weight="fill" />{/if}
+      <button class="play press ring" class:loading={mpv.loading && !!t} aria-busy={mpv.loading && !!t} aria-label={playing() && t ? 'Pause' : 'Play'} onclick={togglePause} disabled={!t}>
+        {#if !playing() || !t}<Icon name="Play" size={18} weight="fill" />{:else}<Icon name="Pause" size={18} weight="fill" />{/if}
       </button>
       <button class="icon-btn press" aria-label="Next" onclick={() => queue.next()} disabled={!t}><Icon name="SkipForward" size={18} weight="fill" /></button>
       <button class="icon-btn press rep" class:on={queue.repeat !== 'off'} aria-label="Repeat {queue.repeat}" onclick={() => queue.cycleRepeat()}>
@@ -62,7 +66,7 @@
     </div>
     <div class="scrub" class:hidden={!t || live}>
       <span class="tm">{time(mpv.time)}</span>
-      <Slider class="bar-slider" label="Seek" value={mpv.time} max={duration} onchange={seek} />
+      <Slider class="bar-slider" label="Seek" value={mpv.time} max={duration} tip={time} onchange={seek} />
       <span class="tm">{time(duration)}</span>
     </div>
   </div>
@@ -108,17 +112,6 @@
   .transport { display: flex; align-items: center; gap: 6px; }
   .play { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--bg); background: var(--text); }
   .play:hover { transform: scale(1.05); }
-  /* opening a song (a stream being fetched): a ring, only once it takes long enough to notice */
-  .play { position: relative; }
-  .play.loading::after {
-    content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--accent);
-    animation: ring 0.8s linear infinite, appear 0.2s 0.25s both;
-  }
-  @keyframes ring { to { rotate: 360deg; } }
-  @keyframes appear { from { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) {
-    .play.loading::after { animation: appear 0.2s 0.25s both; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
-  }
   .play:disabled, .icon-btn:disabled { opacity: 0.4; }
   .scrub { width: 100%; display: flex; align-items: center; gap: 8px; }
   .scrub.hidden { visibility: hidden; }
