@@ -438,7 +438,7 @@ pub async fn mpv_set(window: WebviewWindow, name: String, value: Value) -> Resul
 #[tauri::command]
 pub async fn mpv_level(window: WebviewWindow, path: String) -> Result<(), String> {
     let id = crate::ytstream::parse_url(&path).map(|(_, _, id)| id);
-    let db = id.and_then(|id| window.state::<crate::ytstream::Engine>().level(&id)).unwrap_or(0.0);
+    let db = id.and_then(|id| window.state::<crate::ytstream::Engine>().level(id)).unwrap_or(0.0);
     on_mpv(window, move |w| w.mpv().set_property("replaygain-fallback", &json!(db), w.label())).await
 }
 #[cfg(mobile)]
