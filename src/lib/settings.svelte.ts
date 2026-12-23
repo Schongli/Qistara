@@ -1,6 +1,7 @@
 // Audio settings, saved in the library database. Bit-perfect is the default.
 import { untrack } from 'svelte'
-import { mpv, set } from './player.svelte'
+import { invoke } from '@tauri-apps/api/core'
+import { mpv, onMpvEvent, set } from './player.svelte'
 import { queue } from './queue.svelte'
 import { kvLoad, kvSet } from './persist'
 import type { AudioQ, VideoQ } from './downloads.svelte'
@@ -79,11 +80,17 @@ export async function applyAudio() {
   // filters active), so reopen the current file in place: a short blip, never silence
   if (lastExclusive !== null && lastExclusive !== s.bitPerfect) await queue.reload()
   lastExclusive = s.bitPerfect
-  await set('replaygain', !s.bitPerfect && s.soundCheck ? 'album' : 'no')
+  await set('replaygain', levelled() ? 'album' : 'no')
+  await level()
   await set('audio-spdif', s.passthrough ? PASSTHROUGH : '')
   await set('hwdec', s.hwdec ? 'auto-safe' : 'no')
   if (s.bitPerfect) await set('volume', 100)
 }
+
+const levelled = () => !settings.bitPerfect && settings.soundCheck
+/** Sound Check for a YouTube song, which has no tags that say its level (mpv.rs mpv_level). */
+const level = () => invoke('mpv_level', { path: levelled() ? (mpv.path ?? '') : '' }).catch((e) => console.warn('Sound Check:', e))
+onMpvEvent((e) => e.event === 'file-loaded' && levelled() && level())
 
 /** Volume lives on the device in bit-perfect mode, so the samples are never scaled. */
 export const volume = () => (settings.bitPerfect ? (mpv.aoVolume ?? 100) : mpv.volume)

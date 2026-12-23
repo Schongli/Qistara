@@ -16,7 +16,7 @@
   import { NAV } from '../components/Sidebar.svelte'
   import { ACCENTS } from '../lib/appearance.svelte'
   import { FAMILIES, LIGHT, OBSIDIAN, presetOf, type Family, type Palette, type ThemeId } from '../lib/themes'
-  import { connect, finish, lastfm, refresh } from '../lib/lastfm.svelte'
+  import { connect, connectListenBrainz, finish, lastfm, leaveListenBrainz, listenbrainz, refresh } from '../lib/lastfm.svelte'
   import { defaultFolder } from '../lib/downloads.svelte'
   import { plural } from '../lib/format'
   import { LANGUAGES, languageName, targetFor } from '../lib/translate'
@@ -97,6 +97,8 @@
   const builtIn: [ThemeId, string, Palette][] = [['light', 'Light', LIGHT], ['dark', 'Obsidian', OBSIDIAN]]
   // a family's card shows its chosen variant, or its first one
   const shown_ = (f: Family) => f.variants.find((v) => v.id === settings.theme) ?? f.variants[0]
+
+  let lbToken = $state('')
 
   // ---- library and downloads ----
   export async function pickFolder() {
@@ -613,6 +615,21 @@
         </div>
       {/if}
       {#if lastfm.error}<p class="err">{lastfm.error}</p>{/if}
+    </section>
+
+    <section>
+      <h2 class="t-h2">ListenBrainz</h2>
+      {#if listenbrainz.user}
+        <div class="line group"><span>Sending listens as <b>{listenbrainz.user}</b>{#if listenbrainz.pending} · {listenbrainz.pending} waiting to send{/if}</span><button class="btn press" onclick={leaveListenBrainz}>Disconnect</button></div>
+      {:else}
+        <p class="t-sub">The open, free alternative to Last.fm. Copy your user token from
+          <button class="link" onclick={() => openUrl('https://listenbrainz.org/settings/')}>listenbrainz.org/settings</button> and paste it here. It's stored in {KEY_STORE}.</p>
+        <div class="keys">
+          <input bind:value={lbToken} type="password" placeholder="User token" aria-label="ListenBrainz user token" spellcheck="false" />
+          <button class="btn press" onclick={() => connectListenBrainz(lbToken).then(() => (lbToken = ''))} disabled={!lbToken || listenbrainz.busy}>Connect</button>
+        </div>
+      {/if}
+      {#if listenbrainz.error}<p class="err">{listenbrainz.error}</p>{/if}
     </section>
   {/if}
 </div>

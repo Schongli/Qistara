@@ -5,6 +5,7 @@ mod discord;
 mod japanese;
 mod keys;
 mod lastfm;
+mod listenbrainz;
 mod lyrics;
 mod lyrics_online;
 mod media_keys;
@@ -53,6 +54,12 @@ impl Lib {
   /// A library track's path by id (a listening session shares files only this way).
   pub fn path_of(&self, id: i64) -> Res<Option<String>> {
     db::path_of(&self.db.lock().unwrap(), id).map_err(err)
+  }
+  pub(crate) fn kv_get(&self, key: &str) -> Res<Option<String>> {
+    db::kv_get(&self.db.lock().unwrap(), key).map_err(err)
+  }
+  pub(crate) fn kv_set(&self, key: &str, value: &str) -> Res<()> {
+    db::kv_set(&self.db.lock().unwrap(), key, value).map_err(err)
   }
 }
 
@@ -779,7 +786,8 @@ pub fn run() {
       library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
       playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
       tag_write, fetch_cover, stage_image, read_text, write_playlist, kv_get, kv_set,
-      lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble, media_keys::media_track, media_keys::media_state,
+      lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,
+      listenbrainz::listenbrainz_status, listenbrainz::listenbrainz_connect, listenbrainz::listenbrainz_logout, listenbrainz::listenbrainz_now, listenbrainz::listenbrainz_listen, media_keys::media_track, media_keys::media_state,
       spotify::spotify_status, spotify::spotify_set_client, spotify::spotify_begin, spotify::spotify_logout, spotify::spotify_playlists,
       spotify::spotify_tracks, spotify::spotify_player, spotify::spotify_control, japanese::japanese_words, japanese::japanese_install, japanese::japanese_remove,
       translate::google_translate,
@@ -793,7 +801,7 @@ pub fn run() {
       subsonic::subsonic_stream, subsonic::subsonic_cover, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
       tidal::tidal_logout, tidal::tidal_playlists, tidal::tidal_tracks, apple::apple_status, apple::apple_setup, apple::apple_begin,
       apple::apple_logout, apple::apple_playlists, apple::apple_tracks, mpv::mpv_init, mpv::mpv_command, mpv::mpv_set,
-      mpv::mpv_ytdl_sign_in, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,
+      mpv::mpv_ytdl_sign_in, mpv::mpv_level, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,
       translate_local::mt_status, translate_local::mt_remove, translate_local::mt_file, ytstream::ytstream_url,
       ytstream::ytstream_warm, ytstream::ytstream_captions, ytstream::ytstream_why, ytstream::ytstream_test, account::account_sign_in, account::account_status,
       account::account_sign_out, ytmusic::ytm_library

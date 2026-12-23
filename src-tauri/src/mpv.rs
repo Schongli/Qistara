@@ -432,6 +432,21 @@ pub async fn mpv_set(window: WebviewWindow, name: String, value: Value) -> Resul
     on_mpv(window, move |w| w.mpv().set_property(&name, &value, w.label())).await
 }
 
+/// Sound Check for a YouTube song: a stream has no ReplayGain tags, so mpv is told its level once the file is open.
+/// `path`: the open file, or "" while Sound Check is off (mpv applies this to any file without tags).
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn mpv_level(window: WebviewWindow, path: String) -> Result<(), String> {
+    let id = crate::ytstream::parse_url(&path).map(|(_, _, id)| id);
+    let db = id.and_then(|id| window.state::<crate::ytstream::Engine>().level(&id)).unwrap_or(0.0);
+    on_mpv(window, move |w| w.mpv().set_property("replaygain-fallback", &json!(db), w.label())).await
+}
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn mpv_level(_window: WebviewWindow, _path: String) -> Result<(), String> {
+    Err(NO_PLAYER.into())
+}
+
 #[cfg(desktop)]
 /// YouTube playback signs in like search and downloads: as a guest, with Firefox's cookies, or with the
 /// hook's checked copy of a cookies.txt export (ytdlp.rs hook_cookies). Also called after Deno is installed.

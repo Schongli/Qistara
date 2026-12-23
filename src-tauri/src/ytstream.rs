@@ -42,6 +42,8 @@ const CLIENTS: [Client; 2] = [
         device: &[("deviceMake", "Apple"), ("deviceModel", "iPhone16,2"), ("osName", "iPhone"), ("osVersion", "18.3.2.22D82")],
     },
 ];
+/// Where the client that worked last is kept (kv).
+const CLIENT_KEY: &str = "ytClient";
 /// Refused this often in a row, a client isn't asked again this run.
 const SET_ASIDE: i8 = -2;
 /// How much is fetched per request from YouTube's video host (it slows down long single reads).
@@ -98,6 +100,8 @@ pub struct About {
     captions: Vec<Caption>,
     /// (seconds, title)
     chapters: Vec<(u32, String)>,
+    /// how much louder than YouTube's level (-14 LUFS) the sound is, in dB
+    loudness: Option<f64>,
 }
 
 /// Captions a video carries: the track's name and language, and YouTube's address for them.
@@ -135,8 +139,9 @@ pub struct Engine {
     streams: Mutex<HashMap<Key, Stream>>,
     order: Mutex<VecDeque<Key>>,
     visitor: Mutex<Option<String>>,
-    /// the client that worked last
+    /// the client that worked last, in this run or the one before
     client: AtomicUsize,
+    recalled: OnceLock<()>,
     warming: Mutex<HashSet<Key>>,
     /// what mpv is reading now (how many reads of each): never fetched ahead at the same time
     playing: Mutex<HashMap<Key, usize>>,
@@ -313,6 +318,7 @@ fn about(reply: &Value) -> About {
         duration: d["lengthSeconds"].as_str().and_then(|n| n.parse().ok()),
         captions: tracks.into_iter().filter_map(caption).collect(),
         chapters: chapters_in(d["shortDescription"].as_str().unwrap_or("")),
+        loudness: reply["playerConfig"]["audioConfig"]["loudnessDb"].as_f64(),
     }
 }
 
@@ -427,6 +433,23 @@ impl Engine {
         }
     }
 
+    /// The level Sound Check plays a YouTube song at: as loud as your files' ReplayGain makes them (-18 LUFS). Only
+    /// ever quieter, so nothing clips. None when YouTube didn't say how loud the song is.
+    pub fn level(&self, id: &str) -> Option<f64> {
+        self.about(id).loudness.map(|loud| (-4.0 - loud).clamp(-24.0, 0.0))
+    }
+
+    /// The first lookup of a run asks the client that worked last time first: one YouTube has stopped answering would
+    /// hold up the first song every time.
+    fn recall(&self, app: &AppHandle) {
+        self.recalled.get_or_init(|| {
+            let last = app.state::<crate::Lib>().kv_get(CLIENT_KEY).ok().flatten();
+            if let Some(i) = CLIENTS.iter().position(|c| last.as_deref() == Some(c.name)) {
+                self.client.store(i, SeqCst);
+            }
+        });
+    }
+
     /// The guest clients to ask, the one that worked last first, without those set aside.
     fn clients(&self) -> Vec<usize> {
         let first = self.client.load(SeqCst) % CLIENTS.len();
@@ -438,6 +461,7 @@ impl Engine {
     /// yt-dlp is asked first. The other part, found on the way, is kept.
     async fn resolve(&self, app: &AppHandle, id: &str, part: Part) -> Result<Stream, String> {
         let started = Instant::now();
+        self.recall(app);
         let want = self.want.lock().unwrap().clone();
         let premium = want.premium && want.cookies.is_some();
         let other = if part == Part::Sound { Part::Picture } else { Part::Sound };
@@ -455,8 +479,11 @@ impl Engine {
             let e = match self.guest(i, id, part, want.height).await {
                 Ok((s, too)) => match self.usable(i, &s).await {
                     Ok(true) => {
-                        self.client.store(i, SeqCst);
-                        log::info!("stream {id}: {} in {} ms", s.engine, started.elapsed().as_millis());
+                        if self.client.swap(i, SeqCst) != i {
+                            let _ = app.state::<crate::Lib>().kv_set(CLIENT_KEY, CLIENTS[i].name);
+                        }
+                        let before = if why.is_empty() { String::new() } else { format!(" ({})", why.join("; ")) };
+                        log::info!("stream {id}: {} in {} ms{before}", s.engine, started.elapsed().as_millis());
                         if let Some(o) = too.filter(|_| !(premium && other == Part::Sound) && self.cached(id, other).is_none()) {
                             self.keep(id, other, o);
                         }
@@ -650,6 +677,7 @@ async fn with_ytdlp(app: &AppHandle, id: &str, part: Part, want: &Want) -> Resul
         duration: found.duration,
         captions: found.captions.into_iter().map(|(name, lang, url)| Caption { name, lang, url }).filter(|c| youtube_captions(&c.url)).collect(),
         chapters: found.chapters,
+        loudness: None,
     });
     let stream = |a: crate::ytdlp::MediaStream| Stream {
         expires: expires(&a.url), itag: itag(&a.url), url: a.url, user_agent: a.user_agent.unwrap_or_else(|| "Mozilla/5.0".into()),
@@ -1105,6 +1133,21 @@ mod tests {
         let a = about(&r);
         assert_eq!(a.captions.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["English", "English (auto-generated)"]);
         assert_eq!(a.captions[0].url, "https://www.youtube.com/api/timedtext?v=x&lang=en&fmt=vtt");
+    }
+
+    #[test]
+    fn levels_a_song_with_your_files() {
+        let e = Engine::default();
+        let mut song = |loud: Value| {
+            let mut r = reply(json!([]));
+            r["playerConfig"]["audioConfig"]["loudnessDb"] = loud;
+            e.keep("dQw4w9WgXcQ", Part::Sound, Stream { about: Arc::new(about(&r)), ..fake("", None) });
+            e.level("dQw4w9WgXcQ")
+        };
+        assert_eq!(song(json!(5.5)), Some(-9.5)); // 5.5 dB over YouTube's level, which is 4 dB over ReplayGain's
+        assert_eq!(song(json!(-11.0)), Some(0.0)); // a quiet song isn't made louder: it could clip
+        assert_eq!(song(json!(null)), None);
+        assert_eq!(e.level("not-asked-yt"), None);
     }
 
     #[test]
