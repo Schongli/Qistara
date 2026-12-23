@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { activate } from '../lib/touch'
-  // Song list for playlists, Loved, Recently Played and Your Top. Manual playlists can reorder and remove.
+  // Song list for playlists, Favorites, History, Your Top, YouTube and server songs. Manual playlists can reorder and remove.
   import Icon from './Icon.svelte'
   import Artwork from './Artwork.svelte'
   import Playing from './Playing.svelte'
@@ -10,47 +9,43 @@
   import { mpv, SHOWS_VIDEO, warmOnHover } from '../lib/player.svelte'
   import { videoId, watchTrack } from '../lib/youtube.svelte'
   import { isSaved, toggleSaved } from '../lib/ytsaved.svelte'
-  import { openMenu, trackMenu } from '../lib/menu.svelte'
+  import { dropzone, type Drag } from '../lib/dnd.svelte'
+  import { Selection, songRow } from '../lib/rows.svelte'
   import { plural, time } from '../lib/format'
   import { settings } from '../lib/settings.svelte'
   import VirtualList from './VirtualList.svelte'
 
-  let { tracks, counts, onreorder, onremove, remote = false }: {
+  let { tracks, counts, list, ondropped, onremove }: {
     tracks: Track[]
     counts?: Map<number, number> // play counts for "Your Top"
-    onreorder?: (from: number, to: number) => void
-    onremove?: (i: number) => void
-    remote?: boolean // YouTube or server songs: no ratings or Love, they aren't in the library (YouTube's can be saved)
+    list?: string // a playlist's rows: names the list, so rows dropped in it move rather than being added
+    ondropped?: (d: Drag, at: number, after: boolean) => void
+    onremove?: (rows: number[]) => void
   } = $props()
 
-  let dragFrom = $state<number | null>(null)
-  let over = $state<number | null>(null)
+  const sel = new Selection()
   // rows are 50 px × --density (app.css): only the ones on screen are made, so a 20,000-song playlist opens at once
   const rowHeight = $derived(50 * (settings.density === 'compact' ? 0.7778 : 1))
-  // a dragged row can scroll out of view and unmount before its dragend fires
-  const reset = () => (dragFrom = over = null)
 </script>
 
-<svelte:window ondragend={reset} ondrop={reset} />
-
-<div class="table" role="list">
+<div class="table" role="list" data-rows>
   <VirtualList items={tracks} {rowHeight} page overscan={8}>
     {#snippet empty()}<p class="t-sub empty">No songs here yet.</p>{/snippet}
     {#snippet row(t: Track, i: number)}
     {@const on = queue.current?.id === t.id}
+    <!-- a YouTube or server song isn't in the library: no ratings or Love (YouTube's can be saved) -->
+    {@const remote = t.id <= 0}
+    {@const row = songRow(sel, tracks, i, { list, onremove })}
+    {@const hover = remote ? warmOnHover(() => t) : null}
     <div
-      class="row"
+      class="row drop-line"
       class:on
-      class:over={over === i && dragFrom !== i}
+      class:sel={sel.has(i, tracks)}
       role="listitem"
-      draggable={!!onreorder}
-      ondragstart={() => (dragFrom = i)}
-      ondragover={(e) => { if (onreorder) { e.preventDefault(); over = i } }}
-      ondrop={(e) => { e.preventDefault(); if (dragFrom !== null && dragFrom !== i) onreorder?.(dragFrom, i); dragFrom = over = null }}
-      ondragend={() => (dragFrom = over = null)}
-      {...activate(() => queue.play(tracks, i))}
-      {...(remote ? warmOnHover(() => t) : {})}
-      oncontextmenu={(e) => openMenu(e, trackMenu([t], { from: { list: tracks, index: i } }))}
+      {...hover}
+      {...row}
+      onpointerdown={(e) => { hover?.onpointerdown(); row.onpointerdown(e) }}
+      {@attach dropzone({ takes: (d) => !!ondropped && d.tracks.length > 0, drop: (d, after) => ondropped?.(d, i, after) })}
     >
       <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{counts ? i + 1 : ''}{/if}</span>
       <Artwork art={t.art} size="34px" radius="4px" shadow={false} />
@@ -75,7 +70,7 @@
       {/if}
       <span class="tm t-sub">{time(t.duration)}</span>
       {#if onremove}
-        <button class="rm" aria-label="Remove {t.title} from playlist" onclick={() => onremove(i)}><Icon name="X" size={12} weight="bold" /></button>
+        <button class="rm" aria-label="Remove {t.title} from playlist" onclick={() => onremove([i])}><Icon name="X" size={12} weight="bold" /></button>
       {/if}
     </div>
     {/snippet}
@@ -86,11 +81,11 @@
   .table { border-top: 1px solid var(--sep); }
   .row {
     display: grid; grid-template-columns: 28px 34px minmax(160px, 2fr) minmax(100px, 1.4fr) auto auto 24px 48px auto;
-    align-items: center; gap: 12px; height: 100%; padding: 0 8px; border-radius: var(--r); border-top: 2px solid transparent;
+    align-items: center; gap: 12px; height: 100%; padding: 0 8px; border-radius: var(--r);
   }
   .row:hover { background: var(--fill); }
   .row.on .txt > :first-child { color: var(--accent); }
-  .row.over { border-top-color: var(--accent); }
+  .row.sel { background: var(--fill-2); }
   .num { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; display: flex; justify-content: flex-end; }
   .txt { display: grid; min-width: 0; line-height: 17px; }
   .plays { font-variant-numeric: tabular-nums; }

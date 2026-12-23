@@ -31,6 +31,7 @@
   import { checkUpdate, installUpdate, update } from '../lib/update.svelte'
   import { installPack, loadCatalog, mt, removePack } from '../lib/mt.svelte'
   import { mozCode, pairName } from '../lib/mt'
+  import { shown as shownKeys } from '../lib/keys.svelte'
 
   let { tab = 'general' }: { tab?: string } = $props()
 
@@ -214,7 +215,7 @@
     <Icon name="MagnifyingGlass" size={14} weight="bold" />
     <input bind:this={field} bind:value={query} type="search" placeholder="Search settings" aria-label="Search settings" spellcheck="false"
       onkeydown={(e) => e.key === 'Escape' && ((query = ''), field?.blur())} />
-    <kbd>Ctrl F</kbd>
+    <kbd>{shownKeys('Ctrl+F')}</kbd>
   </label>
 
   <nav class="tabs" aria-label="Settings sections">

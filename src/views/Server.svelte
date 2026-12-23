@@ -126,7 +126,7 @@
         {/if}
       </div>
     </header>
-    {#if detail.tracks}<TrackTable tracks={detail.tracks} remote />{/if}
+    {#if detail.tracks}<TrackTable tracks={detail.tracks} />{/if}
     {#if detail.albums}{@render grid(detail.albums)}{/if}
   {:else if tab === 'artists'}
     <div class="names">
@@ -137,7 +137,7 @@
       {#each playlists as p (p.id)}<button class="nm press" onclick={() => openPlaylist(p)}>{p.name}<span class="t-sub">{p.songCount ?? ''}</span></button>{:else}<p class="t-sub">No playlists on the server.</p>{/each}
     </div>
   {:else if tab === 'search' && found}
-    {#if found.songs.length}<h2 class="t-h2">Songs</h2><TrackTable tracks={found.songs} remote />{/if}
+    {#if found.songs.length}<h2 class="t-h2">Songs</h2><TrackTable tracks={found.songs} />{/if}
     {#if found.albums.length}<h2 class="t-h2">Albums</h2>{@render grid(found.albums)}{/if}
     {#if found.artists.length}
       <h2 class="t-h2">Artists</h2>

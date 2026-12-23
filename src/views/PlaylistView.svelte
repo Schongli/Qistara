@@ -4,20 +4,27 @@
   import Artwork from '../components/Artwork.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import { lib, setPlaylistItems, updatePlaylist, type Track } from '../lib/library.svelte'
+  import { addTo, playlistTracks } from '../lib/entries.svelte'
+  import type { Drag } from '../lib/dnd.svelte'
   import { removePlaylist } from '../lib/menu.svelte'
-  import { evaluate, describe, type Rules } from '../lib/smart'
+  import { describe, type Rules } from '../lib/smart'
   import { ui } from '../lib/nav.svelte'
   import { queue } from '../lib/queue.svelte'
-  import { move } from '../lib/queue'
+  import { moveRows } from '../lib/select'
   import { plural, totalTime } from '../lib/format'
 
-  let { id = null, title = '', builtin = null, subtitle = '' }: { id?: number | null; title?: string; builtin?: Rules | null; subtitle?: string } = $props()
+  // songs: a list Qistara keeps itself (Favorites, History) instead of playlist `id`
+  let { id = null, title = '', songs = null, subtitle = '' }: { id?: number | null; title?: string; songs?: Track[] | null; subtitle?: string } = $props()
 
   const p = $derived(id === null ? null : lib.playlists.find((x) => x.id === id))
-  const rules = $derived<Rules | null>(builtin ?? (p?.rules ? JSON.parse(p.rules) : null))
-  const tracks = $derived<Track[]>(
-    rules ? evaluate(lib.tracks, rules) : (p?.items.map((i) => lib.byId.get(i)).filter((t): t is Track => !!t) ?? []),
-  )
+  const rules = $derived<Rules | null>(p?.rules ? JSON.parse(p.rules) : null)
+  const tracks = $derived<Track[]>(songs ?? (p ? playlistTracks(p) : []))
+  const list = $derived(p && !rules ? `playlist ${p.id}` : undefined)
+  function dropped(d: Drag, at: number, after: boolean) {
+    if (!p) return
+    if (d.list === list) void setPlaylistItems(p.id, moveRows(p.items, d.rows, at, after))
+    else void addTo(p, d.tracks, after ? at + 1 : at)
+  }
   // a 2x2 mosaic of different albums, like Apple Music playlist art
   const covers = $derived([...new Set(tracks.map((t) => t.art).filter(Boolean))].slice(0, 4) as string[])
   const duration = $derived(tracks.reduce((s, t) => s + t.duration, 0))
@@ -39,7 +46,7 @@
     {/if}
   </div>
   <div class="info">
-    {#if rules}<div class="kind"><Icon name="Sparkle" size={12} weight="fill" /> Smart Playlist</div>{:else}<div class="kind">Playlist</div>{/if}
+    {#if rules || songs}<div class="kind"><Icon name="Sparkle" size={12} weight="fill" /> Smart Playlist</div>{:else}<div class="kind">Playlist</div>{/if}
     {#if renaming}
       <input class="t-title rename" bind:value={draft} onblur={rename} onkeydown={(e) => (e.key === 'Enter' ? rename() : e.key === 'Escape' && (renaming = false))} aria-label="Playlist name" />
     {:else}
@@ -63,8 +70,9 @@
 
 <TrackTable
   {tracks}
-  onreorder={p && !rules ? (from, to) => setPlaylistItems(p.id, move(p.items, from, to)) : undefined}
-  onremove={p && !rules ? (i) => setPlaylistItems(p.id, p.items.filter((_, j) => j !== i)) : undefined}
+  {list}
+  ondropped={list ? dropped : undefined}
+  onremove={p && list ? (rows) => setPlaylistItems(p.id, p.items.filter((_, i) => !rows.includes(i))) : undefined}
 />
 
 <style>

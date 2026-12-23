@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { byName, quality, time, totalTime } from './format'
-import { autoplayPicks, indexAfterMove, insertAfter, move, nextIndex, shuffleRest, worthResuming } from './queue'
+import { autoplayPicks, insertAfter, nextIndex, shuffleRest, worthResuming } from './queue'
 import { project, rubberband, velocity } from './gesture'
 import { matchTracks } from './musicbrainz'
 
@@ -58,12 +58,6 @@ describe('queue', () => {
     expect(nextIndex(3, 1, 'one', false)).toBe(1)
     expect(nextIndex(3, 1, 'one', true)).toBe(2)
     expect(nextIndex(0, -1, 'all', true)).toBe(-1)
-  })
-  it('reorders and keeps the current index on the same item', () => {
-    const items = ['a', 'b', 'c', 'd'], cur = 1 // 'b'
-    for (const [from, to] of [[0, 3], [3, 0], [1, 3], [2, 3], [0, 0]]) {
-      expect(move(items, from, to)[indexAfterMove(cur, from, to)]).toBe('b')
-    }
   })
 })
 

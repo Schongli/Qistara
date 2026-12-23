@@ -22,6 +22,14 @@ describe('M3U', () => {
   })
 })
 
+describe('M3U and YouTube songs', () => {
+  it('writes a YouTube song as its page', () => {
+    const page = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    const out = buildM3u([{ path: `ytdl://${page}`, title: 'Halcyon', artist: 'Odd Weather', duration: 232 }])
+    expect(parseM3u(out, 'C:\\')).toEqual([{ path: page, title: 'Odd Weather - Halcyon', duration: 232 }])
+  })
+})
+
 describe('M3U hardening', () => {
   it('survives a stray % and reads file URLs with a host', () => {
     const text = 'file:///D:/Music/100%.flac\nfile://localhost/D:/Music/a.flac\nfile://nas/share/b.flac\n'

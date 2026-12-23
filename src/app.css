@@ -112,6 +112,12 @@ option, optgroup { background-color: var(--bg-2); color: var(--text); }
 .skel { border-radius: var(--r-xs); background: var(--fill-2); animation: breathe 1.4s ease-in-out infinite alternate; }
 @keyframes breathe { to { opacity: 0.45; } }
 
+/* dragging (dnd.svelte.ts): a line where rows would go, or the whole of what would take them */
+.dragging, .dragging * { cursor: grabbing !important; }
+.drop-line.drop-over { box-shadow: inset 0 2px 0 var(--accent); }
+.drop-line.drop-over.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.drop-into.drop-over { background: var(--fill-2); box-shadow: inset 0 0 0 2px var(--accent); }
+
 .badge {
   display: inline-flex; align-items: center; gap: 3px; height: 16px; padding: 0 5px; border-radius: var(--r-xs);
   font-size: 10px; font-weight: 650; letter-spacing: 0.02em; color: var(--text-2); border: 1px solid var(--sep);

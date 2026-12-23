@@ -1,5 +1,4 @@
 <script lang="ts" module>
-  import { activate } from '../lib/touch'
   type Col = 'title' | 'artist' | 'album' | 'duration' | 'addedAt'
   // kept across visits, like the rest of the view's place
   let sort = $state<{ col: Col; desc: boolean }>({ col: 'title', desc: false })
@@ -14,7 +13,7 @@
   import { queue } from '../lib/queue.svelte'
   import { mpv } from '../lib/player.svelte'
   import { settings } from '../lib/settings.svelte'
-  import { openMenu, trackMenu } from '../lib/menu.svelte'
+  import { Selection, songRow } from '../lib/rows.svelte'
   import { byName, collator, plural, quality, time } from '../lib/format'
 
   const cmp: Record<Col, (a: Track, b: Track) => number> = {
@@ -28,12 +27,12 @@
     const s = [...lib.songs].sort(cmp[sort.col])
     return sort.desc ? s.reverse() : s
   })
-  let selected = $state(-1)
+  const sel = new Selection()
   const setSort = (col: Col) => (sort = { col, desc: sort.col === col ? !sort.desc : false })
   const cols: [Col, string][] = [['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['duration', 'Time']]
 </script>
 
-<div class="songs">
+<div class="songs" data-rows>
   <VirtualList items={songs} rowHeight={settings.density === 'compact' ? 28 : 36} padTop={76}>
     {#snippet header()}
       <h1 class="t-title">Songs <span class="t-sub count">{plural(songs.length, 'song')}</span></h1>
@@ -54,15 +53,10 @@
       <div
         class="row"
         class:on
-        class:sel={selected === i}
+        class:sel={sel.has(i, songs)}
         class:odd={i % 2 === 1}
         role="row"
-        tabindex="-1"
-        aria-selected={selected === i}
-        onpointerdown={() => (selected = i)}
-        {...activate(() => queue.play(songs, i))}
-        onkeydown={(e) => e.key === 'Enter' && queue.play(songs, i)}
-        oncontextmenu={(e) => openMenu(e, trackMenu([t], { from: { list: songs, index: i } }))}
+        {...songRow(sel, songs, i)}
       >
         <span class="title">
           <span class="mini"><Artwork art={t.art} size="26px" radius="3px" shadow={false} /></span>

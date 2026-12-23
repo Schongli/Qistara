@@ -104,8 +104,14 @@ export const ui = $state({
   // smart playlist editor: id undefined = creating a new one
   editor: null as null | { id?: number; name: string; rules?: Rules },
   tagEditor: null as null | Track[],
+  // "Add to Playlist…" for these songs; name: what a new playlist of them would be called
+  addTo: null as null | { tracks: Track[]; name: string },
+  // "Move to Folder…" for this playlist
+  toFolder: null as null | number,
   // "Qur'an: Choose Surah…" for this track
   quranPick: null as null | Track,
+  // Quick Search (Ctrl+K)
+  quick: false,
   // the Keyboard Shortcuts sheet (Ctrl+/)
   shortcuts: false,
   // "Music Video…" for this song (MusicVideoSheet)

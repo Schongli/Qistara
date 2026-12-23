@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { withKeys } from '../lib/keys.svelte'
   import { OS } from '../lib/os'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { open } from '@tauri-apps/plugin-dialog'
@@ -211,7 +212,7 @@
             <button class="icon-btn press" aria-label="Song later" onclick={() => nudge(0.1)}>+</button>
           </div>
         {/if}
-        {#if hasVideo(queue.current)}<button class="icon-btn press" aria-label="Hide video" title="Hide video (Ctrl+Shift+V)" onclick={() => toggleVideo()}><Icon name="FilmStrip" size={19} /></button>{/if}
+        {#if hasVideo(queue.current)}<button class="icon-btn press" aria-label="Hide video" title={withKeys('Hide video', 'Ctrl+Shift+V')} onclick={() => toggleVideo()}><Icon name="FilmStrip" size={19} /></button>{/if}
         {#if mpv.chapters.length}<button class="icon-btn press" aria-label="Chapters" onclick={chapterMenu}><Icon name="ListNumbers" size={19} /></button>{/if}
         <button class="icon-btn press" aria-label="Audio track" onclick={audioMenu} disabled={audio.length < 2}><Icon name="Waveform" size={19} /></button>
         <button class="icon-btn press" class:on={subs.some((x) => x.selected)} aria-label="Subtitles" onclick={subMenu}><Icon name="Subtitles" size={19} /></button>

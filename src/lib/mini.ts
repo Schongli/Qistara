@@ -22,8 +22,8 @@ export async function enterMini() {
 
 export async function exitMini() {
   await win.setAlwaysOnTop(false)
-  await win.setMinSize(new LogicalSize(940, 600))
-  await win.setSize(new LogicalSize(Math.max(940, before?.w ?? 1280), Math.max(600, before?.h ?? 820)))
+  await win.setMinSize(new LogicalSize(360, 480)) // as in tauri.conf.json
+  await win.setSize(new LogicalSize(before?.w ?? 1280, before?.h ?? 820))
   if (before) await win.setPosition(new PhysicalPosition(before.x, before.y))
   else await win.center()
   if (before?.maximized) await win.maximize()

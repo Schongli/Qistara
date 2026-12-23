@@ -67,6 +67,7 @@ struct Library {
   folders: Vec<String>,
   tracks: Vec<db::Track>,
   playlists: Vec<user::Playlist>,
+  streams: Vec<user::Stream>,
   art_dir: String,
   stream_art_dir: String,
 }
@@ -79,6 +80,7 @@ fn library(lib: State<Lib>) -> Res<Library> {
     folders: db::folders(&c).map_err(err)?,
     tracks: db::tracks(&c).map_err(err)?,
     playlists: user::playlists(&c).map_err(err)?,
+    streams: user::streams(&c).map_err(err)?,
     art_dir: lib.art.dir.to_string_lossy().into_owned(),
     stream_art_dir: lib.stream_art.dir.to_string_lossy().into_owned(),
   })
@@ -183,10 +185,10 @@ async fn lyrics_fetch(lib: State<'_, Lib>, source: lyrics_online::Source, key: S
 }
 
 #[tauri::command]
-fn playlist_create(lib: State<Lib>, name: String, rules: Option<String>, items: Vec<i64>) -> Res<i64> {
+fn playlist_create(lib: State<Lib>, name: String, rules: Option<String>, items: Vec<user::Item>, streams: Vec<user::Stream>) -> Res<i64> {
   let mut c = lib.db.lock().unwrap();
   let id = user::create(&c, &name, rules.as_deref(), scan::now()).map_err(err)?;
-  user::set_items(&mut c, id, &items).map_err(err)?;
+  user::set_items(&mut c, id, &items, &streams).map_err(err)?;
   Ok(id)
 }
 
@@ -196,8 +198,13 @@ fn playlist_update(lib: State<Lib>, id: i64, name: String, rules: Option<String>
 }
 
 #[tauri::command]
-fn playlist_items(lib: State<Lib>, id: i64, items: Vec<i64>) -> Res<()> {
-  user::set_items(&mut lib.db.lock().unwrap(), id, &items).map_err(err)
+fn playlist_items(lib: State<Lib>, id: i64, items: Vec<user::Item>, streams: Vec<user::Stream>) -> Res<()> {
+  user::set_items(&mut lib.db.lock().unwrap(), id, &items, &streams).map_err(err)
+}
+
+#[tauri::command]
+fn playlist_arrange(lib: State<Lib>, order: Vec<(i64, String)>) -> Res<()> {
+  user::arrange(&mut lib.db.lock().unwrap(), &order).map_err(err)
 }
 
 #[tauri::command]
@@ -227,9 +234,22 @@ fn skipped(lib: State<Lib>, id: i64) -> Res<()> {
   user::skipped(&lib.db.lock().unwrap(), id).map_err(err)
 }
 
+/// A YouTube song was heard: when, or nothing for a stream that isn't kept (radio, your server).
 #[tauri::command]
-fn top(lib: State<Lib>, since: i64) -> Res<Vec<(i64, i64)>> {
+fn stream_played(lib: State<Lib>, song: user::Stream) -> Res<Option<i64>> {
+  let at = scan::now();
+  let kept = user::stream_played(&mut lib.db.lock().unwrap(), &song, at).map_err(err)?;
+  Ok(kept.then_some(at))
+}
+
+#[tauri::command(async)]
+fn top(lib: State<Lib>, since: i64) -> Res<Vec<(user::Item, i64)>> {
   user::top(&lib.db.lock().unwrap(), since).map_err(err)
+}
+
+#[tauri::command(async)]
+fn when_played(lib: State<Lib>, since: i64) -> Res<user::When> {
+  user::when(&lib.db.lock().unwrap(), since).map_err(err)
 }
 
 #[derive(serde::Deserialize)]
@@ -757,7 +777,7 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
-      playlist_create, playlist_update, playlist_items, playlist_delete, rate, love, played, skipped, top,
+      playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
       tag_write, fetch_cover, stage_image, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble, media_keys::media_track, media_keys::media_state,
       spotify::spotify_status, spotify::spotify_set_client, spotify::spotify_begin, spotify::spotify_logout, spotify::spotify_playlists,

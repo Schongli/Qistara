@@ -1,10 +1,12 @@
 // Playlist import/export as M3U8.
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { createPlaylist, lib, type Track } from './library.svelte'
-import { buildM3u, isPosixDir, parseM3u } from './m3u'
+import { createPlaylist, entryOf, lib, type Track } from './library.svelte'
+import { buildM3u, isPosixDir, parseM3u, type M3uEntry } from './m3u'
 import { nav, toast } from './nav.svelte'
 import { plural } from './format'
+import { isYouTubeLink, parseVideoId } from './videolink'
+import { videoTrack } from './youtube.svelte'
 
 export async function exportPlaylist(name: string, tracks: Track[]) {
   const path = await save({ title: 'Export playlist', defaultPath: `${name.replace(/[\\/:*?"<>|]/g, '_')}.m3u8`, filters: [{ name: 'M3U8 playlist', extensions: ['m3u8', 'm3u'] }] })
@@ -17,6 +19,14 @@ export async function exportPlaylist(name: string, tracks: Track[]) {
   }
 }
 
+/** A YouTube link in a playlist file, as a song. Its title line is "Artist - Title". */
+function linked(e: M3uEntry): Track | null {
+  const id = isYouTubeLink(e.path) ? parseVideoId(e.path) : null
+  if (!id) return null
+  const [, artist = '', title = ''] = e.title?.match(/^(?:(.+?) - )?(.+)$/) ?? []
+  return videoTrack(id, { title: title || id, artist, duration: e.duration ?? 0 })
+}
+
 export async function importPlaylist() {
   const file = await open({ multiple: false, title: 'Import playlist', filters: [{ name: 'Playlists', extensions: ['m3u8', 'm3u'] }] })
   if (typeof file !== 'string') return
@@ -25,14 +35,14 @@ export async function importPlaylist() {
     const dir = file.replace(/[\\/][^\\/]*$/, '')
     // Windows paths ignore case; Linux and macOS (as Qistara's library sees them) don't
     const key = isPosixDir(dir) ? (p: string) => p : (p: string) => p.toLowerCase()
-    const byPath = new Map(lib.tracks.map((t) => [key(t.path), t.id]))
+    const byPath = new Map(lib.tracks.map((t) => [key(t.path), t]))
     const entries = parseM3u(text, dir)
-    const ids = entries.map((e) => byPath.get(key(e.path))).filter((id): id is number => id !== undefined)
+    const tracks = entries.map((e) => byPath.get(key(e.path)) ?? linked(e)).filter((t): t is Track => !!t)
     const name = file.split(/[\\/]/).pop()!.replace(/\.m3u8?$/i, '')
-    const id = await createPlaylist(name, null, ids)
+    const id = await createPlaylist(name, null, tracks.map(entryOf).filter((e) => e !== null), tracks)
     nav.root({ name: 'playlist', id })
-    const missing = entries.length - ids.length
-    toast(`Imported ${plural(ids.length, 'song')}${missing ? `; ${missing} not in your library` : ''}`)
+    const missing = entries.length - tracks.length
+    toast(`Imported ${plural(tracks.length, 'song')}${missing ? `; ${missing} not in your library` : ''}`)
   } catch (e) {
     toast(String(e))
   }

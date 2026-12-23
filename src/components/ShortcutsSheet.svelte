@@ -1,6 +1,8 @@
 <script lang="ts">
-  // Keyboard Shortcuts (Ctrl+/ or ?): everything in shortcuts.ts, grouped, with the keys as this OS writes them.
-  import { display, shortcutsFor, type Group } from '../lib/shortcuts'
+  // Keyboard Shortcuts (Ctrl+/ or ?): everything in shortcuts.ts, grouped, with the keys as this OS writes them. Click
+  // the keys of one to give it others.
+  import { bindable, combo, display, keysOf, rebind, shortcutsFor, type Group, type Shortcut } from '../lib/shortcuts'
+  import { settings } from '../lib/settings.svelte'
   import { OS, SHOWS_VIDEO } from '../lib/os'
 
   let { onclose }: { onclose: () => void } = $props()
@@ -8,11 +10,34 @@
   const shortcuts = shortcutsFor(SHOWS_VIDEO)
   let sheet = $state<HTMLDivElement>()
   $effect(() => sheet?.focus())
+
+  const mac = OS === 'macos'
+  let changing = $state<Shortcut | null>(null)
+  let note = $state('')
+
+  function record(e: KeyboardEvent) {
+    if (!changing) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.key === 'Escape') return void (changing = null)
+    const to = e.key === 'Backspace' ? '' : combo(e)
+    if (to && !bindable(to)) return // a modifier on its own: the rest is still to come
+    const { own, lost } = rebind(settings.keys, changing.keys, to)
+    settings.keys = own
+    note = !lost ? '' : lost.fixed ? `${display(to, mac)} always means “${lost.label}”.` : `“${lost.label}” had ${display(to, mac)} and has no keys now.`
+    changing = null
+  }
 </script>
+
+<svelte:window onkeydowncapture={record} />
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title" tabindex="-1" bind:this={sheet} onkeydown={(e) => e.key === 'Escape' && onclose()}>
-  <h2 class="t-h2" id="shortcuts-title">Keyboard Shortcuts</h2>
+  <header>
+    <h2 class="t-h2" id="shortcuts-title">Keyboard Shortcuts</h2>
+    {#if Object.keys(settings.keys).length}<button class="btn press" onclick={() => { settings.keys = {}; note = '' }}>Reset All</button>{/if}
+  </header>
+  <p class="t-sub" role="status">{changing ? `Press the new keys for “${changing.label}”. Backspace leaves it without any, Esc cancels.` : note || 'Click a shortcut’s keys to change them.'}</p>
   <div class="cols">
     {#each GROUPS.filter(([g]) => shortcuts.some((s) => s.group === g)) as [g, title] (g)}
       <section>
@@ -20,7 +45,15 @@
         <dl>
           {#each shortcuts.filter((s) => s.group === g) as s (s.keys + s.label)}
             <dt>{s.label}</dt>
-            <dd><kbd>{display(s.keys, OS === 'macos')}</kbd></dd>
+            <dd>
+              {#if s.fixed || s.group === 'Video'}
+                <kbd>{display(s.keys, mac)}</kbd>
+              {:else}
+                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label="Change the keys for {s.label}" onclick={() => { changing = changing === s ? null : s; note = '' }}>
+                  <kbd>{changing === s ? 'Press keys…' : display(keysOf(s.keys, settings.keys), mac) || 'None'}</kbd>
+                </button>
+              {/if}
+            </dd>
           {/each}
         </dl>
       </section>
@@ -38,7 +71,12 @@
   }
   @keyframes drop { from { transform: translate(-50%, -100%); } }
   @keyframes fade { from { opacity: 0; } }
-  h2 { margin: 0 0 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+  h2 { margin: 0; }
+  p { margin: 4px 0 14px; min-height: 17px; }
+  button:hover kbd { border-color: var(--text-3); }
+  .own kbd { color: var(--accent); }
+  .rec kbd { border-color: var(--accent); }
   .cols { columns: 2 340px; column-gap: 32px; }
   section { break-inside: avoid; margin-bottom: 16px; }
   h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }

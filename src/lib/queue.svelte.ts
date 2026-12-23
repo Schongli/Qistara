@@ -2,7 +2,8 @@
 // track changes are gapless, and every queue edit re-syncs the "next" slot.
 import { untrack } from 'svelte'
 import { cmd, engine, loadTrack, lock, mpv, onMpvEvent, restart, seek, set, warm } from './player.svelte'
-import { autoplayPicks, indexAfterMove, insertAfter, move, nextIndex, shuffleRest, worthResuming, type Repeat } from './queue'
+import { autoplayPicks, insertAfter, nextIndex, shuffleRest, worthResuming, type Repeat } from './queue'
+import { moveRows } from './select'
 import { lib, type Track } from './library.svelte'
 import { kvGet, kvLoad, kvSet } from './persist'
 import { invoke } from '@tauri-apps/api/core'
@@ -106,6 +107,13 @@ class Queue {
     return this.#syncNext()
   }
 
+  /** Puts songs before entry `at` (dropped into Up Next). */
+  insert(tracks: Track[], at: number) {
+    if (this.#following()) return
+    this.items = this.items.toSpliced(Math.max(at, this.index + 1), 0, ...tracks)
+    return this.#syncNext()
+  }
+
   playLater(tracks: Track[]) {
     if (this.#following()) return
     if (this.index < 0) return this.play(tracks)
@@ -135,12 +143,16 @@ class Queue {
     await this.#start()
   }
 
-  remove(i: number) {
+  /** Takes entries out of Up Next (the current song stays). */
+  remove(rows: number[]) {
     if (this.#following()) return
-    if (i === this.index) return
-    this.#undoable(`Removed “${this.items[i].title}”.`, [this.items[i]])
-    this.items = this.items.filter((_, j) => j !== i)
-    if (i < this.index) this.index--
+    const gone = new Set(rows.filter((i) => i !== this.index && this.items[i]))
+    if (!gone.size) return
+    const songs = this.items.filter((_, i) => gone.has(i))
+    this.#undoable(songs.length > 1 ? `Removed ${plural(songs.length, 'song')} from Up Next.` : `Removed “${songs[0].title}”.`, songs)
+    const before = [...gone].filter((i) => i < this.index).length
+    this.items = this.items.filter((_, i) => !gone.has(i))
+    this.index -= before
     return this.#syncNext()
   }
 
@@ -158,10 +170,10 @@ class Queue {
     toast(text, { label: 'Undo', run })
   }
 
-  reorder(from: number, to: number) {
+  /** Moves entries of Up Next before or after entry `at`. */
+  reorder(rows: number[], at: number, after: boolean) {
     if (this.#following()) return
-    this.items = move(this.items, from, to)
-    this.index = indexAfterMove(this.index, from, to)
+    this.items = moveRows(this.items, rows, at, after)
     return this.#syncNext()
   }
 

@@ -1,12 +1,13 @@
 import { ask } from '@tauri-apps/plugin-dialog'
 import { nav, toast, ui } from './nav.svelte'
-import { albumKey, albumArtist, createPlaylist, deletePlaylist, lib, love, setPlaylistItems, type Album, type Playlist, type Track } from './library.svelte'
+import { albumKey, albumArtist, arrangePlaylists, createPlaylist, deletePlaylist, entryOf, lib, love, type Album, type Playlist, type Track } from './library.svelte'
+import { playlistTracks } from './entries.svelte'
 import { queue } from './queue.svelte'
 import { isPinned, togglePin } from './pins.svelte'
 import { quickDownload } from './downloads.svelte'
 import { itemTracks, linkOf, playItem, songTrack, startRadio, type Item } from './ytmusic.svelte'
 import { isSaved, toggleSaved } from './ytsaved.svelte'
-import { evaluate, type Rules } from './smart'
+import type { Rules } from './smart'
 import { exportPlaylist } from './playlistio'
 import { linkFor } from './musicvideo.svelte'
 import { listenTrack, watchTrack } from './youtube.svelte'
@@ -44,15 +45,9 @@ export function playItems(tracks: Track[], from?: { list: Track[]; index: number
   ]
 }
 
-/** Add to each playlist, or start a new one, for songs in the library. */
-function playlistItems(tracks: Track[], name: string): MenuItem[] {
-  const ids = tracks.filter((x) => x.id > 0).map((x) => x.id)
-  if (!ids.length) return []
-  return [
-    ...lib.playlists.filter((p) => !p.rules).map((p) => ({ label: `Add to “${p.name}”`, action: () => setPlaylistItems(p.id, [...p.items, ...ids]) })),
-    { label: 'New Playlist from These', action: async () => nav.root({ name: 'playlist', id: await createPlaylist(name, null, ids) }) },
-  ]
-}
+/** Opens the sheet that adds songs to a playlist, or starts one named `name` (AddTo.svelte). */
+const playlistItems = (tracks: Track[], name: string): MenuItem[] =>
+  tracks.some((t) => entryOf(t) !== null) ? [{ label: 'Add to Playlist…', action: () => (ui.addTo = { tracks, name }) }] : []
 
 /** Drops separators at either end or next to each other, so optional groups can be left out freely. */
 function tidy(items: MenuItem[]): MenuItem[] {
@@ -106,10 +101,6 @@ function playVersion(t: Track, other: Track | null) {
   else void queue.play([other])
 }
 
-/** A playlist's songs: its items, or what its rules pick from the library. */
-export const playlistTracks = (p: Playlist): Track[] =>
-  p.rules ? evaluate(lib.tracks, JSON.parse(p.rules) as Rules) : p.items.map((i) => lib.byId.get(i)).filter((t): t is Track => !!t)
-
 export function playlistMenu(p: Playlist): MenuItem[] {
   const tracks = playlistTracks(p)
   return tidy([
@@ -117,10 +108,24 @@ export function playlistMenu(p: Playlist): MenuItem[] {
     'sep',
     { label: 'Open', action: () => nav.root({ name: 'playlist', id: p.id }) },
     ...(p.rules ? [{ label: 'Edit Rules…', action: () => (ui.editor = { id: p.id, name: p.name, rules: JSON.parse(p.rules!) as Rules }) }] : []),
+    { label: 'Move to Folder…', action: () => (ui.toFolder = p.id) },
     { label: 'Export as M3U8…', action: () => exportPlaylist(p.name, tracks), disabled: !tracks.length },
     'sep',
     { label: 'Delete Playlist…', action: () => removePlaylist(p) },
   ])
+}
+
+/** Moves playlists to another folder ('' = out of folders). */
+const refolder = (from: (p: Playlist) => boolean, folder: string) => arrangePlaylists(lib.playlists.map((p) => (from(p) ? { ...p, folder } : p)))
+export const toFolder = (id: number, folder: string) => refolder((p) => p.id === id, folder)
+
+export function folderMenu(folder: string): MenuItem[] {
+  const tracks = lib.playlists.filter((p) => p.folder === folder).flatMap(playlistTracks)
+  return [
+    ...playItems(tracks),
+    'sep',
+    { label: 'Remove Folder', action: () => refolder((p) => p.folder === folder, '') },
+  ]
 }
 
 /** Deletes a playlist once you say so. */

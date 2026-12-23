@@ -74,7 +74,7 @@
 
   <ImportList
     rows={rows}
-    results={spotify.results}
+    bind:results={spotify.results}
     importing={spotify.importing}
     loading={spotify.loading}
     service="Spotify"

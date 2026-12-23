@@ -1,9 +1,9 @@
 // Counts plays and skips from what was actually heard (seeking doesn't count as listening).
 import { invoke } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
-import { mpv } from './player.svelte'
+import { lock, mpv } from './player.svelte'
 import { queue } from './queue.svelte'
-import { lib, patchTrack, type Track } from './library.svelte'
+import { lib, patchTrack, streamPlayed, type Track } from './library.svelte'
 
 type Listener = (t: Track, startedAt: number) => void
 const onPlayed = new Set<Listener>()
@@ -66,6 +66,9 @@ $effect.root(() => {
           invoke<number>('played', { id: t.id })
             .then((at) => patchTrack(t.id, { plays: now(t).plays + 1, lastPlayed: at }))
             .catch(() => {})
+        } else if (!lock.following) {
+          // (what a listening session's host plays isn't your listening)
+          streamPlayed(t).catch((e) => console.warn('play count:', e))
         }
         onPlayed.forEach((f) => f(t, startedAt))
       }

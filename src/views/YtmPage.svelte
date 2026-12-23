@@ -61,7 +61,7 @@
   {#if tracks.length}
     <section>
       {#if kind === 'artist'}<h2 class="t-h2">Top songs</h2>{/if}
-      <TrackTable {tracks} remote />
+      <TrackTable {tracks} />
       {#if p.more}{#key p.more}<div use:seen={more}><Skeleton rows={4} label="Loading more songs" /></div>{/key}{/if}
     </section>
   {/if}

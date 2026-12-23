@@ -51,16 +51,52 @@ CREATE TABLE kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE INDEX plays_track ON plays(track_id);
 CREATE INDEX items_playlist ON playlist_items(playlist_id, pos);
 CREATE INDEX items_track ON playlist_items(track_id);
+"#, r#"
+-- songs without a file (YouTube's): what a playlist or the play history needs to show and play them again
+CREATE TABLE streams(
+  path TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL DEFAULT '',
+  album TEXT NOT NULL DEFAULT '',
+  duration REAL NOT NULL DEFAULT 0,
+  art TEXT
+);
+CREATE TABLE stream_plays(path TEXT NOT NULL REFERENCES streams(path) ON DELETE CASCADE, played_at INTEGER NOT NULL);
+CREATE INDEX stream_plays_time ON stream_plays(played_at);
+CREATE INDEX stream_plays_path ON stream_plays(path);
+-- a playlist entry is a library song or a stream
+CREATE TABLE entries(
+  playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+  pos INTEGER NOT NULL,
+  track_id INTEGER REFERENCES tracks(id) ON DELETE CASCADE,
+  stream TEXT REFERENCES streams(path) ON DELETE CASCADE,
+  CHECK ((track_id IS NULL) <> (stream IS NULL))
+);
+INSERT INTO entries(playlist_id, pos, track_id) SELECT playlist_id, pos, track_id FROM playlist_items;
+DROP TABLE playlist_items;
+ALTER TABLE entries RENAME TO playlist_items;
+CREATE INDEX items_playlist ON playlist_items(playlist_id, pos);
+CREATE INDEX items_track ON playlist_items(track_id);
+CREATE INDEX items_stream ON playlist_items(stream);
+-- the sidebar's order, and the folder a playlist is in ('' = none)
+ALTER TABLE playlists ADD COLUMN folder TEXT NOT NULL DEFAULT '';
+ALTER TABLE playlists ADD COLUMN pos INTEGER NOT NULL DEFAULT 0;
+UPDATE playlists SET pos = (SELECT COUNT(*) FROM playlists p WHERE (p.created_at, p.id) < (playlists.created_at, playlists.id));
 "#];
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
+    open_at(path, MIGRATIONS.len())
+}
+
+/// `version`: how many migrations to run (tests make an older database with fewer).
+pub(crate) fn open_at(path: &Path, version: usize) -> rusqlite::Result<Connection> {
     let mut c = Connection::open(path)?;
     c.pragma_update(None, "journal_mode", "WAL")?;
     // with WAL a crash of the app still loses nothing, and saving a setting doesn't wait for the disk
     c.pragma_update(None, "synchronous", "NORMAL")?;
     c.pragma_update(None, "foreign_keys", true)?;
     let done: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    for (i, sql) in MIGRATIONS.iter().enumerate().skip(done as usize) {
+    for (i, sql) in MIGRATIONS.iter().enumerate().take(version).skip(done as usize) {
         let tx = c.transaction()?;
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", i as i64 + 1)?;

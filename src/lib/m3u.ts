@@ -83,7 +83,9 @@ export function buildM3u(tracks: { path: string; title: string; artist: string; 
   // a tag holding a line break would start a bogus entry
   const one = (s: string) => s.replace(/[\r\n]+/g, ' ')
   for (const t of tracks) {
-    lines.push(`#EXTINF:${Math.round(t.duration) || -1},${t.artist ? `${one(t.artist)} - ` : ''}${one(t.title)}`, one(t.path))
+    // a YouTube song (ytdl://<its page>) is written as its page, which other players open too
+    const path = one(t.path).replace(/^ytdl:\/\//, '')
+    lines.push(`#EXTINF:${Math.round(t.duration) || -1},${t.artist ? `${one(t.artist)} - ` : ''}${one(t.title)}`, path)
   }
   return lines.join('\r\n') + '\r\n'
 }

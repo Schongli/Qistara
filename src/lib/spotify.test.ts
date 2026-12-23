@@ -18,23 +18,23 @@ describe('spotify matching', () => {
   it('matches by title, artist and length', () => {
     const lib = [local('Heroes', 'David Bowie'), local('Heroes', 'Someone Else')]
     const r = matchTracks([sp('Heroes - 2017 Remaster', ['David Bowie'])], lib)
-    expect(r.ids).toEqual([lib[0].id])
+    expect(r.found).toEqual([lib[0]])
     expect(r.missing).toEqual([])
   })
 
   it('finds any credited artist inside the local artist field', () => {
     const lib = [local('Stay', 'The Kid LAROI & Justin Bieber')]
-    expect(matchTracks([sp('Stay (with Justin Bieber)', ['The Kid LAROI', 'Justin Bieber'])], lib).ids).toEqual([lib[0].id])
+    expect(matchTracks([sp('Stay (with Justin Bieber)', ['The Kid LAROI', 'Justin Bieber'])], lib).found).toEqual([lib[0]])
     // whole words only: "Ra" is not inside "Sara Bareilles"
-    expect(matchTracks([sp('Stay', ['Ra'])], [local('Stay', 'Sara Bareilles')]).ids).toEqual([])
+    expect(matchTracks([sp('Stay', ['Ra'])], [local('Stay', 'Sara Bareilles')]).found).toEqual([null])
   })
 
   it('needs the length to agree', () => {
     const lib = [local('Song', 'A', { duration: 200 }), local('Song', 'A', { duration: 400 })]
-    expect(matchTracks([sp('Song', ['A'], { duration: 401 })], lib).ids).toEqual([lib[1].id])
+    expect(matchTracks([sp('Song', ['A'], { duration: 401 })], lib).found).toEqual([lib[1]])
     // a lone candidate may be up to 10 s off (different master), never more
     const one = [local('Solo', 'B', { duration: 200 })]
-    expect(matchTracks([sp('Solo', ['B'], { duration: 208 })], one).ids).toEqual([one[0].id])
+    expect(matchTracks([sp('Solo', ['B'], { duration: 208 })], one).found).toEqual([one[0]])
     expect(matchTracks([sp('Solo', ['B'], { duration: 230 })], one).missing).toHaveLength(1)
   })
 
@@ -42,13 +42,13 @@ describe('spotify matching', () => {
     const mp3 = local('Song', 'A', { album: 'Hits', lossless: false })
     const flac = local('Song', 'A', { album: 'Hits', lossless: true, sampleRate: 96000 })
     const other = local('Song', 'A', { album: 'Live', lossless: true, sampleRate: 192000 })
-    expect(matchTracks([sp('Song', ['A'], { album: 'Hits' })], [mp3, other, flac]).ids).toEqual([flac.id])
+    expect(matchTracks([sp('Song', ['A'], { album: 'Hits' })], [mp3, other, flac]).found).toEqual([flac])
   })
 
   it('skips videos and reports what is missing', () => {
     const lib = [local('Clip', 'A', { kind: 'video' })]
     const r = matchTracks([sp('Clip', ['A'])], lib)
-    expect(r.ids).toEqual([])
+    expect(r.found).toEqual([null])
     expect(r.missing.map((t) => t.title)).toEqual(['Clip'])
   })
 })

@@ -8,6 +8,7 @@
   import { signal } from '../lib/signal.svelte'
   import { enterMini } from '../lib/mini'
   import { eq } from '../lib/eq.svelte'
+  import { withKeys } from '../lib/keys.svelte'
   import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { nav, ui } from '../lib/nav.svelte'
@@ -45,7 +46,7 @@
         <div class="sub ellipsis">{live ? (icy ? t.title : 'Live stream') : t.artist}</div>
       </div>
       {#if t.id > 0 || youtube}
-        <button class="icon-btn press love" class:on={loved} aria-label={loveLabel} title="{loveLabel} (Ctrl+L)" aria-pressed={loved} onclick={() => loveAny(t)}>
+        <button class="icon-btn press love" class:on={loved} aria-label={loveLabel} title={withKeys(loveLabel, 'Ctrl+L')} aria-pressed={loved} onclick={() => loveAny(t)}>
           <Icon name="Heart" size={16} weight={loved ? 'fill' : 'regular'} />
         </button>
       {/if}
@@ -76,10 +77,10 @@
       <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={signal.verdict.bitPerfect ? 'Signal path: bit-perfect' : 'Signal path'} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{q?.badge ?? (t.codec || 'Info')}</button>
     {/if}
     {#if hasVideo(t)}
-      <button class="icon-btn press vid" class:on={videoShowing(t)} aria-label={videoShowing(t) ? 'Hide video' : 'Show video'} aria-pressed={videoShowing(t)} title="Video (Ctrl+Shift+V)" onclick={() => toggleVideo()}><Icon name="FilmStrip" size={18} /></button>
+      <button class="icon-btn press vid" class:on={videoShowing(t)} aria-label={videoShowing(t) ? 'Hide video' : 'Show video'} aria-pressed={videoShowing(t)} title={withKeys('Video', 'Ctrl+Shift+V')} onclick={() => toggleVideo()}><Icon name="FilmStrip" size={18} /></button>
     {/if}
-    <button class="icon-btn press" class:on={ui.panel === 'lyrics'} aria-label="Lyrics" aria-pressed={ui.panel === 'lyrics'} onclick={() => toggle('lyrics')}><Icon name="Quotes" size={17} weight="fill" /></button>
-    <button class="icon-btn press" class:on={ui.panel === 'queue'} aria-label="Up Next" aria-pressed={ui.panel === 'queue'} onclick={() => toggle('queue')}><Icon name="ListBullets" size={18} weight="bold" /></button>
+    <button class="icon-btn press" class:on={ui.panel === 'lyrics'} aria-label="Lyrics" title={withKeys('Lyrics', 'Ctrl+Shift+L')} aria-pressed={ui.panel === 'lyrics'} onclick={() => toggle('lyrics')}><Icon name="Quotes" size={17} weight="fill" /></button>
+    <button class="icon-btn press" class:on={ui.panel === 'queue'} aria-label="Up Next" title={withKeys('Up Next', 'Ctrl+Shift+Q')} aria-pressed={ui.panel === 'queue'} onclick={() => toggle('queue')}><Icon name="ListBullets" size={18} weight="bold" /></button>
     <button class="icon-btn press sess" class:on={ui.panel === 'session' || !!session.role} aria-label={session.role ? `Listening together, ${session.guests.length} ${session.guests.length === 1 ? 'guest' : 'guests'}` : 'Listen together'} aria-pressed={ui.panel === 'session'} title="Listen together" onclick={() => toggle('session')}>
       <Icon name="Users" size={18} weight={session.role ? 'fill' : 'regular'} />{#if session.role && session.guests.length}<span class="count">{session.guests.length}</span>{/if}
     </button>
@@ -88,7 +89,7 @@
       {#if vol === 0}<Icon name="SpeakerNone" size={16} />{:else}<Icon name="SpeakerHigh" size={16} />{/if}
       <Slider label="Volume" value={vol} max={100} live wheel={5} onchange={setVolume} />
     </div>
-    <button class="icon-btn press minib" aria-label="MiniPlayer" title="MiniPlayer (Ctrl+Shift+M)" onclick={enterMini}><Icon name="PictureInPicture" size={17} /></button>
+    <button class="icon-btn press minib" aria-label="MiniPlayer" title={withKeys('MiniPlayer', 'Ctrl+Shift+M')} onclick={enterMini}><Icon name="PictureInPicture" size={17} /></button>
     <button class="icon-btn press bigb" aria-label="Open Now Playing" title="Now Playing" onclick={() => (ui.nowPlaying = true)} disabled={!t}><Icon name="ArrowsOutSimple" size={16} weight="bold" /></button>
   </div>
 </footer>

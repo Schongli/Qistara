@@ -1,7 +1,9 @@
 import { joinPath, pathKey } from './paths'
 import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { best, words } from './find'
 import { byName, collator } from './format'
+import { youtubeSongId } from './lyricsources'
 
 export interface Track {
   id: number
@@ -44,12 +46,19 @@ export interface Album {
   duration: number
 }
 
+/** A playlist's entry: a library song (its id) or a YouTube song (its ytdl:// path, described in lib.streams). */
+export type Entry = number | string
+
 export interface Playlist {
   id: number
   name: string
   rules: string | null // JSON smart rules; null = manual
-  items: number[]
+  folder: string // the sidebar folder it's in, '' = none
+  items: Entry[]
 }
+
+/** A YouTube song as the database keeps it, for playlists and play history (user.rs). */
+export type Stream = Pick<Track, 'path' | 'title' | 'artist' | 'album' | 'duration' | 'art' | 'plays' | 'lastPlayed'>
 
 export interface Artist {
   name: string
@@ -62,6 +71,7 @@ class Library {
   tracks = $state.raw<Track[]>([])
   folders = $state.raw<string[]>([])
   playlists = $state.raw<Playlist[]>([])
+  streams = $state.raw(new Map<string, Stream>())
   artDir = $state('')
   streamArtDir = $state('')
   loaded = $state(false)
@@ -89,10 +99,11 @@ class Library {
 
   async load() {
     try {
-      const l = await invoke<{ tracks: Track[]; folders: string[]; playlists: Playlist[]; artDir: string; streamArtDir: string }>('library')
+      const l = await invoke<{ tracks: Track[]; folders: string[]; playlists: Playlist[]; streams: Stream[]; artDir: string; streamArtDir: string }>('library')
       this.tracks = l.tracks
       this.folders = l.folders
       this.playlists = l.playlists
+      this.streams = new Map(l.streams.map((s) => [s.path, s]))
       this.artDir = l.artDir
       this.streamArtDir = l.streamArtDir
       this.loaded = true
@@ -119,9 +130,25 @@ export async function love(t: Track, loved = !t.loved) {
   await invoke('love', { id: t.id, loved })
 }
 
-export async function createPlaylist(name: string, rules: string | null = null, items: number[] = []) {
-  const id = await invoke<number>('playlist_create', { name, rules, items })
-  lib.playlists = [...lib.playlists, { id, name, rules, items }]
+/** What a playlist keeps of a song: nothing for a radio stream, or your server's songs (their addresses carry your sign-in). */
+export const entryOf = (t: Track): Entry | null => (t.id > 0 ? t.id : youtubeSongId(t.path) ? t.path : null)
+
+/** The YouTube songs among `tracks`, described for the database; the page knows them from now on. */
+function describe(tracks: Track[]): Stream[] {
+  const songs = tracks
+    .filter((t) => typeof entryOf(t) === 'string')
+    .map(({ path, title, artist, album, duration, art }) => {
+      const { plays = 0, lastPlayed = null } = lib.streams.get(path) ?? {}
+      return { path, title, artist, album, duration, art, plays, lastPlayed }
+    })
+  if (songs.length) lib.streams = new Map([...lib.streams, ...songs.map((s) => [s.path, s] as const)])
+  return songs
+}
+
+/** `added`: the tracks among `items`, so YouTube songs that are new to the database are described to it. */
+export async function createPlaylist(name: string, rules: string | null = null, items: Entry[] = [], added: Track[] = []) {
+  const id = await invoke<number>('playlist_create', { name, rules, items, streams: describe(added) })
+  lib.playlists = [...lib.playlists, { id, name, rules, folder: '', items }]
   return id
 }
 
@@ -130,9 +157,23 @@ export async function updatePlaylist(id: number, name: string, rules: string | n
   await invoke('playlist_update', { id, name, rules })
 }
 
-export async function setPlaylistItems(id: number, items: number[]) {
+export async function setPlaylistItems(id: number, items: Entry[], added: Track[] = []) {
+  const streams = describe(added)
   lib.playlists = lib.playlists.map((p) => (p.id === id ? { ...p, items } : p))
-  await invoke('playlist_items', { id, items })
+  await invoke('playlist_items', { id, items, streams })
+}
+
+/** The sidebar's order and folders. */
+export async function arrangePlaylists(list: Playlist[]) {
+  lib.playlists = list
+  await invoke('playlist_arrange', { order: list.map((p) => [p.id, p.folder]) })
+}
+
+/** A YouTube song was heard: it joins the history and Your Top. */
+export async function streamPlayed(t: Track) {
+  const [song] = describe([t])
+  const at = song && (await invoke<number | null>('stream_played', { song }))
+  if (at) lib.streams = new Map(lib.streams).set(song.path, { ...song, plays: song.plays + 1, lastPlayed: at })
 }
 
 export async function deletePlaylist(id: number) {
@@ -236,13 +277,11 @@ export function group(tracks: Track[]) {
 }
 
 export function search(q: string) {
-  const s = q.trim().toLowerCase()
-  if (!s) return { songs: [], albums: [], artists: [], videos: [] }
-  const has = (...v: string[]) => v.some((x) => x.toLowerCase().includes(s))
+  const w = words(q)
   return {
-    artists: lib.artists.filter((a) => has(a.name)).slice(0, 12),
-    albums: lib.albums.filter((a) => has(a.title, a.artist)).slice(0, 24),
-    songs: lib.songs.filter((t) => has(t.title, t.artist, t.album, t.composer)).slice(0, 100),
-    videos: lib.videos.filter((t) => has(t.title)).slice(0, 24),
+    artists: best(w, lib.artists, (a) => [a.name], 12),
+    albums: best(w, lib.albums, (a) => [a.title, a.artist], 24),
+    songs: best(w, lib.songs, (t) => [t.title, t.artist, t.album, t.composer], 100),
+    videos: best(w, lib.videos, (t) => [t.title], 24),
   }
 }

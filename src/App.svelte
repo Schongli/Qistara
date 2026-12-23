@@ -17,7 +17,6 @@
   import NowPlaying from './components/NowPlaying.svelte'
   import VideoView from './components/VideoView.svelte'
   import MiniPlayer from './components/MiniPlayer.svelte'
-  import { enterMini, exitMini } from './lib/mini'
   import AlbumGrid from './views/AlbumGrid.svelte'
   import AlbumView from './views/AlbumView.svelte'
   import Songs from './views/Songs.svelte'
@@ -41,20 +40,22 @@
   import { createPlaylist, updatePlaylist } from './lib/library.svelte'
   import type { Rules } from './lib/smart'
   import { lib } from './lib/library.svelte'
-  import { loveAny } from './lib/ytsaved.svelte'
+  import { favorites, history } from './lib/entries.svelte'
+  import DragGhost from './components/DragGhost.svelte'
+  import AddTo from './components/AddTo.svelte'
+  import ToFolder from './components/ToFolder.svelte'
   import { nav, ui } from './lib/nav.svelte'
   import { queue } from './lib/queue.svelte'
-  import { mpv, seek, SHOWS_VIDEO, startMpv, togglePause } from './lib/player.svelte'
-  import { combo } from './lib/shortcuts'
-  import { newPlaylist } from './lib/menu.svelte'
-  import { setVolume, volume } from './lib/settings.svelte'
+  import { mpv, startMpv } from './lib/player.svelte'
+  import { combo, shortcutFor } from './lib/shortcuts'
+  import { KEYS, showingVideo } from './lib/keys.svelte'
+  import { settings } from './lib/settings.svelte'
+  import QuickSearch from './components/QuickSearch.svelte'
   import ShortcutsSheet from './components/ShortcutsSheet.svelte'
   import MusicVideoSheet from './components/MusicVideoSheet.svelte'
   import PlaybackSetup from './components/PlaybackSetup.svelte'
-  import { toggleVideo } from './lib/musicvideo.svelte'
-  import { openFiles, pasteLink } from './lib/open'
+  import { pasteLink } from './lib/open'
   import './lib/media.svelte'
-  import './lib/settings.svelte'
   import './lib/lyrics.svelte'
   import './lib/stats.svelte'
   import './lib/eq.svelte'
@@ -76,8 +77,6 @@
   const r = $derived(nav.route)
   // full-height views manage their own scrolling (virtual lists, split panes)
   const fixed = $derived(r.name === 'songs' || r.name === 'artists' || r.name === 'composers')
-  const LOVED: Rules = { match: 'all', rules: [{ field: 'loved', op: 'isTrue', value: '' }], limit: { count: 100000, by: 'recentlyAdded' } }
-  const RECENT: Rules = { match: 'all', rules: [{ field: 'lastPlayed', op: 'inLast', value: 3650, unit: 'days' }], limit: { count: 100, by: 'recentlyPlayed' } }
 
   async function saveSmart(name: string, rules: Rules) {
     const e = ui.editor
@@ -86,10 +85,7 @@
     else nav.root({ name: 'playlist', id: await createPlaylist(name, JSON.stringify(rules)) })
   }
 
-  const video = $derived(
-    // a stream (YouTube) may list video tracks it isn't playing: only a selected one counts
-    SHOWS_VIDEO && !mpv.idle && !!queue.current && (queue.current.kind === 'video' || mpv.tracks.some((x) => x.type === 'video' && !x.image && x.selected)),
-  )
+  const video = $derived(showingVideo())
 
   // Back/Forward return to where the page was; a new page starts at the top
   nav.capture = () => (content ? capture(content) : undefined)
@@ -99,41 +95,12 @@
     tick().then(() => content && restore(content, to))
   })
 
-  // shortcuts.ts names every key; `any`: also while typing in a field. A handler returning false leaves the key alone
-  // (VideoView handles the arrows, Shift+arrows and Ctrl+S while a video plays).
-  const panel = (p: 'lyrics' | 'queue') => (ui.panel = ui.panel === p ? '' : p)
-  const KEYS: Record<string, { any?: boolean; run: () => unknown }> = {
-    'Ctrl+F': { any: true, run: () => (nav.route.name === 'settings' ? ui.settingsSearch++ : ui.search++) },
-    'Ctrl+O': { any: true, run: openFiles },
-    'Ctrl+N': { any: true, run: newPlaylist },
-    'Ctrl+,': { any: true, run: () => nav.root({ name: 'settings' }) },
-    'Ctrl+/': { any: true, run: () => (ui.shortcuts = !ui.shortcuts) },
-    'Ctrl+Shift+M': { any: true, run: () => (ui.mini ? exitMini() : enterMini()) },
-    'Ctrl+I': { any: true, run: () => (queue.current && queue.current.id > 0 && !video ? (ui.tagEditor = [queue.current]) : false) },
-    '?': { run: () => (ui.shortcuts = true) },
-    Space: { run: () => queue.current && togglePause() },
-    'Ctrl+Right': { run: () => queue.next() },
-    'Ctrl+Left': { run: () => queue.prev() },
-    'Shift+Right': { run: () => (video || !queue.current ? false : seek(mpv.time + 5)) },
-    'Shift+Left': { run: () => (video || !queue.current ? false : seek(Math.max(0, mpv.time - 5))) },
-    'Ctrl+Up': { run: () => setVolume(Math.min(100, volume() + 5)) },
-    'Ctrl+Down': { run: () => setVolume(Math.max(0, volume() - 5)) },
-    'Ctrl+S': { run: () => (video ? false : queue.toggleShuffle()) },
-    'Ctrl+R': { run: () => queue.cycleRepeat() },
-    'Ctrl+L': { run: () => (queue.current ? loveAny(queue.current) : false) },
-    'Ctrl+Shift+L': { run: () => panel('lyrics') },
-    'Ctrl+Shift+Q': { run: () => panel('queue') },
-    'Ctrl+Shift+V': { run: () => toggleVideo() },
-    Esc: { run: () => (ui.musicVideo ? (ui.musicVideo = null) : ui.shortcuts ? (ui.shortcuts = false) : ui.nowPlaying ? (ui.nowPlaying = false) : (ui.panel = '')) },
-    'Alt+Left': { run: () => nav.back() },
-    'Alt+Right': { run: () => nav.forward() },
-  }
-
   function keys(e: KeyboardEvent) {
-    const k = KEYS[combo(e)]
+    const pressed = combo(e)
+    const k = KEYS[shortcutFor(pressed, settings.keys)]
     // sliders keep arrows for themselves, but Space still plays/pauses
     const typing = (e.target as HTMLElement).closest('input, select, textarea')
-    if (!k || (typing && !k.any)) return
+    if (!k || (typing && !(k.any && /Ctrl|Alt/.test(pressed)))) return
     if (k.run() !== false) e.preventDefault()
   }
   // a destination chosen from the drawer closes it
@@ -179,9 +146,9 @@
       {:else if r.name === 'playlist'}
         {#key r.id}<PlaylistView id={r.id} />{/key}
       {:else if r.name === 'loved'}
-        <PlaylistView title="Loved" builtin={LOVED} subtitle="Songs you've loved, newest first." />
+        <PlaylistView title="Favorites" songs={favorites()} subtitle="Songs you love, newest first, and the YouTube songs you saved." />
       {:else if r.name === 'recentPlayed'}
-        <PlaylistView title="History" builtin={RECENT} subtitle="The last 100 songs you played." />
+        <PlaylistView title="History" songs={history()} subtitle="The last 100 songs you played." />
       {:else if r.name === 'top'}
         <Top />
       {:else if r.name === 'eq'}
@@ -239,7 +206,13 @@
 {#if ui.quranPick}
   <SurahPicker track={ui.quranPick} onclose={() => (ui.quranPick = null)} />
 {/if}
+{#if ui.quick}<QuickSearch onclose={() => (ui.quick = false)} />{/if}
+{#if ui.toFolder !== null}<ToFolder id={ui.toFolder} onclose={() => (ui.toFolder = null)} />{/if}
+{#if ui.addTo}
+  <AddTo songs={ui.addTo} onclose={() => (ui.addTo = null)} />
+{/if}
 <ContextMenu />
+<DragGhost />
 {#if ui.toast}
   {@const { text, action } = ui.toast}
   <div class="toast" role="status">

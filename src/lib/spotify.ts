@@ -30,7 +30,7 @@ function pick<T extends Local>(s: RemoteTrack, byTitle: Map<string, T[]>): T | n
   return pool.sort((a, b) => same(b) - same(a) || rank(b) - rank(a))[0] ?? null
 }
 
-/** Library ids for the Spotify songs (in order) and the songs that aren't in the library. */
+/** For each of the service's songs, in order, the one here that is the same (null = none), and the songs there's none for. */
 export function matchTracks<T extends Local>(songs: RemoteTrack[], library: T[]) {
   const byTitle = new Map<string, T[]>()
   for (const t of library) {
@@ -38,12 +38,6 @@ export function matchTracks<T extends Local>(songs: RemoteTrack[], library: T[])
     const k = titleKey(t.title)
     byTitle.set(k, [...(byTitle.get(k) ?? []), t])
   }
-  const ids: number[] = []
-  const missing: RemoteTrack[] = []
-  for (const s of songs) {
-    const t = pick(s, byTitle)
-    if (t) ids.push(t.id)
-    else missing.push(s)
-  }
-  return { ids, missing }
+  const found = songs.map((s) => pick(s, byTitle))
+  return { found, missing: songs.filter((_, i) => !found[i]) }
 }

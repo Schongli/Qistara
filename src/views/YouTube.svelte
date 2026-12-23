@@ -51,7 +51,7 @@
       <button class="btn press" onclick={() => quickDownload(urls())}><Icon name="DownloadSimple" size={14} weight="bold" />Download All</button>
     </div>
   </div>
-  <TrackTable tracks={yt.tracks} remote />
+  <TrackTable tracks={yt.tracks} />
 {:else if yt.title}
   <p class="t-sub">Nothing found.</p>
 {/if}

@@ -20,7 +20,7 @@
   <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>Open Providers</button>
 {:else}
   <p class="t-sub">Signed in as {s.user}. {s.label} streams can't play here (they're DRM-protected); your own copies do, in full quality.</p>
-  <ImportList rows={rows} results={s.results} importing={s.importing} loading={s.loading} service={s.label} onimport={svc.importOne} onreload={svc.load} />
+  <ImportList rows={rows} bind:results={s.results} importing={s.importing} loading={s.loading} service={s.label} onimport={svc.importOne} onreload={svc.load} />
   {#if s.error}<p class="err">{s.error}</p>{/if}
 {/if}
 

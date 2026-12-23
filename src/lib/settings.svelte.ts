@@ -22,6 +22,8 @@ const defaults = {
   iconPack: 'phosphor' as 'phosphor' | 'lucide' | 'iconoir' | 'remix' | 'solar',
   density: 'comfortable' as 'comfortable' | 'compact', solidChrome: false, font: 'inter' as 'inter' | 'system',
   hiddenNav: [] as string[],
+  // your own keys for shortcuts (shortcuts.ts): its keys there → yours, '' = none
+  keys: {} as Record<string, string>,
   // Discord Rich Presence (discord.svelte.ts): off until turned on; local covers looked up on MusicBrainz
   discord: false, discordLocalArt: false,
   // YouTube sign-in: '' guest, 'account' (signed in in Qistara's window, account.svelte.ts), 'firefox' (its

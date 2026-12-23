@@ -5,32 +5,28 @@
   import Switch from './Switch.svelte'
   import { settings } from '../lib/settings.svelte'
   import { SOURCES } from '../lib/lyricsources'
-  import { move } from '../lib/queue'
+  import { moveRows } from '../lib/select'
+  import { dropzone, grab } from '../lib/dnd.svelte'
 
   let list = $state<HTMLOListElement>()
-  let dragFrom = $state<number | null>(null)
-  let over = $state<number | null>(null)
+  const LIST = 'lyrics sources'
 
-  async function reorder(from: number, to: number, refocus = false) {
-    if (to < 0 || to >= settings.lyricsSources.length || from === to) return
-    settings.lyricsSources = move(settings.lyricsSources, from, to)
+  async function step(from: number, to: number) {
+    if (to < 0 || to >= settings.lyricsSources.length) return
+    settings.lyricsSources = moveRows(settings.lyricsSources, [from], to, to > from)
     // a moved row loses focus as it moves in the DOM: give it back
-    if (refocus) await tick(), list?.children[to]?.querySelector<HTMLElement>('.grip')?.focus()
+    await tick()
+    list?.children[to]?.querySelector<HTMLElement>('.grip')?.focus()
   }
 </script>
 
 <ol class="sources" bind:this={list} aria-label="Lyrics sources, asked in this order">
   {#each settings.lyricsSources as s, i (s.id)}
     <li
-      class="src"
+      class="src drop-line"
       class:off={!s.on}
-      class:over={over === i && dragFrom !== i}
-      draggable="true"
-      ondragstart={(e) => { dragFrom = i; e.dataTransfer!.effectAllowed = 'move' }}
-      ondragover={(e) => { e.preventDefault(); over = i }}
-      ondragleave={() => over === i && (over = null)}
-      ondrop={(e) => { e.preventDefault(); if (dragFrom !== null) reorder(dragFrom, dragFrom < i ? i - 1 : i); dragFrom = over = null }}
-      ondragend={() => (dragFrom = over = null)}
+      onpointerdown={(e) => grab(e, () => ({ label: SOURCES[s.id].label, tracks: [], list: LIST, rows: [i] }))}
+      {@attach dropzone({ takes: (d) => d.list === LIST, drop: (d, after) => (settings.lyricsSources = moveRows(settings.lyricsSources, d.rows, i, after)) })}
     >
       <button
         class="grip"
@@ -40,7 +36,7 @@
         onkeydown={(e) => {
           if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
           e.preventDefault()
-          reorder(i, e.key === 'ArrowUp' ? i - 1 : i + 1, true)
+          step(i, e.key === 'ArrowUp' ? i - 1 : i + 1)
         }}
       ><Icon name="DotsSixVertical" size={14} weight="bold" /></button>
       <span class="n" aria-hidden="true">{i + 1}</span>
@@ -57,11 +53,10 @@
   .sources { list-style: none; margin: 0; padding: 0; }
   .src {
     display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px 8px 8px;
-    border-bottom: 1px solid var(--sep); border-top: 2px solid transparent; cursor: grab;
+    border-bottom: 1px solid var(--sep); cursor: grab;
   }
   .src:last-child { border-bottom: 0; }
   .src:active { cursor: grabbing; }
-  .src.over { border-top-color: var(--accent); }
   .grip { color: var(--text-3); display: grid; place-items: center; width: 22px; height: 28px; border-radius: var(--r-sm); cursor: grab; }
   .grip:hover, .grip:focus-visible { color: var(--text); background: var(--fill); }
   .n { width: 16px; text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; font-size: 12px; }

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { menu } from '../lib/menu.svelte'
-  import { display } from '../lib/shortcuts'
-  import { OS } from '../lib/os'
+  import { shown } from '../lib/keys.svelte'
 
   let el = $state<HTMLDivElement>()
   let pos = $state({ x: 0, y: 0 })
@@ -32,7 +31,7 @@
     style:top="{pos.y}px"
     style:transform-origin="{pos.x < menu.x ? 'right' : 'left'} top"
     onkeydown={(e) => {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape') (e.stopPropagation(), close())
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
         const bs = [...el!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
@@ -45,7 +44,7 @@
       {#if it === 'sep'}
         <div class="sep"></div>
       {:else}
-        <button role="menuitem" disabled={it.disabled} aria-keyshortcuts={it.keys} onclick={() => { close(); it.action() }}><span>{it.label}</span>{#if it.keys}<kbd>{display(it.keys, OS === 'macos')}</kbd>{/if}</button>
+        <button role="menuitem" disabled={it.disabled} onclick={() => { close(); it.action() }}><span>{it.label}</span>{#if it.keys}<kbd>{shown(it.keys)}</kbd>{/if}</button>
       {/if}
     {/each}
   </div>

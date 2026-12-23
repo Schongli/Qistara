@@ -1,12 +1,12 @@
 <script lang="ts">
   // Pick playlists from a service and import them as playlists of your own files (Spotify, Apple Music, Tidal).
   import Icon from './Icon.svelte'
-  import type { ImportResult } from '../lib/imports.svelte'
+  import { fillFromYtm, type ImportResult } from '../lib/imports.svelte'
   import { nav } from '../lib/nav.svelte'
   import { plural } from '../lib/format'
 
   type Row = { id: string; name: string; tracks: number; image: string | null; all?: boolean }
-  let { rows, results, importing, loading, service, onimport, onreload }: {
+  let { rows, results = $bindable(), importing, loading, service, onimport, onreload }: {
     rows: Row[]
     results: Record<string, ImportResult>
     importing: string
@@ -22,6 +22,15 @@
     for (const r of rows.filter((r) => picked.includes(r.id))) await onimport(r.id, r.name)
     picked = []
   }
+
+  let filling = $state<{ id: string; done: number; of: number } | null>(null)
+  async function fill(id: string) {
+    const r = results[id]
+    if (!r || filling) return
+    filling = { id, done: 0, of: r.missing.length }
+    results[id] = await fillFromYtm(r, (done) => filling && (filling.done = done))
+    filling = null
+  }
 </script>
 
 <section>
@@ -29,7 +38,7 @@
     <h2 class="t-h2">Import Playlists</h2>
     <button class="icon-btn press" aria-label="Reload playlists" title="Reload playlists" disabled={loading} onclick={onreload}><Icon name="ArrowsClockwise" size={15} /></button>
   </div>
-  <p class="t-sub">Makes a Qistara playlist of your own files for each {service} playlist, so it plays in full quality. Songs you don't have are listed, never downloaded. Importing again updates it.</p>
+  <p class="t-sub">Makes a Qistara playlist of your own files for each {service} playlist, so it plays in full quality. Songs you don't have are listed, and can be filled in from YT Music. Importing again updates it.</p>
   <div class="list">
     {#each rows as r (r.id)}
       {@const res = results[r.id]}
@@ -45,6 +54,8 @@
         <span class="res t-sub">
           {#if importing === r.id}
             Importing…
+          {:else if filling?.id === r.id}
+            Looking on YT Music, {filling.done} of {filling.of}…
           {:else if res?.error}
             <span class="err">{res.error}</span>
           {:else if res}
@@ -53,6 +64,7 @@
         </span>
       </div>
       {#if res?.missing.length}
+        {#if res.songs}<button class="btn press fill" disabled={!!filling || !!importing} onclick={() => fill(r.id)}><Icon name="YoutubeLogo" size={15} />Fill {plural(res.missing.length, 'Missing Song')} from YT Music</button>{/if}
         <details class="missing">
           <summary class="t-sub">{plural(res.missing.length, 'song')} not in your library</summary>
           <ul>{#each res.missing as m, i (i)}<li class="t-sub">{m.title} — {m.artists.join(', ')}</li>{/each}</ul>
@@ -84,11 +96,12 @@
   .thumb img { width: 100%; height: 100%; object-fit: cover; }
   .txt { flex: 1; min-width: 0; display: grid; line-height: 18px; }
   .res { flex: none; }
+  .fill { margin: 8px 0 4px 72px; }
   .missing { padding: 4px 8px 8px 72px; border-bottom: 1px solid var(--sep); }
   .missing summary { cursor: default; }
   .missing ul { margin: 6px 0 0; padding-left: 16px; max-height: 220px; overflow-y: auto; }
   .empty { padding: 14px 4px; }
   .actions { display: flex; gap: 10px; margin-top: 12px; }
   .btn:disabled { opacity: 0.5; }
-  .err { color: #e5484d; }
+  .err { color: var(--signal-veil); }
 </style>

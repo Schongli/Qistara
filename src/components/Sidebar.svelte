@@ -7,7 +7,11 @@
   import { vocab } from '../lib/learn.svelte'
   import { lib } from '../lib/library.svelte'
   import { nav, ui, type Route } from '../lib/nav.svelte'
-  import { newPlaylist, openMenu, playlistMenu, trackMenu } from '../lib/menu.svelte'
+  import { folderMenu, newPlaylist, openMenu, playlistMenu, trackMenu } from '../lib/menu.svelte'
+  import { arrangePlaylists, type Playlist } from '../lib/library.svelte'
+  import { addTo } from '../lib/entries.svelte'
+  import { dnd, dropzone, grab, type Drag } from '../lib/dnd.svelte'
+  import { shown as shownKeys } from '../lib/keys.svelte'
   import { importPlaylist } from '../lib/playlistio'
   import { openFiles } from '../lib/open'
   import { pins, togglePin } from '../lib/pins.svelte'
@@ -64,7 +68,47 @@
   const section = $derived(nav.route.name === 'album' ? 'albums' : /^(ytm|youtube)/.test(nav.route.name) ? 'ytm' : nav.route.name)
   const selected = (r: Route) => section === r.name
   let closed = $state<Record<string, boolean>>({})
+
+  // playlists in the order they were arranged: loose ones and folders where their first playlist is
+  const tree = $derived.by(() => {
+    const out: { folder: string; lists: Playlist[] }[] = []
+    for (const p of lib.playlists) {
+      const f = p.folder && out.find((x) => x.folder === p.folder)
+      if (f) f.lists.push(p)
+      else out.push({ folder: p.folder, lists: [p] })
+    }
+    return out
+  })
+  const LIST = 'playlists'
+  const moving = (d: Drag) => (d.list === LIST ? lib.playlists.find((p) => p.id === d.rows[0]) : undefined)
+  /** Puts a dragged playlist beside another one, in the folder that one is in. */
+  function beside(d: Drag, p: Playlist, after: boolean) {
+    const m = moving(d)
+    if (!m || m === p) return
+    const rest = lib.playlists.filter((x) => x !== m)
+    const at = rest.indexOf(p) + (after ? 1 : 0)
+    return arrangePlaylists(rest.toSpliced(at, 0, { ...m, folder: p.folder }))
+  }
+  /** Into a folder, last. */
+  function into(d: Drag, folder: string) {
+    const m = moving(d)
+    if (m) return arrangePlaylists([...lib.playlists.filter((x) => x !== m), { ...m, folder }])
+  }
 </script>
+
+{#snippet playlist(p: Playlist, inside: boolean)}
+  <button
+    class="item press {inside ? 'inside' : ''}" class:sel={nav.route.name === 'playlist' && nav.route.id === p.id} title={p.name}
+    onclick={() => nav.root({ name: 'playlist', id: p.id })}
+    oncontextmenu={(e) => openMenu(e, playlistMenu(p))}
+    onpointerdown={(e) => grab(e, () => ({ label: p.name, tracks: [], list: LIST, rows: [p.id] }))}
+    {@attach dropzone({ takes: (d) => (d.tracks.length ? !p.rules : !!moving(d)), drop: (d, after) => (d.tracks.length ? addTo(p, d.tracks) : beside(d, p, after)) })}
+    class:drop-into={dnd.drag?.tracks.length}
+    class:drop-line={!dnd.drag?.tracks.length}
+  >
+    <span class="ic">{#if p.rules}<Icon name="Sparkle" size={16} />{:else}<Icon name="Playlist" size={17} />{/if}</span><span class="ellipsis">{p.name}</span>
+  </button>
+{/snippet}
 
 <nav class="side" class:open={ui.drawer} aria-label="Library">
   <div class="brand" data-tauri-drag-region>
@@ -98,10 +142,21 @@
       <button class="add" aria-label="New playlist" onclick={newMenu}><Icon name="Plus" size={12} weight="bold" /></button>
     </div>
     {#if !closed.Playlists}
-      {#each lib.playlists as p (p.id)}
-        <button class="item press" class:sel={nav.route.name === 'playlist' && nav.route.id === p.id} onclick={() => nav.root({ name: 'playlist', id: p.id })} oncontextmenu={(e) => openMenu(e, playlistMenu(p))}>
-          <span class="ic">{#if p.rules}<Icon name="Sparkle" size={16} />{:else}<Icon name="Playlist" size={17} />{/if}</span><span class="ellipsis">{p.name}</span>
-        </button>
+      {#each tree as f (f.folder || f.lists[0].id)}
+        {#if f.folder}
+          {@const id = `folder ${f.folder}`}
+          <button
+            class="item press drop-into" aria-expanded={!closed[id]} title={f.folder}
+            onclick={() => (closed[id] = !closed[id])}
+            oncontextmenu={(e) => openMenu(e, folderMenu(f.folder))}
+            {@attach dropzone({ takes: (d) => !!moving(d), drop: (d) => into(d, f.folder) })}
+          >
+            <span class="ic"><Icon name={closed[id] ? 'FolderSimple' : 'FolderOpen'} size={17} /></span><span class="ellipsis">{f.folder}</span>
+          </button>
+          {#if !closed[id]}{#each f.lists as p (p.id)}{@render playlist(p, true)}{/each}{/if}
+        {:else}
+          {@render playlist(f.lists[0], false)}
+        {/if}
       {/each}
     {/if}
 
@@ -131,7 +186,7 @@
     </div>
   {/if}
   <div class="foot">
-    <button class="item press" onclick={openFiles} title="Ctrl+O"><span class="ic"><Icon name="FolderOpen" size={17} /></span>Open File…</button>
+    <button class="item press" onclick={openFiles} title={shownKeys('Ctrl+O')}><span class="ic"><Icon name="FolderOpen" size={17} /></span>Open File…</button>
     <button class="item press" class:sel={section === 'settings'} onclick={() => nav.root({ name: 'settings' })}><span class="ic"><Icon name="Gear" size={17} /></span>Settings</button>
   </div>
 </nav>
@@ -157,6 +212,7 @@
   .grow { display: flex; align-items: center; gap: 4px; }
   .item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px; border-radius: var(--r); text-align: left; min-width: 0; }
   .item:hover, .pin:hover { background: var(--fill); }
+  .item.inside { padding-left: 26px; }
   .item.sel, .pin.sel { background: var(--fill-2); font-weight: 550; }
   .ic { display: grid; color: var(--accent); }
   .add { width: 20px; height: 20px; border-radius: var(--r-xs); display: grid; place-items: center; color: var(--text-2); }
@@ -168,7 +224,7 @@
     .side { width: 64px; padding: 0 8px 10px; }
     .brand { justify-content: center; padding: 0; }
     .brand span, .head, .add, .pt, .scan .t-sub { display: none; }
-    .item { justify-content: center; padding: 0; height: 40px; font-size: 0; }
+    .item, .item.inside { justify-content: center; padding: 0; height: 40px; font-size: 0; }
     .item :global(.ellipsis) { display: none; }
     .pin { justify-content: center; padding: 4px 0; }
   }

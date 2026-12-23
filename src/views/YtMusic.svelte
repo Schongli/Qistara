@@ -1,6 +1,7 @@
 <script lang="ts">
   // YT Music: Home shelves to start from (yours when signed in), the songs you saved, your Library, and search by
   // songs, albums, artists or playlists.
+  import { shown } from '../lib/keys.svelte'
   import Icon from '../components/Icon.svelte'
   import Skeleton from '../components/Skeleton.svelte'
   import TrackTable from '../components/TrackTable.svelte'
@@ -90,9 +91,9 @@
       <button class="btn primary press" onclick={() => queue.play(mine)}><Icon name="Play" size={14} weight="fill" />Play</button>
       <button class="btn press" onclick={() => queue.play(mine, Math.floor(Math.random() * mine.length), true)}><Icon name="Shuffle" size={14} />Shuffle</button>
     </div>
-    <section><TrackTable tracks={mine} remote /></section>
+    <section><TrackTable tracks={mine} /></section>
   {:else}
-    <p class="t-sub">Songs you save stay here, without an account. Press the heart beside a YouTube song, or Ctrl+L while it plays.</p>
+    <p class="t-sub">Songs you save stay here, without an account. Press the heart beside a YouTube song, or {shown('Ctrl+L') || 'the one in the player'} while it plays.</p>
   {/if}
 {/if}
 
@@ -116,7 +117,7 @@
     <section>
       <h2 class="t-h2">{s.title}</h2>
       {#if songs(s)}
-        <TrackTable tracks={s.items.slice(0, view.found ? 50 : 12).map(songTrack)} remote />
+        <TrackTable tracks={s.items.slice(0, view.found ? 50 : 12).map(songTrack)} />
       {:else}
         <RemoteGrid items={s.items} row={!view.found || s.items.length > 6} onopen={openItem} onplay={(i) => playItem(i)} />
       {/if}

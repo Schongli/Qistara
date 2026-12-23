@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { combo, display, SHORTCUTS, shortcutsFor } from './shortcuts'
+import { bindable, combo, display, keysOf, rebind, shortcutFor, SHORTCUTS, shortcutsFor } from './shortcuts'
 
 const k = (key: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey', boolean>> = {}) =>
   ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods })
@@ -30,6 +30,22 @@ describe('shortcuts', () => {
     const without = shortcutsFor(false)
     expect(without.some((s) => s.group === 'Video' || s.keys === 'Ctrl+Shift+V')).toBe(false)
     expect(without.map((s) => s.keys)).toContain('Space')
+  })
+  it('can be given other keys, one shortcut to a key', () => {
+    let { own, lost } = rebind({}, 'Ctrl+L', 'Ctrl+D')
+    expect([shortcutFor('Ctrl+D', own), shortcutFor('Ctrl+L', own), keysOf('Ctrl+L', own), lost]).toEqual(['Ctrl+L', '', 'Ctrl+D', null])
+    // Next song takes Shuffle's keys: Shuffle has none until it's given some
+    ;({ own, lost } = rebind(own, 'Ctrl+Right', 'Ctrl+S'))
+    expect(lost?.keys).toBe('Ctrl+S')
+    expect([shortcutFor('Ctrl+S', own), keysOf('Ctrl+S', own), shortcutFor('Ctrl+Right', own)]).toEqual(['Ctrl+Right', '', ''])
+    // the original keys again: nothing is kept
+    expect(rebind({ 'Ctrl+L': 'Ctrl+D' }, 'Ctrl+L', 'Ctrl+L').own).toEqual({})
+    // Esc and paste stay what they are
+    expect(rebind({}, 'Ctrl+L', 'Ctrl+V')).toMatchObject({ own: {}, lost: { keys: 'Ctrl+V' } })
+  })
+  it('take keys that aren’t needed to get around', () => {
+    expect(['Ctrl+D', 'F5', 'Shift+F5', 'P', 'Alt+Left', 'Ctrl+Shift+Up'].filter(bindable)).toHaveLength(6)
+    expect(['Ctrl+Control', 'Shift+Shift', 'Esc', 'Enter', 'Up', 'Tab', 'Shift+Tab', 'Delete'].filter(bindable)).toEqual([])
   })
   it('read naturally on each OS', () => {
     expect(display('Ctrl+Shift+L')).toBe('Ctrl+Shift+L')

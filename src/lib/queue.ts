@@ -27,21 +27,6 @@ export function nextIndex(len: number, index: number, repeat: Repeat, manual: bo
   return repeat === 'off' ? -1 : 0
 }
 
-export function move<T>(items: T[], from: number, to: number): T[] {
-  const out = items.slice()
-  const [x] = out.splice(from, 1)
-  out.splice(to, 0, x)
-  return out
-}
-
-/** Keeps `current` pointing at the same item after moving `from` → `to`. */
-export function indexAfterMove(current: number, from: number, to: number): number {
-  if (from === current) return to
-  if (from < current && to >= current) return current - 1
-  if (from > current && to <= current) return current + 1
-  return current
-}
-
 type Pickable = { id: number; kind: string; artist: string; albumArtist: string; genre: string; album: string; loved: boolean; rating: number; lastPlayed: number | null }
 
 /**

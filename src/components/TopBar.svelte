@@ -4,6 +4,7 @@
   import { nav, ui } from '../lib/nav.svelte'
   import { isYouTubeLink } from '../lib/videolink'
   import { openLink } from '../lib/youtube.svelte'
+  import { shown } from '../lib/keys.svelte'
 
   // caps: leave room for the caption buttons when nothing is docked to the right
   let { caps = true }: { caps?: boolean } = $props()
@@ -43,7 +44,7 @@
       oninput={() => nav.route.name !== 'search' && nav.go({ name: 'search' })}
       onkeydown={key}
     />
-    <kbd>Ctrl F</kbd>
+    <kbd>{shown('Ctrl+F')}</kbd>
   </label>
 </header>
 

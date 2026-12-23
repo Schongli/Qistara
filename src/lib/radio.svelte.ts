@@ -19,8 +19,8 @@ const save = () => radio.loaded && kvSet('radio', $state.snapshot(radio.stations
 export const isUrl = (s: string) => /^(https?|rtsps?|rtmps?|mms|srt|udp|rtp):\/\/\S+$/i.test(s.trim())
 
 let ids = -1_000_000
-/** A track that isn't in the library: a stream, a YouTube video, a song on your server. The negative id
- *  keeps it out of play counts, playlists and the restored queue. */
+/** A track that isn't in the library: a stream, a YouTube video, a song on your server. Its negative id is new every
+ *  run: what is kept of it (YouTube's songs only) goes by its path. */
 export function remoteTrack(t: Partial<Track> & { path: string; title: string }): Track {
   return {
     id: ids--, kind: 'audio', artist: '', albumArtist: '', album: '', genre: '', composer: '', year: null, track: null,
