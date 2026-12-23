@@ -1138,7 +1138,7 @@ mod tests {
     #[test]
     fn levels_a_song_with_your_files() {
         let e = Engine::default();
-        let mut song = |loud: Value| {
+        let song = |loud: Value| {
             let mut r = reply(json!([]));
             r["playerConfig"]["audioConfig"]["loudnessDb"] = loud;
             e.keep("dQw4w9WgXcQ", Part::Sound, Stream { about: Arc::new(about(&r)), ..fake("", None) });

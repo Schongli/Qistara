@@ -9,6 +9,7 @@
   import { openMenu, ytmMenu } from '../lib/menu.svelte'
   import { morePage, openItem, page, playItem, playPage, songTrack, startRadio, type Page } from '../lib/ytmusic.svelte'
   import { seen } from '../lib/touch'
+  import { follows, toggleFollow } from '../lib/follow.svelte'
 
   let { kind, id }: { kind: 'album' | 'artist' | 'playlist'; id: string } = $props()
   let p = $state.raw<Page | null>(null)
@@ -53,6 +54,10 @@
         <button class="btn primary press" disabled={!tracks.length} onclick={() => play()}><Icon name="Play" size={15} weight="fill" />Play</button>
         <button class="btn press" disabled={!tracks.length} onclick={() => play(true)}><Icon name="Shuffle" size={15} />Shuffle</button>
         {#if tracks.length}<button class="btn press" onclick={() => startRadio(tracks[0])}><Icon name="Radio" size={15} />Radio</button>{/if}
+        {#if kind === 'artist'}
+          {@const on = follows(id)}
+          <button class="btn press" aria-pressed={on} title={on ? 'Stop following' : 'See new albums and singles on Home'} onclick={() => p && toggleFollow(id, p)}><Icon name={on ? 'Check' : 'Plus'} size={14} weight="bold" />{on ? 'Following' : 'Follow'}</button>
+        {/if}
         <button class="btn press" aria-label="More" title="More" onclick={(e) => p && openMenu(e, ytmMenu({ kind, id, title: p.title, subtitle: p.subtitle, artists: p.artists, album: null, duration: null, thumb: p.thumb }, openItem))}><Icon name="DotsThree" size={18} weight="bold" /></button>
       </div>
     </div>

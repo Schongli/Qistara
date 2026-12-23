@@ -8,7 +8,6 @@
 
   let name = $state('')
   let port = $state('')
-  let code = $state('')
   let text = $state('')
   let list = $state<HTMLDivElement>()
   let copied = $state(-1)
@@ -45,8 +44,8 @@
 
     <div class="card">
       <b>Join</b>
-      <label class="field"><span>Invite</span><input bind:value={code} placeholder="qistara://session/…" spellcheck="false" /></label>
-      <button class="go press" disabled={session.busy || !code.trim()} onclick={() => join(code, name.trim())}><Icon name="Play" size={14} weight="fill" />Join</button>
+      <label class="field"><span>Invite</span><input bind:value={session.invited} placeholder="qistara://session/…" spellcheck="false" /></label>
+      <button class="go press" disabled={session.busy || !session.invited.trim()} onclick={() => join(session.invited, name.trim())}><Icon name="Play" size={14} weight="fill" />Join</button>
     </div>
     {#if session.error}<p class="err">{session.error}</p>{/if}
   {:else}

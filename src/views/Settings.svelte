@@ -1,7 +1,9 @@
 <script lang="ts">
   import { KEY_STORE, SHOWS_VIDEO, SYSTEM } from '../lib/os'
   import { tick } from 'svelte'
-  import { open } from '@tauri-apps/plugin-dialog'
+  import { ask, open, save } from '@tauri-apps/plugin-dialog'
+  import { dateKey } from '../lib/recap'
+  import { TRAY } from '../lib/desktop.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
   import Icon from '../components/Icon.svelte'
@@ -146,6 +148,25 @@
     }
   }
 
+  // ---- backup (backup.rs) ----
+  let backupNote = $state('')
+  const BACKUP = [{ name: 'Qistara backup', extensions: ['qistara'] }]
+  async function backUp() {
+    const path = await save({ title: 'Back up Qistara', defaultPath: `Qistara ${dateKey(new Date())}.qistara`, filters: BACKUP })
+    if (path) backupNote = await invoke('backup_save', { path }).then(() => `Saved to ${path}`, String)
+  }
+  async function restore() {
+    const path = await open({ multiple: false, title: 'Restore a backup', filters: BACKUP })
+    if (typeof path !== 'string') return
+    try {
+      const [lists, songs] = await invoke<[number, number]>('backup_check', { path })
+      const text = `This replaces your playlists, history and settings with the backup’s: ${plural(lists, 'playlist')} and ${plural(songs, 'file')}. Qistara then restarts. What you have now is kept beside it, as library.db.before-restore.`
+      if (await ask(text, { title: 'Restore this backup?', kind: 'warning', okLabel: 'Restore' })) await invoke('backup_restore', { path })
+    } catch (e) {
+      backupNote = String(e)
+    }
+  }
+
   // ---- updates (update.svelte.ts) ----
   let version = $state('')
   getVersion().then((v) => (version = v), () => {})
@@ -279,6 +300,25 @@
         <div class="line"><span class="txt"><span>Library artwork</span><span class="hint">Rebuilt from your files when needed{usage ? ` · ${mb(usage.libraryArt)}` : ''}</span></span></div>
         <div class="line"><span class="txt"><span>Tools, dictionary and language packs</span><span class="hint">yt-dlp, ffmpeg, Deno; the Japanese dictionary; translation packs{usage ? ` · ${mb(usage.tools + usage.dictionary + usage.languagePacks)}` : ''}</span></span></div>
       </div>
+    </section>
+
+    {#if TRAY}
+      <section>
+        <h2 class="t-h2">Closing the window</h2>
+        <div class="group">
+          <Toggle bind:checked={settings.closeToTray} label="Keep playing in the {OS === 'macos' ? 'menu bar' : 'tray'}" hint="The music goes on after you close the window. Quit from the icon’s menu." />
+        </div>
+      </section>
+    {/if}
+
+    <section>
+      <h2 class="t-h2">Backup</h2>
+      <p class="t-sub">One file with your playlists, favourites, ratings, play history, saved YouTube songs and settings. It has no music and no sign-ins in it.</p>
+      <div class="actions">
+        <button class="btn press" onclick={backUp}>Back Up…</button>
+        <button class="btn press" onclick={restore}>Restore…</button>
+      </div>
+      {#if backupNote}<p class="t-sub note" role="status">{backupNote}</p>{/if}
     </section>
 
     <section>

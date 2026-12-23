@@ -1,6 +1,9 @@
 mod account;
 mod apple;
+mod backup;
 mod db;
+#[cfg(desktop)]
+mod desktop;
 mod discord;
 mod japanese;
 mod keys;
@@ -723,8 +726,17 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 pub fn run() {
   let builder = tauri::Builder::default();
   // playback: libmpv on desktop; phones don't have it yet (mpv.rs answers for it). Updates: desktop too (update.rs)
+  // (a development build runs beside the installed one)
+  #[cfg(all(desktop, not(debug_assertions)))]
+  let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+    desktop::open(app, args.into_iter().skip(1), Path::new(&cwd));
+    desktop::show(app);
+  }));
   #[cfg(desktop)]
-  let builder = builder.plugin(tauri_plugin_libmpv::init()).plugin(tauri_plugin_updater::Builder::new().build());
+  let builder = builder
+    .plugin(desktop::Player(tauri_plugin_libmpv::init()))
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .manage(desktop::Desktop::default());
   builder
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_http::init())
@@ -765,6 +777,11 @@ pub fn run() {
           app.asset_protocol_scope().allow_directory(real, true)?;
         }
       }
+      match backup::apply(&dir) {
+        Ok(true) => log::info!("restored the library from a backup"),
+        Ok(false) => {}
+        Err(e) => log::error!("couldn't put the backup in place: {e}"),
+      }
       app.manage(Lib {
         db: Mutex::new(db::open(&dir.join("library.db"))?),
         art: scan::Art::new(art),
@@ -774,6 +791,8 @@ pub fn run() {
         again: AtomicBool::new(false),
         watcher: Mutex::new(None),
       });
+      #[cfg(desktop)]
+      desktop::open(app.handle(), std::env::args().skip(1), &std::env::current_dir().unwrap_or_default());
       ytdlp::sweep_cookies(app.handle());
       ytdlp::maintain(app.handle());
       watch(app.handle());
@@ -783,9 +802,9 @@ pub fn run() {
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
-      library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
+      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
       playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
-      tag_write, fetch_cover, stage_image, read_text, write_playlist, kv_get, kv_set,
+      tag_write, fetch_cover, stage_image, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,
       listenbrainz::listenbrainz_status, listenbrainz::listenbrainz_connect, listenbrainz::listenbrainz_logout, listenbrainz::listenbrainz_now, listenbrainz::listenbrainz_listen, media_keys::media_track, media_keys::media_state,
       spotify::spotify_status, spotify::spotify_set_client, spotify::spotify_begin, spotify::spotify_logout, spotify::spotify_playlists,
@@ -809,6 +828,17 @@ pub fn run() {
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
     .run(|app, event| {
+      // macOS hands files and invites over this way, and a click on the Dock icon brings a hidden window back
+      #[cfg(target_os = "macos")]
+      match &event {
+        tauri::RunEvent::Opened { urls } => {
+          let args = urls.iter().map(|u| u.to_file_path().map_or_else(|_| u.to_string(), |p| p.to_string_lossy().into_owned()));
+          desktop::open(app, args, Path::new("/"));
+          desktop::show(app);
+        }
+        tauri::RunEvent::Reopen { .. } => desktop::show(app),
+        _ => {}
+      }
       // no sign-in copy outlives the app (ytdlp.rs)
       if let tauri::RunEvent::Exit = event {
         ytdlp::sweep_cookies(app);

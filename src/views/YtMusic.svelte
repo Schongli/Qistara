@@ -8,12 +8,13 @@
   import RemoteGrid from '../components/RemoteGrid.svelte'
   import YtmSearch from '../components/YtmSearch.svelte'
   import { nav } from '../lib/nav.svelte'
-  import { loadHome, loadLibrary, moreHome, openItem, playItem, search, songTrack, view, ytm, type Filter, type Item, type Shelf } from '../lib/ytmusic.svelte'
+  import { loadHome, loadLibrary, moreHome, openItem, playItem, search, songCard, songTrack, view, ytm, type Filter, type Shelf } from '../lib/ytmusic.svelte'
   import { account } from '../lib/account.svelte'
   import { warmUp } from '../lib/player.svelte'
   import { queue, type Kept } from '../lib/queue.svelte'
-  import { revive, videoId } from '../lib/youtube.svelte'
+  import { revive } from '../lib/youtube.svelte'
   import { forgetHeard, saved } from '../lib/ytsaved.svelte'
+  import { followed, newReleases } from '../lib/follow.svelte'
   import { seen } from '../lib/touch'
   import type { Track } from '../lib/library.svelte'
 
@@ -51,8 +52,10 @@
 
   const tracks = (k: Kept[]) => k.map(revive).filter((t): t is Track => !!t)
   const mine = $derived(tab === 'saved' && !view.found ? tracks(saved.songs) : [])
-  const card = (t: Track): Item => ({ kind: 'song', id: videoId(t)!, title: t.title, subtitle: t.artist, artists: [{ name: t.artist, id: null }], album: { name: t.album, id: null }, duration: t.duration, thumb: t.art })
-  const again = $derived(tab === 'home' && !view.found ? tracks(saved.heard).slice(0, 20).map(card) : [])
+  const again = $derived(tab === 'home' && !view.found ? tracks(saved.heard).slice(0, 20).map(songCard) : [])
+
+  const news = $derived(tab === 'home' && !view.found ? newReleases() : [])
+  const artists = $derived(tab === 'saved' && !view.found ? followed() : [])
 
   const shelves = $derived(view.found ?? (tab === 'library' ? ytm.library : tab === 'home' ? ytm.home : null) ?? [])
   const songs = (s: Shelf) => s.items.every((i) => i.kind === 'song')
@@ -79,6 +82,12 @@
   {/each}
 </div>
 
+{#if news.length}
+  <section>
+    <h2 class="t-h2">New releases</h2>
+    <RemoteGrid items={news} row onopen={openItem} onplay={(i) => playItem(i)} />
+  </section>
+{/if}
 {#if again.length}
   <section>
     <div class="row"><h2 class="t-h2">Listen again</h2><button class="link" onclick={forgetHeard}>Clear</button></div>
@@ -86,6 +95,12 @@
   </section>
 {/if}
 {#if tab === 'saved' && !view.found}
+  {#if artists.length}
+    <section>
+      <h2 class="t-h2">Artists you follow</h2>
+      <RemoteGrid items={artists} row onopen={openItem} onplay={(i) => playItem(i)} />
+    </section>
+  {/if}
   {#if mine.length}
     <div class="acts">
       <button class="btn primary press" onclick={() => queue.play(mine)}><Icon name="Play" size={14} weight="fill" />Play</button>
@@ -93,7 +108,7 @@
     </div>
     <section><TrackTable tracks={mine} /></section>
   {:else}
-    <p class="t-sub">Songs you save stay here, without an account. Press the heart beside a YouTube song, or {shown('Ctrl+L') || 'the one in the player'} while it plays.</p>
+    <p class="t-sub">Songs you save and artists you follow stay here, without an account. Press the heart beside a YouTube song, or {shown('Ctrl+L') || 'the one in the player'} while it plays.</p>
   {/if}
 {/if}
 

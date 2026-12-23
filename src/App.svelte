@@ -67,9 +67,10 @@
   import './lib/touch'
   import './lib/session.svelte'
   import './lib/update.svelte'
+  import { takeOpened } from './lib/desktop.svelte'
   import { capture, restore } from './lib/scrollmemo'
 
-  startMpv().then(() => lib.load()).then(() => queue.restore(lib.byId))
+  startMpv().then(() => lib.load()).then(() => queue.restore(lib.byId)).then(takeOpened)
   /** "Not Now" on the card that says how to get playback working (PlaybackSetup) */
   let setupClosed = $state(false)
 

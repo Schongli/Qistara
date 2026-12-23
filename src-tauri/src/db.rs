@@ -84,6 +84,9 @@ ALTER TABLE playlists ADD COLUMN pos INTEGER NOT NULL DEFAULT 0;
 UPDATE playlists SET pos = (SELECT COUNT(*) FROM playlists p WHERE (p.created_at, p.id) < (playlists.created_at, playlists.id));
 "#];
 
+/// The schema this version writes (PRAGMA user_version).
+pub const VERSION: i64 = MIGRATIONS.len() as i64;
+
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     open_at(path, MIGRATIONS.len())
 }

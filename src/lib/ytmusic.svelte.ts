@@ -29,13 +29,18 @@ export interface Suggestions { searches: string[]; items: Item[] }
 export type Filter = '' | 'songs' | 'albums' | 'artists' | 'playlists'
 
 /** YT Music answers in Indonesian for Indonesian systems, in English otherwise. */
-const hl = () => (navigator.language.toLowerCase().startsWith('id') ? 'id' : 'en')
+export const hl = () => (navigator.language.toLowerCase().startsWith('id') ? 'id' : 'en')
 
 export const artistNames = (i: { artists: Ref[] }) => i.artists.map((a) => a.name).join(', ')
 
 /** A song as a track the queue can play; the same video is always the same track. */
 export const songTrack = (i: Item): Track =>
   videoTrack(i.id, { title: i.title, artist: artistNames(i), album: i.album?.name ?? 'YT Music', duration: i.duration ?? 0, ...(i.thumb && { art: i.thumb }) })
+
+/** The other way round: a YouTube song as a card. */
+export const songCard = (t: Track): Item => ({
+  kind: 'song', id: videoId(t)!, title: t.title, subtitle: t.artist, artists: [{ name: t.artist, id: null }], album: { name: t.album, id: null }, duration: t.duration, thumb: t.art,
+})
 
 export const ytm = $state({
   home: null as Shelf[] | null, more: null as string | null, loading: false, error: '',

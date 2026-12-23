@@ -19,6 +19,8 @@ export interface Msg { from: string; text: string; at: number; me?: boolean }
 export const session = $state({
   role: '' as '' | 'host' | 'guest',
   invites: [] as string[],
+  // an invite Qistara was opened with, waiting in the Join field
+  invited: '',
   host: '',
   guests: [] as { id: number; name: string }[],
   chat: [] as Msg[],

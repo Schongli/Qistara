@@ -90,8 +90,9 @@ fn show(media: &Media, t: &NowPlaying, cover: Option<&Path>) {
 /// once, then the overlay is updated if that song is still the one playing.
 #[cfg(desktop)]
 #[tauri::command]
-pub async fn media_track(media: State<'_, Media>, lib: State<'_, crate::Lib>, track: NowPlaying) -> Result<(), String> {
+pub async fn media_track(app: tauri::AppHandle, media: State<'_, Media>, lib: State<'_, crate::Lib>, track: NowPlaying) -> Result<(), String> {
     use std::sync::atomic::Ordering::SeqCst;
+    crate::desktop::playing(&app, &track.title, &track.artist);
     let me = SHOWN.fetch_add(1, SeqCst) + 1;
     let local = (!track.path.contains("://")).then(|| lib.art.large(Path::new(&track.path))).flatten();
     show(&media, &track, local.as_deref());

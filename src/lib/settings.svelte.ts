@@ -35,6 +35,8 @@ const defaults = {
   // new downloads join the library
   downloadFolder: '', downloadKind: 'audio' as 'audio' | 'video', downloadVideo: '1080' as VideoQ, downloadAudio: 'original' as AudioQ,
   downloadToLibrary: true,
+  // Settings › General: closing the window leaves Qistara playing in the tray (desktop.svelte.ts)
+  closeToTray: false,
   // Settings › General › Updates: look for a new version once a day (update.svelte.ts)
   autoUpdate: true,
   // lyrics translation (translate.svelte.ts): Google, this PC (mt.svelte.ts), or Google then this PC when it's busy;
