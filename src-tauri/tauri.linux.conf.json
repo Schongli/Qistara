@@ -28,6 +28,7 @@
           "libmpv2"
         ],
         "section": "sound",
+        "desktopTemplate": "qistara.desktop",
         "files": {
           "/usr/lib/qistara/libmpv-wrapper.so": "lib/libmpv-wrapper.so"
         }

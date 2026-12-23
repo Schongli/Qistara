@@ -128,6 +128,7 @@ Phases and status: `ROADMAP.md`.
 - Closing the window: the libmpv plugin ends mpv on every CloseRequested, so `desktop.rs` `Player` wraps it; the tray
   (Windows, macOS) hides the window instead. Files and `qistara://` invites from outside arrive through `opened`
   (`desktop.svelte.ts`); an invite is only filled in, never joined by itself. Single instance is off in dev builds.
+  The `tray-icon` feature comes from the `src-tauri/tray` crate, never `tauri` in Cargo.toml: that breaks the Linux packages.
 - Backup (`backup.rs`): `VACUUM INTO`; a restore is checked (no triggers or views, a version we know) and swapped in by
   `apply` before the database opens.
 - Database changes are a new entry at the end of `MIGRATIONS` (db.rs); never edit an earlier one. A command that reads

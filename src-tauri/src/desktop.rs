@@ -20,7 +20,9 @@ fn wanted(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<String> {
     if a.starts_with("qistara://session/") {
       return Some(a);
     }
-    let file = cwd.join(&a);
+    // Linux file managers hand files over as file:// addresses
+    let path = a.strip_prefix("file://").and_then(|_| Url::parse(&a).ok()?.to_file_path().ok());
+    let file = path.unwrap_or_else(|| cwd.join(&a));
     (!a.starts_with('-') && file.is_file()).then(|| file.to_string_lossy().into_owned())
   };
   args.into_iter().filter_map(one).take(1000).collect()
@@ -176,7 +178,9 @@ mod tests {
     std::fs::write(d.path().join("song one.flac"), b"").unwrap();
     let file = d.path().join("song one.flac").to_string_lossy().into_owned();
     let invite = "qistara://session/192.168.1.5:47800#key";
-    let args = ["song one.flac", &file, "gone.mp3", "--flag", "-x", invite, "qistara://settings", "https://example.com/a.mp3", ""];
+    let address = Url::from_file_path(&file).unwrap().to_string();
+    let args = ["song one.flac", &address, "gone.mp3", "--flag", "-x", invite, "qistara://settings", "https://example.com/a.mp3", ""];
+    assert!(address.contains("song%20one.flac"));
     assert_eq!(wanted(args.map(String::from), d.path()), [file.clone(), file, invite.to_string()]);
   }
 }
