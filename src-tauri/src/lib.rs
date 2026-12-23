@@ -437,6 +437,28 @@ fn stage_image(lib: State<Lib>, path: String) -> Res<String> {
   stage(&lib, &bytes)
 }
 
+/// Appearance › Background: a picture of yours behind the app, copied small enough for the page into the art cache (the
+/// only place the page may load pictures from). Its name there; the one before it is deleted.
+#[tauri::command(async)]
+fn backdrop_set(lib: State<Lib>, path: String) -> Res<String> {
+  let bytes = std::fs::read(&path).map_err(err)?;
+  let img = image::load_from_memory(&bytes).map_err(|_| "Choose a JPEG, PNG or WebP picture.")?;
+  let img = if img.width() > 2560 || img.height() > 1600 { img.thumbnail(2560, 1600) } else { img };
+  let mut h = std::hash::DefaultHasher::new();
+  std::hash::Hash::hash(&bytes, &mut h);
+  let name = format!("backdrop-{:016x}.jpg", std::hash::Hasher::finish(&h));
+  let mut out = Vec::new();
+  image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 88).encode_image(&img.to_rgb8()).map_err(err)?;
+  std::fs::write(lib.art.dir.join(&name), out).map_err(err)?;
+  for e in std::fs::read_dir(&lib.art.dir).into_iter().flatten().flatten() {
+    let n = e.file_name();
+    if n.to_string_lossy().starts_with("backdrop-") && n != name.as_str() {
+      let _ = std::fs::remove_file(e.path());
+    }
+  }
+  Ok(name)
+}
+
 /// Downloads release artwork from the Cover Art Archive into the cache, for embedding.
 #[tauri::command]
 async fn fetch_cover(lib: State<'_, Lib>, url: String) -> Res<String> {
@@ -804,7 +826,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
       playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
-      tag_write, fetch_cover, stage_image, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
+      tag_write, fetch_cover, stage_image, backdrop_set, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,
       listenbrainz::listenbrainz_status, listenbrainz::listenbrainz_connect, listenbrainz::listenbrainz_logout, listenbrainz::listenbrainz_now, listenbrainz::listenbrainz_listen, media_keys::media_track, media_keys::media_state,
       spotify::spotify_status, spotify::spotify_set_client, spotify::spotify_begin, spotify::spotify_logout, spotify::spotify_playlists,

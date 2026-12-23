@@ -1,4 +1,4 @@
-// Settings › General › Backup: the library database as one file. It holds your playlists, ratings, favourites, play
+// Settings › General › Backup: the library database as one file. It holds your playlists, ratings, favorites, play
 // history, settings and saved YouTube songs; no music, and no sign-ins (those are in the OS secret store). A restore is
 // checked and set down beside the database, and takes its place at the next start (`apply`), before anything opens it.
 use crate::db;

@@ -22,6 +22,9 @@ const defaults = {
   corners: 'rounded' as 'square' | 'subtle' | 'rounded' | 'round', blurUi: true,
   iconPack: 'phosphor' as 'phosphor' | 'lucide' | 'iconoir' | 'remix' | 'solar',
   density: 'comfortable' as 'comfortable' | 'compact', solidChrome: false, font: 'inter' as 'inter' | 'system',
+  // playerBar 'card': set apart from the window's edges. backdrop: the playing cover, or a picture of yours (its name in
+  // the art cache), behind the app; backdropDim: how much of the theme lies over it
+  playerBar: 'bar' as 'bar' | 'card', backdrop: '' as '' | 'cover' | 'picture', backdropArt: '', backdropDim: 0.8,
   hiddenNav: [] as string[],
   // your own keys for shortcuts (shortcuts.ts): its keys there → yours, '' = none
   keys: {} as Record<string, string>,

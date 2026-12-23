@@ -13,6 +13,7 @@
   import { settings } from '../lib/settings.svelte'
   import { nav, ui } from '../lib/nav.svelte'
   import Toggle from '../components/Toggle.svelte'
+  import Slider from '../components/Slider.svelte'
   import LyricsSources from '../components/LyricsSources.svelte'
   import Providers from './Providers.svelte'
   import { NAV } from '../components/Sidebar.svelte'
@@ -92,6 +93,21 @@
   })
   const preset = $derived(presetOf(settings.theme))
   const accent = $derived(settings.accent || preset?.accent || ACCENTS[0][1])
+  let backdropError = $state('')
+  async function pickBackdrop(to: string) {
+    backdropError = ''
+    if (to === 'new' || (to === 'picture' && !settings.backdropArt)) {
+      const path = await open({ multiple: false, title: 'Choose a background', filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] })
+      if (typeof path === 'string') {
+        try {
+          settings.backdropArt = await invoke<string>('backdrop_set', { path })
+          settings.backdrop = 'picture'
+        } catch (e) {
+          backdropError = String(e)
+        }
+      }
+    } else settings.backdrop = to as typeof settings.backdrop
+  }
   // live while the picker is dragged; saved (and made readable) when it closes
   const preview = (hex: string) => document.documentElement.style.setProperty('--accent', hex)
   const toggleNav = (id: string) =>
@@ -313,7 +329,7 @@
 
     <section>
       <h2 class="t-h2">Backup</h2>
-      <p class="t-sub">One file with your playlists, favourites, ratings, play history, saved YouTube songs and settings. It has no music and no sign-ins in it.</p>
+      <p class="t-sub">One file with your playlists, favorites, ratings, play history, saved YouTube songs and settings. It has no music and no sign-ins in it.</p>
       <div class="actions">
         <button class="btn press" onclick={backUp}>Back Up…</button>
         <button class="btn press" onclick={restore}>Restore…</button>
@@ -447,7 +463,26 @@
       <div class="group">
         {#if OS === 'windows'}<Toggle bind:checked={() => !settings.solidChrome, (v) => (settings.solidChrome = !v)} label="Blur window" hint="Lets the Windows Mica material show through the sidebar and bars." />{/if}
         <Toggle bind:checked={settings.blurUi} label="Blur UI" hint="Frosted bars, menus and popovers. Off makes them solid." />
+        <Toggle bind:checked={() => settings.playerBar === 'card', (v) => (settings.playerBar = v ? 'card' : 'bar')} label="Floating player bar" hint="Sets the player apart from the window’s edges, as a rounded card." />
       </div>
+    </section>
+
+    <section>
+      <h2 class="t-h2">Background</h2>
+      <div class="group">
+        <label class="line"><span>Behind the app</span>
+          <select value={settings.backdrop} onchange={async (e) => { const el = e.currentTarget; await pickBackdrop(el.value); el.value = settings.backdrop }}>
+            <option value="">The theme only</option>
+            <option value="cover">The playing cover, blurred</option>
+            <option value="picture">{settings.backdropArt ? 'Your picture' : 'A picture of yours…'}</option>
+          </select>
+        </label>
+        {#if settings.backdrop === 'picture'}<div class="line"><span>Picture</span><button class="btn press" onclick={() => pickBackdrop('new')}>Change…</button></div>{/if}
+        {#if settings.backdrop}
+          <div class="line"><span>Visible</span><span class="dim"><Slider label="How visible the background is" value={(1 - settings.backdropDim) * 100} max={50} live onchange={(v) => (settings.backdropDim = 1 - v / 100)} /></span></div>
+        {/if}
+      </div>
+      {#if backdropError}<p class="err">{backdropError}</p>{/if}
     </section>
 
     <section>
@@ -707,6 +742,7 @@
   h3.sub { margin: 16px 0 8px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
   p.line { margin: 0; }
   .notes { max-height: 180px; overflow: auto; padding: 10px 14px; border-bottom: 1px solid var(--sep); font-size: 12.5px; line-height: 1.5; color: var(--text-2); white-space: pre-wrap; }
+  .dim { width: 160px; }
   .actions { display: flex; gap: 10px; margin-top: 12px; }
   .btn:disabled { opacity: 0.6; }
   select { max-width: 60%; padding: 4px 8px; border-radius: var(--r-sm); border: 1px solid var(--sep); background: var(--bg-2); color: var(--text); }

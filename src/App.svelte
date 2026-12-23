@@ -51,6 +51,7 @@
   import { KEYS, showingVideo } from './lib/keys.svelte'
   import { settings } from './lib/settings.svelte'
   import QuickSearch from './components/QuickSearch.svelte'
+  import Backdrop from './components/Backdrop.svelte'
   import ShortcutsSheet from './components/ShortcutsSheet.svelte'
   import MusicVideoSheet from './components/MusicVideoSheet.svelte'
   import PlaybackSetup from './components/PlaybackSetup.svelte'
@@ -114,7 +115,8 @@
 <svelte:window onkeydown={keys} onpaste={pasteLink} onmouseup={(e) => e.button === 3 && nav.back()} />
 
 {#if ui.mini}<MiniPlayer />{/if}
-<div class="app" class:video class:hidden={ui.mini}>
+<div class="app" class:video class:hidden={ui.mini} class:card={settings.playerBar === 'card'} class:walled={!!settings.backdrop}>
+  {#if settings.backdrop}<Backdrop />{/if}
   <div class="row">
   <Sidebar />
   <main class="main">
@@ -225,6 +227,13 @@
   .app { position: relative; height: 100vh; display: flex; flex-direction: column; }
   .row { flex: 1; min-height: 0; display: flex; }
   .app.hidden { display: none; }
+  /* a picture behind the app (Backdrop.svelte, which lays the theme's colour over it) */
+  .app.walled { isolation: isolate; --sidebar: color-mix(in srgb, var(--bg-2) 35%, transparent); }
+  .app.walled .main { background: none; }
+  @media (min-width: 601px) {
+    .app.card { background: var(--sidebar); }
+    .app.card :global(.player) { margin: 10px; border: 1px solid var(--sep); border-radius: var(--r-xl); }
+  }
   .toast {
     position: fixed; z-index: 90; left: 50%; bottom: calc(var(--player-h) + 16px); transform: translateX(-50%); max-width: 70vw;
     padding: 9px 16px; border-radius: var(--r-lg); background: var(--bar); backdrop-filter: var(--blur);
