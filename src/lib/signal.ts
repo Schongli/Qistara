@@ -18,7 +18,7 @@ export function outputLabel(ao: string | null, exclusive: boolean, device = ''):
   if (ao === 'wasapi') return `WASAPI ${exclusive ? 'exclusive' : 'shared'}`
   if (ao === 'coreaudio_exclusive') return 'CoreAudio hog mode'
   if (ao === 'coreaudio') return 'CoreAudio shared'
-  if (ao === 'alsa') return `ALSA ${/^alsa\/(hw|iec958|hdmi):/.test(device) ? 'direct to hardware' : 'through the system mixer'}`
+  if (ao === 'alsa') return `ALSA ${/^alsa\/(hw|iec958|hdmi):/.test(device) ? tx('direct to hardware') : tx('through the system mixer')}`
   return ao ?? ''
 }
 

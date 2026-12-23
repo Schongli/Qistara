@@ -31,7 +31,7 @@ type Cached = { source: string; dict: Record<string, string> }
 // Google's free endpoint turns bursts away (HTTP 429): one request at a time, at least a second apart. When it says
 // it's busy, wait a little (2 s, then 4 s) and try again; after that leave it alone for as long as it asked.
 const GAP = 1000
-const BUSY = 'Google Translate is busy right now. Qistara tries again by itself in a moment.'
+const BUSY = () => tx('Google Translate is busy right now. Qistara tries again by itself in a moment.')
 let last = 0
 let chain: Promise<unknown> = Promise.resolve()
 let coolUntil = 0
@@ -46,7 +46,7 @@ export const googleRest = () => Math.max(0, coolUntil - Date.now())
 export function gtx(text: string, from: string, to: string, dictionary: boolean): Promise<unknown> {
   const run = async () => {
     for (let attempt = 0; ; attempt++) {
-      if (googleRest()) throw new Error(BUSY)
+      if (googleRest()) throw new Error(BUSY())
       await sleep(Math.max(0, last + GAP - Date.now()))
       last = Date.now()
       try {
@@ -56,7 +56,7 @@ export function gtx(text: string, from: string, to: string, dictionary: boolean)
         if (wait === null) throw e
         if (attempt === 2) {
           coolUntil = Date.now() + wait * 1000
-          throw new Error(BUSY)
+          throw new Error(BUSY())
         }
         await sleep(2 ** (attempt + 1) * 1000)
       }
@@ -86,14 +86,14 @@ async function translate(texts: string[], tl: string): Promise<Cached> {
   return c
 }
 
-const NO_LANGUAGE = "Qistara couldn't tell which language these lyrics are in. Choose it in Settings › Lyrics › Translation."
+const NO_LANGUAGE = () => tx("Qistara couldn't tell which language these lyrics are in. Choose it in Settings › Lyrics › Translation.")
 
 /** The source language for translating on this PC: the one chosen in Settings, else what the lyrics look like. */
 const localSource = (texts: string[]) => settings.translateFrom || detect(texts)
 
 async function local(texts: string[], tl: string): Promise<Cached> {
   const from = localSource(texts)
-  if (!from) throw new Error(NO_LANGUAGE)
+  if (!from) throw new Error(NO_LANGUAGE())
   const out = await translateLocal(texts, from, mozCode(tl))
   return { source: from, dict: Object.fromEntries(texts.map((t, i) => [t, out[i]])) }
 }
@@ -142,7 +142,7 @@ async function run(data: Lyrics | null, on: boolean, tl: string) {
     if (e instanceof Error && e.message === MISSING) {
       // offer the packs instead of an error
       const from = localSource(texts)
-      if (!from) return void (mine === seq && (tr.error = NO_LANGUAGE))
+      if (!from) return void (mine === seq && (tr.error = NO_LANGUAGE()))
       try {
         const want = await needed(from, mozCode(tl))
         if (mine !== seq) return

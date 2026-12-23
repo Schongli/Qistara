@@ -7,7 +7,7 @@
   import { plural, time } from '../lib/format'
   import { SHOWS_VIDEO, SYSTEM } from '../lib/os'
 
-  let { videos = lib.videos, title = 'Videos' }: { videos?: Track[]; title?: string } = $props()
+  let { videos = lib.videos, title = tx('Videos') }: { videos?: Track[]; title?: string } = $props()
   const folder = (p: string) => p.split(/[\\/]/).slice(-2, -1)[0] ?? ''
 </script>
 

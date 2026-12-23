@@ -41,8 +41,8 @@
   {/if}
 {/snippet}
 
-{@render online('New releases', news)}
-{@render online('Lately on YouTube', lately)}
+{@render online(tx('New releases'), news)}
+{@render online(tx('Lately on YouTube'), lately)}
 {#each shelves as s (s.title)}
   <section>
     <div class="head">

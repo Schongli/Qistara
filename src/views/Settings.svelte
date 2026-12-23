@@ -193,7 +193,7 @@
   }
   const updateStatus = $derived(
     !update.ready ? tx('This build can’t update itself: new versions are on the Releases page.')
-    : update.installing ? (update.progress ? `Downloading… ${mb(update.progress[0])}${update.progress[1] ? tx(' of {0}', mb(update.progress[1])) : ''}` : tx('Starting the download…'))
+    : update.installing ? (update.progress ? tx('Downloading… {0}', mb(update.progress[0]) + (update.progress[1] ? tx(' of {0}', mb(update.progress[1])) : '')) : tx('Starting the download…'))
     : update.error ? update.error
     : update.found ? tx('Qistara {0} is available.', update.found.version)
     : update.checking ? tx('Checking…')

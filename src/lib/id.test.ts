@@ -21,6 +21,7 @@ function used(): Set<string> {
     for (const m of code.matchAll(/(?:const (?:TABS|FILTERS|PERIODS|DENSITY|CORNERS|GROUPS|LABEL|tabs|cols|all)\b[^\n]*=|\{#each \[\[)[^\n]*(?:\n {4,}\[[^\n]*)*/g)) literals(m[0]).filter((s) => /^\p{Lu}/u.test(s) && !/^#/.test(s)).forEach((k) => keys.add(k))
     if (/Sidebar\.svelte|playbackhelp|downloads\.svelte\.ts/.test(f)) for (const m of code.matchAll(new RegExp(`(?:label|group|title|text|hint): (${LITERAL})`, 'g'))) literals(m[1]).filter(Boolean).forEach((k) => keys.add(k))
   }
+  keys.add('Library Songs').add('My Tracks') // services.svelte.ts
   for (const s of SHORTCUTS) keys.add(s.label)
   for (const s of Object.values(SOURCES)) keys.add(s.label).add(s.hint)
   for (const f of Object.values(FIELDS)) keys.add(f.label)

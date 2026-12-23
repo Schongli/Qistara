@@ -132,7 +132,7 @@ export function folderMenu(folder: string): MenuItem[] {
 
 /** Deletes a playlist once you say so. */
 export async function removePlaylist(p: Playlist) {
-  if (!(await ask(tx('Delete “{0}”? Its songs stay in your library.', p.name), { title: tx('Delete Playlist'), kind: 'warning', okLabel: 'Delete' }))) return
+  if (!(await ask(tx('Delete “{0}”? Its songs stay in your library.', p.name), { title: tx('Delete Playlist'), kind: 'warning', okLabel: tx('Delete') }))) return
   await deletePlaylist(p.id)
   if (nav.route.name === 'playlist' && nav.route.id === p.id) nav.root({ name: 'albums' })
 }

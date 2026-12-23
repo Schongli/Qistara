@@ -1023,5 +1023,13 @@ const id: Record<string, string> = {
   'Downmixed {0}ch → {1}ch': 'Kanal digabung {0} → {1}',
   'Upmixed {0}ch → {1}ch': 'Kanal ditambah {0} → {1}',
   'Queue, {0}': 'Antrean, {0}',
+  'Lately on YouTube': 'Baru diputar di YouTube',
+  'Delete': 'Hapus',
+  'Library Songs': 'Lagu di Koleksi',
+  'My Tracks': 'Lagu Saya',
+  'Google Translate is busy right now. Qistara tries again by itself in a moment.': 'Google Translate sedang sibuk. Qistara mencoba lagi sendiri sebentar lagi.',
+  "Qistara couldn't tell which language these lyrics are in. Choose it in Settings › Lyrics › Translation.": 'Qistara tidak bisa menebak bahasa lirik ini. Pilih di Pengaturan › Lirik › Terjemahan.',
+  'direct to hardware': 'langsung ke perangkat keras',
+  'through the system mixer': 'lewat mixer sistem',
 }
 export default id
