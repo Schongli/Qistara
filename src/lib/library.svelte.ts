@@ -213,20 +213,13 @@ let extensions: Promise<{ audio: string[]; video: string[] }> | null = null
 export const mediaExtensions = () => (extensions ??= invoke('extensions'))
 
 let adHoc = -1
-/** A track for a file outside the library (opened or dropped); reuses the library entry when there is one. */
+/** A track for a file outside the library (opened, dropped, downloaded), or the library's own when it has it. Null when
+ *  it isn't there or isn't something mpv plays. */
 export async function fileTrack(path: string): Promise<Track | null> {
   const known = lib.tracks.find((t) => pathKey(t.path) === pathKey(path))
   if (known) return known
-  const ext = path.split('.').pop()?.toLowerCase() ?? ''
-  const { audio, video } = await mediaExtensions()
-  const kind = video.includes(ext) ? 'video' : audio.includes(ext) ? 'audio' : null
-  if (!kind) return null
-  const title = path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
-  return {
-    id: adHoc--, path, kind, title, artist: '', albumArtist: '', album: '', genre: '', composer: '', year: null,
-    track: null, disc: null, duration: 0, codec: ext.toUpperCase(), sampleRate: null, bitDepth: null, channels: null,
-    bitrate: null, lossless: false, art: null, rating: 0, loved: false, plays: 0, skips: 0, lastPlayed: null, addedAt: 0,
-  }
+  const t = await invoke<Track | null>('file_track', { path })
+  return t && { ...t, id: adHoc-- }
 }
 
 export const albumArtist = (t: Track) => t.albumArtist || t.artist || 'Unknown Artist'

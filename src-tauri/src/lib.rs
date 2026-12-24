@@ -123,6 +123,13 @@ fn extensions() -> Extensions {
   Extensions { audio: scan::AUDIO, video: scan::VIDEO }
 }
 
+/// A file outside the library (opened, dropped, just downloaded), described by its tags the way a scan would.
+#[tauri::command(async)]
+fn file_track(lib: State<Lib>, path: String) -> Option<db::Track> {
+  let p = Path::new(&path);
+  (scan::kind_of(p).is_some() && p.is_file()).then(|| scan::read(p, 0, 0, &lib.art))
+}
+
 /// Pictures\Qistara, created on first use (mpv won't create a missing screenshot folder).
 #[tauri::command]
 fn screenshot_dir(app: AppHandle) -> Res<String> {
@@ -824,7 +831,7 @@ pub fn run() {
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
-      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
+      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, #[cfg(desktop)] desktop::show_in_folder, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, file_track, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
       playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
       tag_write, fetch_cover, stage_image, backdrop_set, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,

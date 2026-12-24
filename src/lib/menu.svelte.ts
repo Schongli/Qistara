@@ -11,8 +11,9 @@ import { isSaved, toggleSaved } from './ytsaved.svelte'
 import type { Rules } from './smart'
 import { exportPlaylist } from './playlistio'
 import { linkFor } from './musicvideo.svelte'
+import { reveal } from './open'
 import { listenTrack, watchTrack } from './youtube.svelte'
-import { SHOWS_VIDEO } from './os'
+import { FILE_MANAGER, SHOWS_VIDEO } from './os'
 import { plural } from './format'
 
 const YT = 'ytdl://' // YouTube tracks (youtube.svelte.ts)
@@ -85,6 +86,7 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
     ...(one && t.id > 0 ? [{ label: t.loved ? tx('Unlove') : tx('Love'), action: () => love(t) }] : []),
     ...(editable.length ? [{ label: editable.length > 1 ? (album ? tx('Get Info for Album…') : tx('Get Info for {0}…', plural(editable.length, 'Song'))) : tx('Get Info…'), action: () => (ui.tagEditor = editable) }] : []),
     ...(local ? [{ label: tx("Qur'an: Choose Surah…"), action: () => (ui.quranPick = t) }] : []),
+    ...(one && !t.path.includes('://') ? [{ label: tx('Show in {0}', FILE_MANAGER), action: () => reveal(t.path) }] : []),
     'sep',
     ...(one && yt.length ? [
       { label: isSaved(t) ? tx('Remove from Saved Songs') : tx('Save'), action: () => toggleSaved(t) },
@@ -109,6 +111,7 @@ export function playlistMenu(p: Playlist): MenuItem[] {
     ...playItems(tracks),
     'sep',
     { label: tx('Open'), action: () => nav.root({ name: 'playlist', id: p.id }) },
+    { label: tx('Rename…'), action: () => { nav.root({ name: 'playlist', id: p.id }); ui.rename = p.id } },
     ...(p.rules ? [{ label: tx('Edit Rules…'), action: () => (ui.editor = { id: p.id, name: p.name, rules: JSON.parse(p.rules!) as Rules }) }] : []),
     { label: tx('Move to Folder…'), action: () => (ui.toFolder = p.id) },
     { label: tx('Export as M3U8…'), action: () => exportPlaylist(p.name, tracks), disabled: !tracks.length },

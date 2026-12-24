@@ -133,9 +133,9 @@
             aria-label={tx('Sleep timer{0}', sleepLabel() ? `: ${sleepLabel()}` : '')}
             title={tx('Sleep timer')}
             onclick={(e) => openMenu(e, [
-              { label: 'Off', action: () => setSleep(null), disabled: !sleep.until && !sleep.endOfSong },
-              { label: 'End of Current Song', action: () => setSleep('song') },
-              ...[15, 30, 45, 60, 90].map((m) => ({ label: `${m} Minutes`, action: () => setSleep(m) })),
+              { label: tx('Off'), action: () => setSleep(null), disabled: !sleep.until && !sleep.endOfSong },
+              { label: tx('End of Current Song'), action: () => setSleep('song') },
+              ...[15, 30, 45, 60, 90].map((m) => ({ label: tx('{0} Minutes', m), action: () => setSleep(m) })),
             ])}
           ><Icon name="Moon" size={17} weight={sleep.until || sleep.endOfSong ? 'fill' : 'regular'} />{#if sleepLabel()}<span class="sl">{sleepLabel()}</span>{/if}</button>
           <button class="icon-btn press" class:on={ui.lyrics} aria-label={tx('Lyrics')} onclick={() => { ui.lyrics = !ui.lyrics; ui.queue = false }}><Icon name="Quotes" size={18} weight="fill" /></button>

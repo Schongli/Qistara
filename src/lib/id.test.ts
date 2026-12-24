@@ -38,7 +38,7 @@ const SAME = new Set([
   '{0} Playlist', 'Instrumental', 'Volume', 'Info', 'Equalizer', 'Video', 'Online', 'Host', 'Port', 'Album',
   'YT Music', 'Server', 'Spotify', 'Apple Music', 'Tidal', 'Bit-perfect', 'Sound Check', 'Volume {0}%', 'Rating',
   'Format', 'Genre', 'MusicBrainz', 'File', 'Menu', 'Normal', ' · {0} fps', 'Bitrate', 'Audio', ' · bitstream',
-  '{0} album', 'AAC', 'file', '{0} Hz', 'Equalizer APO / AutoEQ', 'Band {0}, {1}', 'Band', 'Gain', 'Preamp',
+  '{0} album', 'AAC', '{0} Hz', 'Equalizer APO / AutoEQ', 'Band {0}, {1}', 'Band', 'Gain', 'Preamp',
   'Playlist', 'Navidrome / Subsonic', 'spotify.com/account/apps', 'Spotify Developer Dashboard', 'Create app',
   'Web API', 'Client ID', 'Spotify Client ID', 'Certificates, Identifiers & Profiles › Keys',
   'Media Services (MusicKit)', 'Team ID', 'Key ID', 'Apple Team ID', 'MusicKit Key ID',

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { tick } from 'svelte'
   import Icon from '../components/Icon.svelte'
   import { exportPlaylist } from '../lib/playlistio'
   import Artwork from '../components/Artwork.svelte'
@@ -30,11 +31,19 @@
   const covers = $derived([...new Set(tracks.map((t) => t.art).filter(Boolean))].slice(0, 4) as string[])
   const duration = $derived(tracks.reduce((s, t) => s + t.duration, 0))
 
-  let renaming = $state(false)
+  const renaming = $derived(!!p && ui.rename === p.id)
   let draft = $state('')
-  function rename() {
-    if (p && draft.trim()) updatePlaylist(p.id, draft.trim(), p.rules)
-    renaming = false
+  function startRename() {
+    if (p) ui.rename = p.id
+  }
+  function rename(save = true) {
+    if (!renaming) return
+    ui.rename = null
+    if (save && p && draft.trim() && draft.trim() !== p.name) updatePlaylist(p.id, draft.trim(), p.rules)
+  }
+  const field = (el: HTMLInputElement) => {
+    draft = p?.name ?? ''
+    void tick().then(() => (el.focus(), el.select()))
   }
 </script>
 
@@ -49,9 +58,9 @@
   <div class="info">
     {#if rules || songs}<div class="kind"><Icon name="Sparkle" size={12} weight="fill" /> {tx('Smart Playlist')}</div>{:else}<div class="kind">{tx('Playlist')}</div>{/if}
     {#if renaming}
-      <input class="t-title rename" bind:value={draft} onblur={rename} onkeydown={(e) => (e.key === 'Enter' ? rename() : e.key === 'Escape' && (renaming = false))} aria-label={tx('Playlist name')} />
+      <input class="t-title rename" {@attach field} bind:value={draft} onblur={() => rename()} onkeydown={(e) => (e.key === 'Enter' ? rename() : e.key === 'Escape' && (e.stopPropagation(), rename(false)))} aria-label={tx('Playlist name')} spellcheck="false" />
     {:else}
-      <h1 class="t-title" ondblclick={() => p && ((draft = p.name), (renaming = true))}>{p?.name ?? title}</h1>
+      <h1 class="t-title" ondblclick={startRename}>{p?.name ?? title}</h1>
     {/if}
     <p class="t-sub">{subtitle || (rules ? describe(rules) : '')}</p>
     <p class="t-sub">{plural(tracks.length, 'song')}{tracks.length ? `, ${totalTime(duration)}` : ''}</p>
@@ -63,6 +72,7 @@
       {/if}
       <button class="icon-btn press" aria-label={tx('Export playlist as M3U8')} title={tx('Export as M3U8')} onclick={() => exportPlaylist(p?.name ?? title, tracks)} disabled={!tracks.length}><Icon name="Export" size={16} /></button>
       {#if p}
+        <button class="icon-btn press" aria-label={tx('Rename playlist')} title={tx('Rename playlist')} onclick={startRename}><Icon name="PencilSimple" size={16} /></button>
         <button class="icon-btn press" aria-label={tx('Delete playlist')} title={tx('Delete playlist')} onclick={() => p && removePlaylist(p)}><Icon name="Trash" size={16} /></button>
       {/if}
     </div>

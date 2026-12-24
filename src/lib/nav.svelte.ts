@@ -108,6 +108,8 @@ export const ui = $state({
   addTo: null as null | { tracks: Track[]; name: string },
   // "Move to Folder…" for this playlist
   toFolder: null as null | number,
+  // "Rename…" for this one: its page shows a field for the name
+  rename: null as null | number,
   // "Qur'an: Choose Surah…" for this track
   quranPick: null as null | Track,
   // Quick Search (Ctrl+K)

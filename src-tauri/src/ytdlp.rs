@@ -15,6 +15,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+/// Every run starts with these: no config file, and text as UTF-8. The release builds are frozen Python, which ignores
+/// PYTHONUTF8: on Windows they write to a pipe in the old code page and drop every letter it lacks, so a saved file with
+/// "？" or Japanese in its name came back as a path that doesn't exist.
+const BASE: [&str; 3] = ["--ignore-config", "--encoding", "utf-8"];
 const RELEASES: &str = "https://github.com";
 /// yt-dlp's unpacked build for this OS: a folder with the program and its _internal/ libraries. It starts in a
 /// fraction of the time the single-file build takes, which unpacks itself on every run (seconds on a Mac).
@@ -86,14 +90,13 @@ pub fn cache_args(app: &AppHandle) -> Result<[String; 2], String> {
 
 /// Runs a tool without flashing a console window.
 pub fn command(exe: &Path) -> Command {
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut c = Command::new(exe);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    // yt-dlp is Python: make its pipes UTF-8 whatever the console code page
-    c.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8");
     c
 }
 
@@ -595,19 +598,34 @@ pub fn valid_url(u: &str) -> bool {
     u.len() <= 2048 && url::Url::parse(u).is_ok_and(|p| matches!(p.scheme(), "http" | "https") && p.host_str().is_some())
 }
 
-/// The full argument list for one job. `ffmpeg`: the folder holding ffmpeg, if any; `js`: as js_runtime gives it.
-pub fn args(choice: Choice, dest: &Path, tmp: &Path, cache: &Path, ffmpeg: Option<&Path>, js: Option<&str>, urls: &[String]) -> Vec<String> {
+/// Where a job reads and writes: the folder to save in, the one for files in progress, yt-dlp's cache, the folder
+/// holding ffmpeg if there is one, and the JavaScript runtime as js_runtime gives it.
+pub struct Places<'a> {
+    pub dest: &'a Path,
+    pub tmp: &'a Path,
+    pub cache: &'a Path,
+    pub ffmpeg: Option<&'a Path>,
+    pub js: Option<&'a str>,
+}
+
+/// The full argument list for one job. `whole`: a link to a song in a playlist takes the whole playlist.
+pub fn args(choice: Choice, whole: bool, at: &Places, urls: &[String]) -> Vec<String> {
     let s = |x: &str| x.to_string();
-    let mut a: Vec<String> = [
-        "--ignore-config", "--newline", "--progress", "--quiet", "--no-warnings", "--yes-playlist",
-        "--progress-template", "download:DL %(progress._percent_str)s|%(progress._eta_str)s|%(info.title)s",
-        "--print", "after_move:FILE %(filepath)s",
-        // a playlist gets its own folder
-        "-o", "%(playlist_title&{}/|)s%(title).180B.%(ext)s",
-    ]
-    .map(s)
-    .to_vec();
-    a.splice(1..1, [s("--cache-dir"), cache.display().to_string()]);
+    let Places { dest, tmp, cache, ffmpeg, js } = *at;
+    let mut a: Vec<String> = BASE.map(s).to_vec();
+    a.extend([s("--cache-dir"), cache.display().to_string()]);
+    a.extend(
+        [
+            "--newline", "--progress", "--quiet", "--no-warnings", if whole { "--yes-playlist" } else { "--no-playlist" },
+            "--progress-template",
+            "download:DL %(progress._percent_str)s|%(progress._eta_str)s|%(info.playlist_autonumber|)s|%(info.n_entries|)s|%(info.title)s",
+            "--print", "after_move:FILE %(filepath)s",
+            // a playlist gets a folder of its own (./ is all that's left without one), never one called ".."
+            "--replace-in-metadata", "playlist_title", r"^[.\s]+|[.\s]+$", "",
+            "-o", "./%(playlist_title|).100B/%(title).180B.%(ext)s",
+        ]
+        .map(s),
+    );
     if let Some(js) = js {
         a.extend([s("--js-runtimes"), s(js)]);
     }
@@ -652,8 +670,11 @@ pub struct Progress {
     pub eta: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// a playlist: which of how many
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub file: Option<String>,
+    pub nth: Option<(u32, u32)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -661,14 +682,17 @@ pub struct Progress {
 /// One line of yt-dlp output, as printed by the templates in `args`.
 pub fn parse_progress(id: u64, line: &str) -> Option<Progress> {
     if let Some(rest) = line.strip_prefix("DL ") {
-        let mut p = rest.splitn(3, '|');
+        let mut p = rest.splitn(5, '|');
         let percent = p.next()?.trim().trim_end_matches('%').parse().ok();
         let eta = p.next().map(|e| e.trim().to_string()).filter(|e| !e.is_empty() && e != "NA" && e != "Unknown");
+        let mut count = || p.next().and_then(|n| n.trim().parse::<u32>().ok());
+        let nth = count().zip(count()).filter(|(_, of)| *of > 1);
         let title = p.next().map(|t| t.trim().to_string()).filter(|t| !t.is_empty() && t != "NA");
-        return Some(Progress { id, status: "running", percent, eta, title, ..Default::default() });
+        return Some(Progress { id, status: "running", percent, eta, nth, title, ..Default::default() });
     }
-    let file = line.strip_prefix("FILE ")?.trim();
-    Some(Progress { id, status: "running", file: Some(file.to_string()), ..Default::default() })
+    // without the "." and the doubled slash the template leaves where there's no playlist
+    let file = Path::new(line.strip_prefix("FILE ")?.trim()).components().collect();
+    Some(Progress { id, status: "running", file: Some(file), ..Default::default() })
 }
 
 #[derive(Default)]
@@ -688,7 +712,7 @@ impl Downloads {
 }
 
 #[tauri::command]
-pub fn download_add(app: AppHandle, dl: State<Downloads>, urls: Vec<String>, choice: Choice, dest: String, cookies: Option<Cookies>) -> Result<u64, String> {
+pub fn download_add(app: AppHandle, dl: State<Downloads>, urls: Vec<String>, choice: Choice, whole: bool, dest: String, cookies: Option<Cookies>) -> Result<u64, String> {
     let urls: Vec<String> = urls.into_iter().map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).collect();
     if urls.is_empty() || urls.len() > 200 {
         return Err("Paste between 1 and 200 links.".into());
@@ -713,7 +737,8 @@ pub fn download_add(app: AppHandle, dl: State<Downloads>, urls: Vec<String>, cho
     // without a runtime yt-dlp still handles other sites, and says so for YouTube
     let js = js_runtime(&app).ok();
     let cache = streaming_dir(&app, "ytdlp-cache")?;
-    argv.extend(args(choice, &dest, &tmp, &cache, ff.as_deref().and_then(Path::parent), js.as_deref(), &urls));
+    let at = Places { dest: &dest, tmp: &tmp, cache: &cache, ffmpeg: ff.as_deref().and_then(Path::parent), js: js.as_deref() };
+    argv.extend(args(choice, whole, &at, &urls));
 
     let id = dl.next.fetch_add(1, SeqCst) + 1;
     dl.jobs.lock().unwrap().insert(id, None);
@@ -878,7 +903,7 @@ pub async fn download_probe(app: AppHandle, url: String, cookies: Option<Cookies
     }
     let exe = ytdlp(&app)?;
     let (mut argv, copy) = cookie_args(&cookies, &streaming_dir(&app, "session")?)?;
-    argv.extend(["--ignore-config", "--no-warnings", "--no-playlist", "-J"].map(String::from));
+    argv.extend(BASE.into_iter().chain(["--no-warnings", "--no-playlist", "-J"]).map(String::from));
     argv.extend(cache_args(&app)?);
     if let Ok(js) = js_runtime(&app) {
         argv.extend(["--js-runtimes".into(), js]);
@@ -896,7 +921,8 @@ pub async fn download_probe(app: AppHandle, url: String, cookies: Option<Cookies
 /// engine's fallback, ytstream.rs): fixed, one JSON reply. H.264 comes first at the same sharpness, because every
 /// graphics chip decodes it.
 pub fn stream_args(id: &str, height: Option<u32>, cache: &Path, js: Option<String>) -> Vec<String> {
-    let mut a: Vec<String> = ["--ignore-config", "--cache-dir", &cache.to_string_lossy(), "--no-warnings", "--no-playlist", "-j"].map(String::from).into();
+    let mut a: Vec<String> = BASE.map(String::from).into();
+    a.extend(["--cache-dir", &cache.to_string_lossy(), "--no-warnings", "--no-playlist", "-j"].map(String::from));
     match height {
         Some(h) => a.extend(["-f".into(), "bestvideo+bestaudio".into(), "-S".into(), format!("res:{h},fps,vcodec:h264")]),
         None => a.extend(["-f".into(), "bestaudio/best".into()]),
@@ -1142,7 +1168,8 @@ pub fn videos(json: &serde_json::Value) -> Vec<Video> {
 async fn flat(app: AppHandle, target: String, cookies: Option<Cookies>) -> Result<Vec<Video>, String> {
     let exe = ytdlp(&app)?;
     let js = js_runtime(&app)?;
-    let mut argv: Vec<String> = ["--ignore-config", "--no-warnings", "--js-runtimes", &js, "-J", "--flat-playlist", "--playlist-end", "500"].map(String::from).to_vec();
+    let mut argv: Vec<String> = BASE.map(String::from).into();
+    argv.extend(["--no-warnings", "--js-runtimes", &js, "-J", "--flat-playlist", "--playlist-end", "500"].map(String::from));
     argv.extend(cache_args(&app)?);
     let (sign_in, copy) = cookie_args(&cookies, &streaming_dir(&app, "session")?)?;
     argv.extend(sign_in);
@@ -1257,15 +1284,19 @@ mod tests {
     fn builds_fixed_arguments_with_urls_after_the_separator() {
         let urls = vec!["https://a.example/x".to_string()];
         let mp3 = Choice::Audio(AudioQ::Mp3_192);
-        let a = args(mp3, Path::new("D:\\Music"), Path::new("C:\\tmp"), Path::new("C:\\cache"), Some(Path::new("C:\\bin")), Some("deno:C:\\bin\\deno.exe"), &urls);
-        assert_eq!(a[0], "--ignore-config");
+        let at = Places { dest: Path::new("D:\\Music"), tmp: Path::new("C:\\tmp"), cache: Path::new("C:\\cache"), ffmpeg: Some(Path::new("C:\\bin")), js: Some("deno:C:\\bin\\deno.exe") };
+        let a = args(mp3, false, &at, &urls);
+        // the frozen builds write a pipe in the console's old code page unless told: letters it lacks went missing from paths
+        assert_eq!(a[..3], ["--ignore-config", "--encoding", "utf-8"]);
+        // one song of a playlist, unless the whole of it is asked for
+        assert!(a.contains(&"--no-playlist".to_string()) && args(mp3, true, &at, &urls).contains(&"--yes-playlist".to_string()));
         let sep = a.iter().position(|x| x == "--").unwrap();
         assert_eq!(&a[sep + 1..], &urls[..]);
         assert!(a.windows(2).any(|w| w == ["--audio-quality", "192K"]) && a.contains(&"home:D:\\Music".to_string()));
         assert!(a.windows(2).any(|w| w == ["--js-runtimes", "deno:C:\\bin\\deno.exe"]));
         assert!(a.contains(&"--embed-thumbnail".to_string()));
         // without ffmpeg: nothing that needs it
-        let b = args(Choice::Video(VideoQ::P1080), Path::new("D:\\V"), Path::new("C:\\t"), Path::new("C:\\c"), None, None, &urls);
+        let b = args(Choice::Video(VideoQ::P1080), true, &Places { ffmpeg: None, js: None, ..at }, &urls);
         assert!(!b.iter().any(|x| x == "--merge-output-format" || x == "--embed-metadata" || x == "-x" || x == "--js-runtimes"));
         assert!(b.windows(2).any(|w| w == ["-f", "b[height<=1080]/b"]));
     }
@@ -1273,7 +1304,8 @@ mod tests {
     #[test]
     fn every_choice_maps_to_fixed_formats() {
         let f = |c: Choice, ff: bool| {
-            let a = args(c, Path::new("/d"), Path::new("/t"), Path::new("/c"), ff.then_some(Path::new("/bin")), None, &[]);
+            let dir = Path::new("/d");
+            let a = args(c, true, &Places { dest: dir, tmp: dir, cache: dir, ffmpeg: ff.then_some(Path::new("/bin")), js: None }, &[]);
             a[a.iter().position(|x| x == "-f").unwrap() + 1].clone()
         };
         assert_eq!(f(Choice::Video(VideoQ::Best), true), "bv*+ba/b/b");
@@ -1455,7 +1487,7 @@ mod tests {
     #[test]
     fn reads_a_videos_picture_sound_captions_and_chapters_from_yt_dlp() {
         let a = stream_args("dQw4w9WgXcQ", Some(720), Path::new("/c"), Some("deno:/x/deno".into()));
-        assert!(a[0] == "--ignore-config" && a.windows(2).any(|w| w == ["-S", "res:720,fps,vcodec:h264"]) && a.windows(2).any(|w| w == ["--js-runtimes", "deno:/x/deno"]));
+        assert!(a[..3] == ["--ignore-config", "--encoding", "utf-8"] && a.windows(2).any(|w| w == ["-S", "res:720,fps,vcodec:h264"]) && a.windows(2).any(|w| w == ["--js-runtimes", "deno:/x/deno"]));
         assert_eq!(&a[a.len() - 2..], ["--", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
         let j = serde_json::json!({
             "requested_formats": [
@@ -1510,11 +1542,14 @@ mod tests {
 
     #[test]
     fn reads_progress_and_finished_files() {
-        let p = parse_progress(3, "DL  42.5%|00:12|Some Song").unwrap();
-        assert_eq!((p.percent, p.eta.as_deref(), p.title.as_deref()), (Some(42.5), Some("00:12"), Some("Some Song")));
-        let f = parse_progress(3, "FILE D:\\Music\\Some Song.opus").unwrap();
-        assert_eq!(f.file.as_deref(), Some("D:\\Music\\Some Song.opus"));
-        assert_eq!(parse_progress(3, "DL NA|NA|NA").unwrap().percent, None);
+        let p = parse_progress(3, "DL  42.5%|00:12|||Some | Song").unwrap();
+        assert_eq!((p.percent, p.eta.as_deref(), p.nth, p.title.as_deref()), (Some(42.5), Some("00:12"), None, Some("Some | Song")));
+        assert_eq!(parse_progress(3, "DL 1.0%|NA|3|25|x").unwrap().nth, Some((3, 25)));
+        // where there's no playlist its folder leaves "./" and an empty part
+        let f = parse_progress(3, "FILE /music/.//うっせぇわ｜Ado？.opus").unwrap();
+        assert_eq!(f.file.as_deref(), Some(Path::new("/music/うっせぇわ｜Ado？.opus")));
+        assert_eq!(f.file.unwrap().components().count(), 3);
+        assert_eq!(parse_progress(3, "DL NA|NA|||NA").unwrap().percent, None);
         assert!(parse_progress(3, "[youtube] abc: Downloading webpage").is_none());
     }
 

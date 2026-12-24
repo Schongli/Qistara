@@ -6,7 +6,8 @@
   import { dateKey } from '../lib/recap'
   import { TRAY } from '../lib/desktop.svelte'
   import { invoke } from '@tauri-apps/api/core'
-  import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { openUrl } from '@tauri-apps/plugin-opener'
+  import { reveal } from '../lib/open'
   import Icon from '../components/Icon.svelte'
   import { addFolder, lib, removeFolder, rescan } from '../lib/library.svelte'
   import { engine, mpv, OS, set } from '../lib/player.svelte'
@@ -365,7 +366,7 @@
         <Toggle bind:checked={settings.autoUpdate} label={tx('Check for updates automatically')} hint={tx('Once a day, from Qistara’s releases on GitHub. Nothing is downloaded until you choose Install.')} />
         <div class="line">
           <span class="txt"><span>{tx('Log')}</span><span class="hint">{tx('What went wrong, for a bug report. It stays on this computer until you send it.')}</span></span>
-          <button class="btn press" onclick={() => invoke<string>('log_file').then(revealItemInDir).catch(() => {})}>{tx('Show Log')}</button>
+          <button class="btn press" onclick={() => invoke<string>('log_file').then(reveal)}>{tx('Show Log')}</button>
         </div>
       </div>
     </section>

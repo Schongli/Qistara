@@ -170,7 +170,7 @@
           onclick={() => nav.root({ name: 'album', key: p.key })}
           oncontextmenu={(e) => {
             const a = lib.albums.find((x) => x.key === p.key)
-            openMenu(e, a ? trackMenu(a.tracks, { album: a }) : [{ label: 'Unpin from Sidebar', action: () => togglePin(p) }])
+            openMenu(e, a ? trackMenu(a.tracks, { album: a }) : [{ label: tx('Unpin from Sidebar'), action: () => togglePin(p) }])
           }}
         >
           <Artwork art={p.art} size="34px" radius="5px" shadow={false} />

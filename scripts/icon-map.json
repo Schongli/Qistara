@@ -81,5 +81,15 @@
   "X": { "lucide": "x", "iconoir": "xmark", "ri": "close-line", "solar": "close-square-linear" },
   "SignIn": { "lucide": "log-in", "iconoir": "log-in", "ri": "login-box-line", "solar": "login-3-linear" },
   "Users": { "lucide": "users", "iconoir": "community", "ri": "group-line|group-fill", "solar": "users-group-rounded-linear|users-group-rounded-bold" },
-  "ChatCircle": { "lucide": "message-circle|*", "iconoir": "chat-bubble|chat-bubble-solid", "ri": "chat-1-line|chat-1-fill", "solar": "chat-round-linear|chat-round-bold" }
+  "ChatCircle": { "lucide": "message-circle|*", "iconoir": "chat-bubble|chat-bubble-solid", "ri": "chat-1-line|chat-1-fill", "solar": "chat-round-linear|chat-round-bold" },
+  "PencilSimple": { "lucide": "pencil", "iconoir": "edit-pencil", "ri": "pencil-line", "solar": "pen-linear" },
+  "UserCircle": { "lucide": "circle-user-round|*", "iconoir": "profile-circle", "ri": "account-circle-line|account-circle-fill", "solar": "user-circle-linear|user-circle-bold" },
+  "SignOut": { "lucide": "log-out", "iconoir": "log-out", "ri": "logout-box-r-line", "solar": "logout-2-linear" },
+  "SpeakerX": { "lucide": "volume-x", "iconoir": "sound-off", "ri": "volume-mute-line", "solar": "volume-cross-linear" },
+  "SidebarSimple": { "lucide": "panel-left", "iconoir": "sidebar-collapse", "ri": "side-bar-line", "solar": "sidebar-minimalistic-linear" },
+  "ArrowRight": { "lucide": "arrow-right", "iconoir": "arrow-right", "ri": "arrow-right-line", "solar": "arrow-right-linear" },
+  "Eye": { "lucide": "eye", "iconoir": "eye", "ri": "eye-line", "solar": "eye-linear" },
+  "EyeSlash": { "lucide": "eye-off", "iconoir": "eye-closed", "ri": "eye-off-line", "solar": "eye-closed-linear" },
+  "Copy": { "lucide": "copy", "iconoir": "copy", "ri": "file-copy-line", "solar": "copy-linear" },
+  "MagnifyingGlassPlus": { "lucide": "zoom-in", "iconoir": "zoom-in", "ri": "zoom-in-line", "solar": "magnifer-zoom-in-linear" }
 }

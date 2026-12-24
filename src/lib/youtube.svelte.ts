@@ -124,11 +124,18 @@ async function reopen(t: Track, at: number) {
   return true
 }
 
-/** A song or video that couldn't be opened. The hook is tried when it can help: for a live stream, and for what the
- *  engine found but mpv couldn't play. Otherwise it says why; mpv has already moved on to what's next. */
-async function failed(t: Track, id: string, fileError: unknown) {
-  let why = String(fileError ?? '')
-  if (!engine.viaHook.has(t.path)) {
+/** Why a file, a station or a server's song wouldn't open, in words. */
+const reason = async (t: Track) =>
+  t.path.includes('://') ? tx('It isn’t answering.')
+  : (await invoke('file_track', { path: t.path }).catch(() => null)) ? tx('The file can’t be read.')
+  : tx('The file isn’t there any more.')
+
+/** A song or video that couldn't be opened: it says why, and mpv has already moved on to what's next. For YouTube the
+ *  hook is tried first when it can help: for a live stream, and for what the engine found but mpv couldn't play. */
+async function failed(t: Track, fileError: unknown) {
+  const id = videoId(t)
+  let why = id ? String(fileError ?? '') : await reason(t)
+  if (id && !engine.viaHook.has(t.path)) {
     const said = await invoke<string | null>('ytstream_why', { id }).catch(() => null)
     if (said && said !== LIVE) why = lastReason(said)
     else {
@@ -166,22 +173,21 @@ onMpvEvent(async (e) => {
   if (e.event === 'playback-restart') return void (failures = 0)
   if (e.event === 'file-loaded') return void addCaptions(mpv.path ?? '').catch((e) => console.warn('YouTube captions:', e))
   if (e.event !== 'end-file') return
-  const reason = String(e.reason)
+  const how = String(e.reason)
   const ended = last
   const t = queue.current
   // a song whose stream stopped before its end isn't finished: it carries on from there (mpv may already have
   // moved on to the next song)
   const vid = streamedId(ended.path)
-  if (vid && endedEarly(reason, ended.time, ended.duration)) {
+  if (vid && endedEarly(how, ended.time, ended.duration)) {
     const is = (x: Track) => youtubeSongId(x.path) === vid
     const stopped = t && is(t) ? t : queue.items.find(is)
     if (stopped) {
-      console.warn(`YouTube stream stopped at ${Math.round(ended.time)} s of ${Math.round(ended.duration)} s (${reason}): opening it again there`)
+      console.warn(`YouTube stream stopped at ${Math.round(ended.time)} s of ${Math.round(ended.duration)} s (${how}): opening it again there`)
       if (await reopen(stopped, ended.time)) return
     }
   }
-  const id = t && videoId(t)
-  if (reason === 'error' && id) await failed(t, id, e.file_error)
+  if (how === 'error' && t) await failed(t, e.file_error)
 })
 
 /** Opens a YouTube link (pasted, or typed in the search): a video plays, a playlist or album is listed. */
