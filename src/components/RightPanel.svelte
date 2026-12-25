@@ -11,9 +11,9 @@
 
   let cover = $state<string | null>(null)
   $effect(() => {
-    const path = queue.current?.path
+    const t = queue.current
     cover = null
-    if (path && queue.current?.id && queue.current.id > 0) largeCover(path).then((c) => path === queue.current?.path && (cover = c))
+    if (t) largeCover(t).then((c) => t === queue.current && (cover = c), () => {})
   })
   const bg = $derived(cover ?? artUrl(queue.current?.art))
   const tabs = [['lyrics', 'Lyrics'], ['queue', 'Up Next'], ['session', 'Session']] as const

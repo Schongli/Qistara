@@ -2,7 +2,7 @@
   import { tx } from '../lib/i18n.svelte'
   // A YT Music album, playlist or artist: the header with Play, Shuffle and Radio, the songs, then the shelves.
   import Icon from '../components/Icon.svelte'
-  import Artwork from '../components/Artwork.svelte'
+  import PageHead from '../components/PageHead.svelte'
   import TrackTable from '../components/TrackTable.svelte'
   import RemoteGrid from '../components/RemoteGrid.svelte'
   import Skeleton from '../components/Skeleton.svelte'
@@ -15,12 +15,13 @@
   let { kind, id }: { kind: 'album' | 'artist' | 'playlist'; id: string } = $props()
   let p = $state.raw<Page | null>(null)
   let err = $state('')
-  $effect(() => {
+  function load() {
     p = null
     err = ''
     const want = id
     page(kind, want).then((r) => id === want && (p = r), (e) => id === want && (err = String(e)))
-  })
+  }
+  $effect(load)
   const tracks = $derived(p?.tracks.map(songTrack) ?? [])
   const LABEL = { album: 'Album', playlist: 'Playlist', artist: 'Artist' }
 
@@ -34,35 +35,28 @@
   const artistLink = (a: { id: string | null }) => a.id && nav.go({ name: 'ytmArtist', id: a.id })
 </script>
 
+{#snippet by()}{#each p?.artists ?? [] as a, n (n)}{#if n}, {/if}{#if a.id}<button class="link" onclick={() => artistLink(a)}>{a.name}</button>{:else}{a.name}{/if}{/each}{/snippet}
+
 {#if err}
   <p class="err">{err}</p>
+  <button class="btn press" onclick={load}>{tx('Try again')}</button>
 {:else if !p}
   <div class="wait"><span class="skel"></span></div>
-  <Skeleton rows={8} label={tx('Loading {0}', LABEL[kind].toLowerCase())} />
+  <Skeleton rows={8} label={tx('Loading {0}', tx(LABEL[kind]).toLowerCase())} />
 {:else}
-  <header class="hero" class:artist={kind === 'artist'}>
-    <Artwork art={p.thumb} size="200px" radius={kind === 'artist' ? '50%' : undefined} />
-    <div class="meta">
-      <span class="kind">{tx(LABEL[kind])}</span>
-      <h1 class="t-title">{p.title}</h1>
-      {#if p.artists.length && kind !== 'artist'}
-        <div class="by">
-          {#each p.artists as a, n (n)}{#if n}, {/if}{#if a.id}<button class="link" onclick={() => artistLink(a)}>{a.name}</button>{:else}{a.name}{/if}{/each}
-        </div>
+  <PageHead
+    art={p.thumb} title={p.title} meta={[p.subtitle]} round={kind === 'artist'} zoom=""
+    play={tracks.length ? () => play() : null} shuffle={tracks.length ? () => play(true) : null} by={p.artists.length && kind !== 'artist' ? by : undefined}
+  >
+    {#snippet actions()}
+      {#if tracks.length}<button class="btn round-btn press" aria-label={tx('Radio')} title={tx('Start Radio')} onclick={() => startRadio(tracks[0])}><Icon name="Radio" size={18} /></button>{/if}
+      {#if kind === 'artist'}
+        {@const on = follows(id)}
+        <button class="btn big press" aria-pressed={on} title={on ? tx('Stop following') : tx('See new albums and singles on Home')} onclick={() => p && toggleFollow(id, p)}><Icon name={on ? 'Check' : 'Plus'} size={14} weight="bold" />{on ? tx('Following') : tx('Follow')}</button>
       {/if}
-      {#if p.subtitle}<div class="t-sub">{p.subtitle}</div>{/if}
-      <div class="acts">
-        <button class="btn primary press" disabled={!tracks.length} onclick={() => play()}><Icon name="Play" size={15} weight="fill" />{tx('Play')}</button>
-        <button class="btn press" disabled={!tracks.length} onclick={() => play(true)}><Icon name="Shuffle" size={15} />{tx('Shuffle')}</button>
-        {#if tracks.length}<button class="btn press" onclick={() => startRadio(tracks[0])}><Icon name="Radio" size={15} />{tx('Radio')}</button>{/if}
-        {#if kind === 'artist'}
-          {@const on = follows(id)}
-          <button class="btn press" aria-pressed={on} title={on ? tx('Stop following') : tx('See new albums and singles on Home')} onclick={() => p && toggleFollow(id, p)}><Icon name={on ? 'Check' : 'Plus'} size={14} weight="bold" />{on ? tx('Following') : tx('Follow')}</button>
-        {/if}
-        <button class="btn press" aria-label={tx('More')} title={tx('More')} onclick={(e) => p && openMenu(e, ytmMenu({ kind, id, title: p.title, subtitle: p.subtitle, artists: p.artists, album: null, duration: null, thumb: p.thumb }, openItem))}><Icon name="DotsThree" size={18} weight="bold" /></button>
-      </div>
-    </div>
-  </header>
+      <button class="icon-btn press" aria-label={tx('More')} title={tx('More')} onclick={(e) => p && openMenu(e, ytmMenu({ kind, id, title: p.title, subtitle: p.subtitle, artists: p.artists, album: null, duration: null, thumb: p.thumb }, openItem))}><Icon name="DotsThree" size={20} weight="bold" /></button>
+    {/snippet}
+  </PageHead>
 
   {#if tracks.length}
     <section>
@@ -80,16 +74,9 @@
 {/if}
 
 <style>
-  .hero { display: flex; align-items: flex-end; gap: 24px; margin-bottom: 28px; flex-wrap: wrap; }
   .wait { margin-bottom: 28px; }
-  .wait .skel { display: block; width: 200px; aspect-ratio: 1; border-radius: var(--r-art); }
-  .meta { display: grid; gap: 6px; min-width: 0; flex: 1 1 280px; }
-  .kind { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
-  h1 { margin: 0; overflow-wrap: anywhere; }
-  .by { font-weight: 600; }
+  .wait .skel { display: block; width: 232px; max-width: 24%; aspect-ratio: 1; border-radius: var(--r-art); }
   .link:hover { text-decoration: underline; text-underline-offset: 2px; }
-  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .btn:disabled { opacity: 0.5; }
   section { margin-bottom: 30px; }
   section h2 { margin: 0 0 12px; }
   .err { color: var(--signal-veil); }

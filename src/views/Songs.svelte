@@ -34,7 +34,7 @@
 </script>
 
 <div class="songs" data-rows>
-  <VirtualList items={songs} rowHeight={settings.density === 'compact' ? 28 : 36} padTop={76}>
+  <VirtualList items={songs} rowHeight={settings.density === 'compact' ? 28 : 36} padTop={112}>
     {#snippet header()}
       <h1 class="t-title">{tx('Songs')} <span class="t-sub count">{plural(songs.length, 'song')}</span></h1>
       <div class="cols" role="row">

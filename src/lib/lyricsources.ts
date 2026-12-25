@@ -3,12 +3,12 @@
 // song's video id.
 import type { Lyrics } from './lyrics'
 
-export type LyricsSource = 'local' | 'subsonic' | 'lrclib' | 'ytmusic' | 'netease' | 'kugou'
+export type LyricsSource = 'local' | 'server' | 'lrclib' | 'ytmusic' | 'netease' | 'kugou'
 export interface SourceSetting { id: LyricsSource; on: boolean }
 
 export const SOURCES: Record<LyricsSource, { label: string; hint: string }> = {
   local: { label: 'Local files', hint: '.ttml or .lrc next to the song, or lyrics in its tags' },
-  subsonic: { label: 'Navidrome / Subsonic', hint: 'Your server’s lyrics for songs played from it' },
+  server: { label: 'Your servers', hint: 'Navidrome’s, Subsonic’s or Jellyfin’s own lyrics, for songs played from there' },
   lrclib: { label: 'LRCLIB', hint: 'Open, community-made synced lyrics' },
   ytmusic: { label: 'YT Music', hint: 'YouTube Music’s own lyrics, for YouTube and YT Music songs (not synced)' },
   netease: { label: 'NetEase Cloud Music', hint: 'Line-synced; strong for Chinese and Japanese music' },
@@ -16,7 +16,7 @@ export const SOURCES: Record<LyricsSource, { label: string; hint: string }> = {
 }
 
 export const DEFAULT_SOURCES: readonly SourceSetting[] = [
-  { id: 'local', on: true }, { id: 'subsonic', on: true }, { id: 'lrclib', on: true }, { id: 'ytmusic', on: true }, { id: 'netease', on: false },
+  { id: 'local', on: true }, { id: 'server', on: true }, { id: 'lrclib', on: true }, { id: 'ytmusic', on: true }, { id: 'netease', on: false },
   { id: 'kugou', on: false },
 ]
 
@@ -27,7 +27,8 @@ export function normalizeSources(stored: unknown, onlineLyrics?: boolean): Sourc
   const offline = !Array.isArray(stored) && onlineLyrics === false
   const out: SourceSetting[] = []
   for (const s of Array.isArray(stored) ? stored : []) {
-    if (s && known.has(s.id) && !out.some((o) => o.id === s.id)) out.push({ id: s.id, on: !!s.on })
+    const id = s?.id === 'subsonic' ? 'server' : s?.id // its name before there were others
+    if (known.has(id) && !out.some((o) => o.id === id)) out.push({ id, on: !!s.on })
   }
   for (const d of DEFAULT_SOURCES) {
     if (!out.some((o) => o.id === d.id)) out.push({ ...d, on: d.on && (!offline || d.id === 'local') })
@@ -53,15 +54,10 @@ export async function firstLyrics(
   return fallback
 }
 
-/** A song played from your server: its id, read from the stream address subsonic_stream made. */
-export function serverSongId(path: string): string | null {
-  if (!/^https?:\/\//i.test(path)) return null
-  try {
-    const u = new URL(path)
-    return /\/rest\/stream(\.view)?$/.test(u.pathname) ? u.searchParams.get('id') : null
-  } catch {
-    return null
-  }
+/** A song on one of your servers, from its path (servers.rs): which server, and its id there. */
+export function serverSong(path: string): { server: string; id: string } | null {
+  const m = path.match(/^server:\/\/([0-9a-f]{8})\/([\w.-]{1,128})$/)
+  return m && { server: m[1], id: m[2] }
 }
 
 /** A YouTube or YT Music song's video id, from its ytdl:// path (youtube.svelte.ts). */

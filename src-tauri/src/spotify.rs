@@ -326,7 +326,7 @@ pub async fn spotify_playlists(app: AppHandle) -> Result<Playlists, String> {
     Ok(Playlists { liked, playlists })
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, Debug)]
 pub struct Track {
     pub title: String,
     pub artists: Vec<String>,

@@ -258,7 +258,7 @@
   .tags { display: flex; gap: 10px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .look { margin: 0; }
   .opt { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 12px; }
-  .lbl { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+  .lbl { font-weight: 600; color: var(--text-2); }
   .seg { display: inline-flex; justify-self: start; padding: 3px; border-radius: calc(var(--r) + 3px); background: var(--fill-2); }
   .seg button { height: 28px; padding: 0 16px; border-radius: var(--r); font-weight: 600; font-size: 12.5px; color: var(--text-2); }
   .seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }

@@ -25,10 +25,24 @@ export function capture(root: HTMLElement): Snap {
 export function restore(root: HTMLElement, to: Restore) {
   if (to === 'keep') return
   if (to === 'top') return root.scrollTo({ top: 0 })
-  root.scrollTop = to.top
-  const el = to.anchor && root.querySelector<HTMLElement>(`[data-key="${CSS.escape(to.anchor.key)}"]`)
-  if (el) root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - to.anchor!.dy
-  root.querySelectorAll<HTMLElement>('[data-scroll]').forEach((el, i) => {
-    if (to.inner[i]) [el.scrollTop, el.scrollLeft] = to.inner[i]
-  })
+  const put = () => {
+    root.scrollTop = to.top
+    const el = to.anchor && root.querySelector<HTMLElement>(`[data-key="${CSS.escape(to.anchor.key)}"]`)
+    if (el) root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top - to.anchor!.dy
+    root.querySelectorAll<HTMLElement>('[data-scroll]').forEach((el, i) => {
+      if (to.inner[i]) [el.scrollTop, el.scrollLeft] = to.inner[i]
+    })
+    return to.anchor ? !!el : root.scrollTop >= to.top - 2
+  }
+  if (put()) return
+  // the page is still fetching what it shows: once it's there, unless you moved on or scrolled yourself
+  const watch = new MutationObserver(() => put() && stop())
+  const stop = () => {
+    watch.disconnect()
+    clearTimeout(limit)
+    for (const e of ['wheel', 'pointerdown', 'keydown']) removeEventListener(e, stop, true)
+  }
+  const limit = setTimeout(stop, 3000)
+  watch.observe(root, { childList: true, subtree: true })
+  for (const e of ['wheel', 'pointerdown', 'keydown']) addEventListener(e, stop, true)
 }

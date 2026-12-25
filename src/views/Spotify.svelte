@@ -28,8 +28,8 @@
 
 {#if !spotify.user}
   <h1 class="t-title">Spotify</h1>
-  <p class="t-sub">{tx('Sign in to Spotify in Providers to import playlists and control Spotify from here.')}</p>
-  <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>{tx('Open Providers')}</button>
+  <p class="t-sub">{tx('Connect Spotify in Accounts to import playlists and control Spotify from here.')}</p>
+  <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>{tx('Open Accounts')}</button>
 {:else}
   <div class="title-row">
     <h1 class="t-title">Spotify</h1>

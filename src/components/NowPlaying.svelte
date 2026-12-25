@@ -13,7 +13,7 @@
   import { setVolume, volume } from '../lib/settings.svelte'
   import { queue } from '../lib/queue.svelte'
   import { ui } from '../lib/nav.svelte'
-  import { largeCover } from '../lib/library.svelte'
+  import { artUrl, largeCover } from '../lib/library.svelte'
   import { quality, time } from '../lib/format'
   import { project, rubberband, velocity } from '../lib/gesture'
 
@@ -48,10 +48,12 @@
   const duration = $derived(mpv.duration || t?.duration || 0)
   let cover = $state<string | null>(null)
   $effect(() => {
-    const path = t?.path
+    const now = t
     cover = null
-    if (path) largeCover(path).then((c) => path === queue.current?.path && (cover = c))
+    if (now) largeCover(now).then((c) => now === queue.current && (cover = c), () => {})
   })
+  // the cover lists use stands in until the large one is here, and for a song that has no other (YouTube's, a stream's)
+  const back = $derived(cover ?? artUrl(t?.art))
 
   // drag the sheet down to dismiss: 1:1 tracking, rubber-band upwards, momentum decides
   let drag: { start: number; samples: { t: number; y: number }[] } | null = null
@@ -93,7 +95,7 @@
     onpointercancel={up}
   >
     <div class="backdrop" aria-hidden="true">
-      {#if cover}<img src={cover} alt="" />{/if}
+      {#if back}<img src={back} alt="" />{/if}
     </div>
     <button class="close icon-btn press" class:mac={OS === 'macos'} aria-label={tx('Close Now Playing')} onclick={() => (ui.nowPlaying = false)}><Icon name="CaretDown" size={20} weight="bold" /></button>
 

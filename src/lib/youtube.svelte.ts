@@ -13,6 +13,7 @@ import { settings } from './settings.svelte'
 import type { Track } from './library.svelte'
 import { endedEarly, lastReason, LIVE, streamedId } from './streamend'
 import { youtubeSongId } from './lyricsources'
+import { serverTrack } from './servers.svelte'
 
 type Video = { id: string; title: string; channel: string; duration: number | null }
 
@@ -90,10 +91,10 @@ $effect.root(() => {
   })
 })
 
-/** A YouTube song kept in the database (the queue of last time, saved and played songs) as a track again. */
+/** A song kept in the database (the queue of last time, saved and played songs) as a track again. */
 export function revive(k: Kept): Track | null {
   const id = youtubeSongId(k.path)
-  if (!id) return null
+  if (!id) return serverTrack(k)
   const t = videoTrack(id, { title: k.title, artist: k.artist, album: k.album, duration: k.duration, art: k.art })
   return k.kind === 'video' && SHOWS_VIDEO ? watchTrack(t) : t
 }

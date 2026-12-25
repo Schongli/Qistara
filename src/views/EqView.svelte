@@ -241,7 +241,7 @@
   .table { display: grid; gap: 2px; padding: 6px; border-radius: var(--r-lg); background: var(--fill); margin-bottom: 10px; overflow-x: auto; }
   .tr { display: grid; grid-template-columns: 64px 128px 130px 124px 96px 44px 36px; align-items: center; gap: 8px; min-height: 38px; padding: 0 8px; border-radius: var(--r); min-width: 620px; }
   .tr.sel { background: var(--fill-2); }
-  .tr.th { min-height: 26px; font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  .tr.th { min-height: 26px; font-size: 11px; font-weight: 650; color: var(--text-2); }
   .tr > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .tr small { color: var(--text-3); }
   .tr .muted { opacity: 0.45; }

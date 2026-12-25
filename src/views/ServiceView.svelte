@@ -17,8 +17,8 @@
 
 <h1 class="t-title">{s.label}</h1>
 {#if !s.user}
-  <p class="t-sub">{tx('Sign in to {0} in Providers to import your playlists, matched to the files you have.', s.label)}</p>
-  <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>{tx('Open Providers')}</button>
+  <p class="t-sub">{tx('Connect {0} in Accounts to import your playlists, matched to the files you have.', s.label)}</p>
+  <button class="btn primary press" onclick={() => nav.root({ name: 'providers' })}>{tx('Open Accounts')}</button>
 {:else}
   <p class="t-sub">{tx("Signed in as {0}. {1} streams can't play here (they're DRM-protected); your own copies do, in full quality.", s.user, s.label)}</p>
   <ImportList rows={rows} bind:results={s.results} importing={s.importing} loading={s.loading} service={s.label} onimport={svc.importOne} onreload={svc.load} />

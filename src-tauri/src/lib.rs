@@ -8,6 +8,7 @@ mod discord;
 mod japanese;
 mod jellyfin;
 mod keys;
+mod links;
 mod lastfm;
 mod listenbrainz;
 mod lyrics;
@@ -860,7 +861,7 @@ pub fn run() {
       japanese::japanese_status,
       servers::server_list, servers::server_find, servers::server_connect, servers::server_quick_begin, servers::server_quick_check,
       servers::server_rename, servers::server_forget, servers::server_call, servers::server_stream, servers::server_love,
-      servers::server_heard, servers::server_cover, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
+      servers::server_heard, servers::server_cover, links::link_service, links::link_tracks, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
       tidal::tidal_logout, tidal::tidal_playlists, tidal::tidal_tracks, apple::apple_status, apple::apple_setup, apple::apple_begin,
       apple::apple_logout, apple::apple_playlists, apple::apple_tracks, mpv::mpv_init, mpv::mpv_command, mpv::mpv_set,
       mpv::mpv_ytdl_sign_in, mpv::mpv_level, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,

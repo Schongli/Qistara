@@ -7,7 +7,6 @@ import { listen } from '@tauri-apps/api/event'
 import { cmd, lock, mpv, set, SHOWS_VIDEO } from './player.svelte'
 import { queue } from './queue.svelte'
 import { remoteTrack } from './radio.svelte'
-import { serverSongId } from './lyricsources'
 import { toast } from './nav.svelte'
 import { videoId, videoTrack, watchTrack } from './youtube.svelte'
 import { linkFor, mv, sessionLinks } from './musicvideo.svelte'
@@ -62,7 +61,7 @@ async function itemOf(t: Track): Promise<HostItem | null> {
     const shown = link?.yt && mv.on ? { mv: { yt: link.yt, offset: link.offset } } : {}
     return { ...base, kind: 'file', art, codec: t.codec, sampleRate: t.sampleRate, bitDepth: t.bitDepth, lossless: t.lossless, ...shown }
   }
-  if (/^https?:\/\//.test(t.path) && !serverSongId(t.path)) return { ...base, kind: 'url', url: t.path }
+  if (/^https?:\/\//.test(t.path)) return { ...base, kind: 'url', url: t.path }
   return null
 }
 

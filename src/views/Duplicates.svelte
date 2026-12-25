@@ -43,7 +43,7 @@
   .group { max-width: 980px; margin-bottom: 14px; padding: 10px 12px; border-radius: var(--r-lg); background: var(--fill); }
   .head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; min-width: 0; }
   .row { display: grid; grid-template-columns: 44px 170px 1fr auto auto; gap: 12px; align-items: center; height: 32px; }
-  .tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); }
+  .tag { font-size: 10px; font-weight: 700; color: var(--text-3); }
   .tag.best { color: var(--signal-sage); }
   .q { font-variant-numeric: tabular-nums; }
   .path { min-width: 0; user-select: text; }

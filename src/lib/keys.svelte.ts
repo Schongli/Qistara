@@ -29,6 +29,7 @@ export const KEYS: Record<string, { any?: boolean; run: () => unknown }> = {
   'Ctrl+N': { any: true, run: newPlaylist },
   'Ctrl+,': { any: true, run: () => nav.root({ name: 'settings' }) },
   'Ctrl+/': { any: true, run: () => (ui.shortcuts = !ui.shortcuts) },
+  'Ctrl+B': { any: true, run: () => (settings.rail = !settings.rail) },
   'Ctrl+Shift+M': { any: true, run: () => (ui.mini ? exitMini() : enterMini()) },
   'Ctrl+I': { any: true, run: () => (queue.current && queue.current.id > 0 && !showingVideo() ? (ui.tagEditor = [queue.current]) : false) },
   '?': { run: () => (ui.shortcuts = true) },

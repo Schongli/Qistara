@@ -3,6 +3,8 @@
   import { shown } from '../lib/keys.svelte'
 
   let el = $state<HTMLDivElement>()
+  // where the keyboard was, to give it back when the menu closes
+  let from: HTMLElement | null = null
   let pos = $state({ x: 0, y: 0 })
 
   // keep the menu inside the window, flipping at the right/bottom edges
@@ -10,13 +12,17 @@
     if (!menu.open || !el) return
     const r = el.getBoundingClientRect()
     pos = {
-      x: menu.x + r.width > innerWidth - 8 ? menu.x - r.width : menu.x,
+      x: Math.max(8, menu.x + r.width > innerWidth - 8 ? menu.right - r.width : menu.x),
       y: menu.y + r.height > innerHeight - 8 ? Math.max(8, menu.y - r.height) : menu.y,
     }
-    el.querySelector<HTMLButtonElement>('button')?.focus()
+    if (!el.contains(document.activeElement)) from = document.activeElement as HTMLElement | null
+    el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
   })
 
-  const close = () => (menu.open = false)
+  function close() {
+    menu.open = false
+    if (el?.contains(document.activeElement)) from?.focus?.({ preventScroll: true })
+  }
 </script>
 
 <svelte:window onpointerdown={(e) => menu.open && !el?.contains(e.target as Node) && close()} onblur={close} />
@@ -34,6 +40,7 @@
       if (e.key === 'Escape') (e.stopPropagation(), close())
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault()
+        e.stopPropagation()
         const bs = [...el!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
         const i = bs.indexOf(document.activeElement as HTMLButtonElement)
         bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - 1)) % bs.length]?.focus()

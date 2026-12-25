@@ -28,6 +28,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: 'Alt+Right', label: 'Forward', group: 'Window' },
   { keys: 'Ctrl+Shift+L', label: 'Lyrics pane', group: 'Window' },
   { keys: 'Ctrl+Shift+Q', label: 'Up Next pane', group: 'Window' },
+  { keys: 'Ctrl+B', label: 'Fold the sidebar to icons', group: 'Window' },
   { keys: 'Ctrl+Shift+M', label: 'MiniPlayer', group: 'Window' },
   { keys: 'Ctrl+,', label: 'Settings', group: 'Window' },
   { keys: 'Ctrl+/', label: 'Keyboard shortcuts', group: 'Window' },

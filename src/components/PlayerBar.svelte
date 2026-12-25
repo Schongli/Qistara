@@ -13,16 +13,15 @@
   import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { nav, ui } from '../lib/nav.svelte'
-  import { albumKey, lib } from '../lib/library.svelte'
-  import { isSaved, loveAny } from '../lib/ytsaved.svelte'
+  import { albumKey } from '../lib/library.svelte'
+  import { loveAny, lovedAny } from '../lib/ytsaved.svelte'
   import { videoId } from '../lib/youtube.svelte'
   import { quality, time } from '../lib/format'
   import { setVolume, volume } from '../lib/settings.svelte'
   import { hasVideo, toggleVideo, videoShowing } from '../lib/musicvideo.svelte'
 
   const t = $derived(queue.current)
-  // the library's copy: Love patches it, not the queue's
-  const loved = $derived(t ? (t.id > 0 ? (lib.byId.get(t.id)?.loved ?? t.loved) : isSaved(t)) : false)
+  const loved = $derived(t ? lovedAny(t) : null)
   const youtube = $derived(!!t && !!videoId(t))
   const loveLabel = $derived(youtube ? (loved ? tx('Remove from saved songs') : tx('Save this song')) : loved ? tx('Unlove') : tx('Love'))
   const q = $derived(t ? quality(t) : null)
@@ -31,6 +30,9 @@
   // radio and URL streams; mpv reports a buffer length as their "duration"
   const live = $derived(t?.codec === 'Stream')
   const vol = $derived(volume())
+  // the speaker silences and brings back what it was
+  let before = 60
+  const mute = () => (vol > 0 ? ((before = vol), setVolume(0)) : setVolume(before))
   const toggle = (p: 'lyrics' | 'queue' | 'session') => (ui.panel = ui.panel === p ? '' : p)
   let signalOpen = $state(false)
   let badge = $state<HTMLButtonElement | null>(null)
@@ -46,7 +48,7 @@
         <button class="title ellipsis" disabled={t.id <= 0} onclick={() => nav.go({ name: 'album', key: albumKey(t) })}>{live && icy ? icy : t.title}</button>
         <div class="sub ellipsis">{live ? (icy ? t.title : tx('Live stream')) : t.artist}</div>
       </div>
-      {#if t.id > 0 || youtube}
+      {#if loved !== null}
         <button class="icon-btn press love" class:on={loved} aria-label={loveLabel} title={withKeys(loveLabel, 'Ctrl+L')} aria-pressed={loved} onclick={() => loveAny(t)}>
           <Icon name="Heart" size={16} weight={loved ? 'fill' : 'regular'} />
         </button>
@@ -87,7 +89,7 @@
     </button>
     <button class="icon-btn press eqb" class:on={eq.enabled} aria-label={tx('Equalizer')} title={tx('Equalizer')} onclick={() => nav.root({ name: 'eq' })}><Icon name="SlidersHorizontal" size={17} weight="bold" /></button>
     <div class="vol">
-      {#if vol === 0}<Icon name="SpeakerNone" size={16} />{:else}<Icon name="SpeakerHigh" size={16} />{/if}
+      <button class="icon-btn press" aria-label={vol === 0 ? tx('Unmute') : tx('Mute')} title={vol === 0 ? tx('Unmute') : tx('Mute')} aria-pressed={vol === 0} onclick={mute}><Icon name={vol === 0 ? 'SpeakerX' : 'SpeakerHigh'} size={16} /></button>
       <Slider label={tx('Volume')} value={vol} max={100} live wheel={5} onchange={setVolume} />
     </div>
     <button class="icon-btn press minib" aria-label={tx('MiniPlayer')} title={withKeys('MiniPlayer', 'Ctrl+Shift+M')} onclick={enterMini}><Icon name="PictureInPicture" size={17} /></button>
@@ -98,7 +100,7 @@
 
 <style>
   .player {
-    flex: none; height: var(--player-h); display: grid; grid-template-columns: minmax(180px, 1fr) minmax(300px, 600px) minmax(180px, 1fr);
+    flex: none; height: var(--player-h); display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, min(42%, 600px)) minmax(max-content, 1fr);
     align-items: center; gap: 16px; padding: 0 14px; background: var(--bar); backdrop-filter: var(--blur);
     border-top: 1px solid var(--sep);
   }
@@ -125,7 +127,7 @@
   .sig { margin-right: 6px; }
   .sig:hover, .sig[aria-expanded='true'] { color: var(--text); border-color: var(--text-3); }
   .sig.pure { color: var(--signal-pure); border-color: color-mix(in srgb, var(--signal-pure) 45%, transparent); }
-  .vol { display: flex; align-items: center; gap: 7px; flex: 0 1 110px; min-width: 64px; margin: 0 6px; color: var(--text-2); }
+  .vol { display: flex; align-items: center; gap: 4px; flex: 0 1 138px; min-width: 92px; margin: 0 6px 0 0; }
   .vol :global(.slider) { flex: 1; }
   @media (max-width: 1100px) { .sig { display: none; } }
   @media (prefers-reduced-transparency: reduce) { .player { backdrop-filter: none; } }

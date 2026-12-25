@@ -1,13 +1,15 @@
 import { tx } from './i18n.svelte'
 import { ask } from '@tauri-apps/plugin-dialog'
 import { nav, toast, ui } from './nav.svelte'
-import { albumKey, albumArtist, arrangePlaylists, createPlaylist, deletePlaylist, entryOf, lib, love, type Album, type Playlist, type Track } from './library.svelte'
+import { albumKey, albumArtist, arrangePlaylists, createPlaylist, deletePlaylist, entryOf, lib, type Album, type Playlist, type Track } from './library.svelte'
 import { playlistTracks } from './entries.svelte'
 import { queue } from './queue.svelte'
 import { isPinned, togglePin } from './pins.svelte'
 import { quickDownload } from './downloads.svelte'
 import { itemTracks, linkOf, playItem, songTrack, startRadio, type Item } from './ytmusic.svelte'
-import { isSaved, toggleSaved } from './ytsaved.svelte'
+import { serverSong } from './lyricsources'
+import { cardTracks, openPage, placeOf } from './servers.svelte'
+import { isSaved, loveAny, lovedAny, toggleSaved } from './ytsaved.svelte'
 import type { Rules } from './smart'
 import { exportPlaylist } from './playlistio'
 import { linkFor } from './musicvideo.svelte'
@@ -21,12 +23,15 @@ const YT = 'ytdl://' // YouTube tracks (youtube.svelte.ts)
 /** keys: a shortcut that does the same, shown dimmed on the right. */
 export type MenuItem = { label: string; action: () => void; disabled?: boolean; keys?: string } | 'sep'
 
-export const menu = $state({ open: false, x: 0, y: 0, items: [] as MenuItem[] })
+/** x: its left edge; right: where its right edge goes when there's no room (the pointer, or the button it belongs to). */
+export const menu = $state({ open: false, x: 0, right: 0, y: 0, items: [] as MenuItem[] })
 
+/** A right-click's menu opens at the pointer, a button's under the button (also when the keyboard pressed it). */
 export function openMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault()
   e.stopPropagation()
-  Object.assign(menu, { open: true, x: e.clientX, y: e.clientY, items })
+  const b = e.type === 'click' ? (e.currentTarget as HTMLElement | null)?.getBoundingClientRect() : null
+  Object.assign(menu, { open: true, items, ...(b ? { x: b.left, right: b.right, y: b.bottom + 4 } : { x: e.clientX, right: e.clientX, y: e.clientY }) })
 }
 
 /** Ctrl+N and the sidebar's + menu. */
@@ -68,6 +73,8 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
   const video = one && SHOWS_VIDEO // os.ts: no video in the window on macOS and Linux yet
   const yt = tracks.filter((x) => x.path.startsWith(YT))
   const editable = tracks.filter((x) => x.id > 0 && x.kind === 'audio')
+  const on = one ? serverSong(t.path)?.server : undefined
+  const place = on ? placeOf(t) : undefined
   return tidy([
     ...(play ?? playItems(tracks, from)),
     'sep',
@@ -79,11 +86,13 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
     ...(local && video ? [{ label: linkFor(t) ? tx('Music Video…') : tx('Add Music Video…'), action: () => (ui.musicVideo = t) }] : []),
     ...(album ? [{ label: isPinned(album.key) ? tx('Unpin from Sidebar') : tx('Pin to Sidebar'), action: () => togglePin({ key: album.key, title: album.title, art: album.art }) }] : []),
     ...(album ? [{ label: tx('Go to Artist'), action: () => nav.go({ name: 'artists', artist: album.artist }) }] : []),
+    ...(on && place?.album ? [{ label: tx('Go to Album'), action: () => openPage(on, 'album', place.album!) }] : []),
+    ...(on && place?.artist ? [{ label: tx('Go to Artist'), action: () => openPage(on, 'artist', place.artist!) }] : []),
     ...(local ? [{ label: tx('Go to Album'), action: () => nav.go({ name: 'album', key: albumKey(t) }) }, { label: tx('Go to Artist'), action: () => nav.go({ name: 'artists', artist: albumArtist(t) }) }] : []),
     'sep',
     ...playlistItems(tracks, album?.title ?? (one ? t.album || t.title : tracks.every((x) => x.album && x.album === t.album) ? t.album : tx('New Playlist'))),
     'sep',
-    ...(one && t.id > 0 ? [{ label: t.loved ? tx('Unlove') : tx('Love'), action: () => love(t) }] : []),
+    ...(one && (t.id > 0 || on) ? [{ label: lovedAny(t) ? tx('Unlove') : tx('Love'), action: () => loveAny(t) }] : []),
     ...(editable.length ? [{ label: editable.length > 1 ? (album ? tx('Get Info for Album…') : tx('Get Info for {0}…', plural(editable.length, 'Song'))) : tx('Get Info…'), action: () => (ui.tagEditor = editable) }] : []),
     ...(local ? [{ label: tx("Qur'an: Choose Surah…"), action: () => (ui.quranPick = t) }] : []),
     ...(one && !t.path.includes('://') ? [{ label: tx('Show in {0}', FILE_MANAGER), action: () => reveal(t.path) }] : []),
@@ -143,6 +152,21 @@ export async function removePlaylist(p: Playlist) {
 /** For a group of songs with a page of their own: an artist, a composer, a genre. */
 export const groupMenu = (tracks: Track[], open: () => void, name: string): MenuItem[] =>
   tidy([...playItems(tracks), 'sep', { label: tx('Open'), action: open }, 'sep', ...playlistItems(tracks, name)])
+
+/** A card on one of your servers: an album, artist or playlist. */
+export function serverMenu(server: string, i: Item): MenuItem[] {
+  const withSongs = (then: (t: Track[]) => unknown) => () => cardTracks(server, i).then(then).catch((e) => toast(String(e)))
+  return [
+    { label: tx('Play'), action: withSongs((t) => queue.play(t)) },
+    { label: tx('Shuffle'), action: withSongs(shuffle) },
+    { label: tx('Play Next'), action: withSongs((t) => queue.playNext(t)) },
+    { label: tx('Play Later'), action: withSongs((t) => queue.playLater(t)) },
+    'sep',
+    { label: tx('Open'), action: () => openPage(server, i.kind as 'album', i.id) },
+    ...(i.artists[0]?.id ? [{ label: tx('Go to Artist'), action: () => openPage(server, 'artist', i.artists[0].id!) }] : []),
+    { label: tx('Add to Playlist…'), action: withSongs((tracks) => (ui.addTo = { tracks, name: i.title })) },
+  ]
+}
 
 /** A YT Music card: a song, album, playlist or artist. */
 export function ytmMenu(i: Item, open: (i: Item) => void): MenuItem[] {

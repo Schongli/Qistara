@@ -3,7 +3,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { fileTrack, mediaExtensions, type Track } from './library.svelte'
-import { toast } from './nav.svelte'
+import { isMusicLink } from './links.svelte'
+import { toast, ui } from './nav.svelte'
 import { queue } from './queue.svelte'
 import { isYouTubeLink } from './videolink'
 import { openLink } from './youtube.svelte'
@@ -29,12 +30,16 @@ export async function openFiles() {
   if (f) await playPaths(Array.isArray(f) ? f : [f])
 }
 
-/** Ctrl+V outside a text field: a copied YouTube link opens. */
+/** A link Qistara can do something with: YouTube's opens, another service's playlist can be imported. */
+export const knowsLink = (text: string) => isYouTubeLink(text) || isMusicLink(text)
+export const followLink = (text: string) => (isYouTubeLink(text) ? openLink(text.trim()) : (ui.importLink = text.trim()))
+
+/** Ctrl+V outside a text field: a copied link does the same. */
 export function pasteLink(e: ClipboardEvent) {
   const text = e.clipboardData?.getData('text/plain').trim() ?? ''
-  if ((e.target as HTMLElement).closest?.('input, select, textarea') || !isYouTubeLink(text)) return
+  if ((e.target as HTMLElement).closest?.('input, select, textarea') || !knowsLink(text)) return
   e.preventDefault()
-  void openLink(text)
+  void followLink(text)
 }
 
 // files dropped onto the window play right away (folders belong in Settings → Library)

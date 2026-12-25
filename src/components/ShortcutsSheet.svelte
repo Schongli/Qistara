@@ -80,7 +80,7 @@
   .rec kbd { border-color: var(--accent); }
   .cols { columns: 2 340px; column-gap: 32px; }
   section { break-inside: avoid; margin-bottom: 16px; }
-  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; color: var(--text-2); }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; margin: 0; align-items: center; }
   dt { font-size: 13px; }
   dd { margin: 0; text-align: right; }

@@ -26,7 +26,8 @@ const defaults = {
   // playerBar 'card': set apart from the window's edges. backdrop: the playing cover, or a picture of yours (its name in
   // the art cache), behind the app; backdropDim: how much of the theme lies over it
   playerBar: 'bar' as 'bar' | 'card', backdrop: '' as '' | 'cover' | 'picture', backdropArt: '', backdropDim: 0.8,
-  hiddenNav: [] as string[],
+  // the sidebar: places left out, folded to icons (Ctrl+B), and the library's pages listed under it
+  hiddenNav: [] as string[], rail: false, libraryOpen: false,
   // the interface's language (i18n.svelte.ts); 'auto' = the system's
   language: 'auto' as 'auto' | Language,
   // your own keys for shortcuts (shortcuts.ts): its keys there → yours, '' = none

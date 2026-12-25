@@ -3,7 +3,8 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { best, words } from './find'
 import { byName, collator } from './format'
-import { youtubeSongId } from './lyricsources'
+import { SvelteMap } from 'svelte/reactivity'
+import { serverSong, youtubeSongId } from './lyricsources'
 
 export interface Track {
   id: number
@@ -130,10 +131,12 @@ export async function love(t: Track, loved = !t.loved) {
   await invoke('love', { id: t.id, loved })
 }
 
-/** What a playlist keeps of a song: nothing for a radio stream, or your server's songs (their addresses carry your sign-in). */
-export const entryOf = (t: Track): Entry | null => (t.id > 0 ? t.id : youtubeSongId(t.path) ? t.path : null)
+/** Whether a song that isn't a file can be kept by its path: YouTube's and your servers' can, a radio stream isn't one. */
+export const keeps = (path: string) => !!youtubeSongId(path) || !!serverSong(path)
+/** What a playlist keeps of a song. */
+export const entryOf = (t: Track): Entry | null => (t.id > 0 ? t.id : keeps(t.path) ? t.path : null)
 
-/** The YouTube songs among `tracks`, described for the database; the page knows them from now on. */
+/** The songs among `tracks` that aren't files, described for the database; the page knows them from now on. */
 function describe(tracks: Track[]): Stream[] {
   const songs = tracks
     .filter((t) => typeof entryOf(t) === 'string')
@@ -169,7 +172,7 @@ export async function arrangePlaylists(list: Playlist[]) {
   await invoke('playlist_arrange', { order: list.map((p) => [p.id, p.folder]) })
 }
 
-/** A YouTube song was heard: it joins the history and Your Top. */
+/** A song that isn't a file was heard: it joins the history and Your Stats. */
 export async function streamPlayed(t: Track) {
   const [song] = describe([t])
   const at = song && (await invoke<number | null>('stream_played', { song }))
@@ -191,12 +194,29 @@ listen<string>('scan-error', (e) => {
   lib.error = e.payload
 })
 
+// covers from your servers, fetched once each into streaming/art (servers.rs): "server:<server>/<cover>" → its name there
+const fetched = new SvelteMap<string, string | null>()
+const asked = new Set<string>()
+function serverArt(art: string): string | null {
+  if (!asked.has(art)) {
+    asked.add(art)
+    invoke<string | null>('server_cover', { art }).then((name) => fetched.set(art, name), () => fetched.set(art, null))
+  }
+  return fetched.get(art) ?? null
+}
+/** After Settings › Storage empties streaming/: fetch covers again instead of pointing at deleted files. */
+export function forgetCovers() {
+  asked.clear()
+  fetched.clear()
+}
+
 /**
- * A cover as the page can show it: a library cover by cache name, a streamed one ("stream:<name>", your server's
- * and YT Music's, kept in streaming/art), a remote https picture as it is, or a session host's small JPEG.
+ * A cover as the page can show it: a library cover by cache name, a server's, a streamed one ("stream:<name>", kept in
+ * streaming/art), a remote https picture as it is, or a session host's small JPEG.
  */
 export function artUrl(art: string | null | undefined): string | null {
   if (!art) return null
+  if (art.startsWith('server:')) return artUrl(serverArt(art))
   if (art.startsWith('https://') || art.startsWith('data:image/jpeg;base64,')) return art
   if (art.startsWith('stream:')) return lib.streamArtDir ? convertFileSrc(joinPath(lib.streamArtDir, art.slice(7))) : null
   return lib.artDir ? convertFileSrc(joinPath(lib.artDir, art)) : null
@@ -205,8 +225,11 @@ export function artUrl(art: string | null | undefined): string | null {
 export const addFolder = (path: string) => invoke('add_folder', { path })
 export const removeFolder = (path: string) => invoke('remove_folder', { path })
 export const rescan = () => invoke('rescan')
-export const largeCover = (path: string) =>
-  invoke<string | null>('cover', { path }).then((p) => (p ? convertFileSrc(p) : null))
+/** The biggest picture there is of a song's cover: its file's own, its server's, or YT Music's at a larger size. */
+export const largeCover = ({ path, art }: Pick<Track, 'path' | 'art'>): Promise<string | null> =>
+  art?.startsWith('https://')
+    ? Promise.resolve(art.replace(/=w\d+-h\d+/, '=w1200-h1200'))
+    : invoke<string | null>('cover', { path, art }).then((p) => (p ? convertFileSrc(p) : null))
 
 let extensions: Promise<{ audio: string[]; video: string[] }> | null = null
 /** Supported file extensions, from the scanner so the lists never drift. */

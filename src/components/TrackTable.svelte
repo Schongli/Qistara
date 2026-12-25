@@ -5,19 +5,20 @@
   import Artwork from './Artwork.svelte'
   import Playing from './Playing.svelte'
   import Stars from './Stars.svelte'
-  import { love, rate, type Track } from '../lib/library.svelte'
+  import { rate, type Track } from '../lib/library.svelte'
   import { queue } from '../lib/queue.svelte'
   import { mpv, SHOWS_VIDEO, warmOnHover } from '../lib/player.svelte'
   import { videoId, watchTrack } from '../lib/youtube.svelte'
-  import { isSaved, toggleSaved } from '../lib/ytsaved.svelte'
+  import { loveAny, lovedAny } from '../lib/ytsaved.svelte'
   import { dropzone, type Drag } from '../lib/dnd.svelte'
   import { Selection, songRow } from '../lib/rows.svelte'
   import { plural, time } from '../lib/format'
   import { settings } from '../lib/settings.svelte'
   import VirtualList from './VirtualList.svelte'
 
-  let { tracks, counts, list, ondropped, onremove }: {
+  let { tracks, counts, numbered = false, list, ondropped, onremove }: {
     tracks: Track[]
+    numbered?: boolean // an album: its own track numbers
     counts?: Map<number, number> // play counts for "Your Top"
     list?: string // a playlist's rows: names the list, so rows dropped in it move rather than being added
     ondropped?: (d: Drag, at: number, after: boolean) => void
@@ -29,13 +30,16 @@
   const rowHeight = $derived(50 * (settings.density === 'compact' ? 0.7778 : 1))
 </script>
 
-<div class="table" class:counts class:removable={!!onremove} role="list" data-rows>
+<div class="table" class:counts class:numbered class:removable={!!onremove} role="list" data-rows>
   <VirtualList items={tracks} {rowHeight} page overscan={8}>
     {#snippet empty()}<p class="t-sub empty">{tx('No songs here yet.')}</p>{/snippet}
     {#snippet row(t: Track, i: number)}
     {@const on = queue.current?.id === t.id}
-    <!-- a YouTube or server song isn't in the library: no ratings or Love (YouTube's can be saved) -->
+    <!-- a song that isn't in the library has no rating; YouTube's can be saved, a server's loved there -->
     {@const remote = t.id <= 0}
+    {@const yt = remote && !!videoId(t)}
+    {@const loved = lovedAny(t)}
+    {@const label = yt ? (loved ? tx('Remove from saved songs') : tx('Save')) : loved ? tx('Unlove') : tx('Love')}
     {@const row = songRow(sel, tracks, i, { list, onremove })}
     {@const hover = remote ? warmOnHover(() => t) : null}
     <div
@@ -48,26 +52,17 @@
       onpointerdown={(e) => { hover?.onpointerdown(); row.onpointerdown(e) }}
       {@attach dropzone({ takes: (d) => !!ondropped && d.tracks.length > 0, drop: (d, after) => ondropped?.(d, i, after) })}
     >
-      <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{counts ? i + 1 : ''}{/if}</span>
-      <Artwork art={t.art} size="34px" radius="4px" shadow={false} />
+      <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{numbered ? (t.track ?? '') : i + 1}{/if}</span>
+      {#if !numbered}<Artwork art={t.art} size="34px" radius="4px" shadow={false} />{/if}
       <span class="txt"><span class="ellipsis">{t.title}</span><span class="t-sub ellipsis">{t.artist}</span></span>
-      <span class="album t-sub ellipsis">{t.album}</span>
+      {#if !numbered}<span class="album t-sub ellipsis">{t.album}</span>{/if}
       {#if counts}<span class="plays t-sub">{plural(counts.get(t.id) ?? 0, "play")}</span>{/if}
-      {#if remote && videoId(t)}
-        <span class="rate">
-          {#if SHOWS_VIDEO}<button class="watch" aria-label={tx('Watch the video of {0}', t.title)} title={tx('Watch video')} onclick={() => queue.play([watchTrack(t)!])}><Icon name="FilmStrip" size={15} /></button>{/if}
-        </span>
-        {@const saved = isSaved(t)}
-        <button class="heart" class:loved={saved} aria-label={saved ? tx('Remove from saved songs') : tx('Save')} title={saved ? tx('Remove from saved songs') : tx('Save')} aria-pressed={saved} onclick={() => toggleSaved(t)}>
-          <Icon name="Heart" size={14} weight={saved ? 'fill' : 'regular'} />
-        </button>
-      {:else if remote}
-        <span></span><span></span>
-      {:else}
-        <span class="rate"><Stars value={t.rating} onchange={(v) => rate(t, v)} /></span>
-        <button class="heart" class:loved={t.loved} aria-label={t.loved ? tx('Unlove') : tx('Love')} aria-pressed={t.loved} onclick={() => love(t)}>
-          <Icon name="Heart" size={14} weight={t.loved ? 'fill' : 'regular'} />
-        </button>
+      <span class="rate">
+        {#if !remote}<Stars value={t.rating} onchange={(v) => rate(t, v)} />
+        {:else if yt && SHOWS_VIDEO}<button class="watch" aria-label={tx('Watch the video of {0}', t.title)} title={tx('Watch video')} onclick={() => queue.play([watchTrack(t)!])}><Icon name="FilmStrip" size={15} /></button>{/if}
+      </span>
+      {#if loved === null}<span></span>{:else}
+        <button class="heart" class:loved aria-label={label} title={label} aria-pressed={loved} onclick={() => loveAny(t)}><Icon name="Heart" size={14} weight={loved ? 'fill' : 'regular'} /></button>
       {/if}
       <span class="tm t-sub">{time(t.duration)}</span>
       {#if onremove}
@@ -82,14 +77,16 @@
   .table { border-top: 1px solid var(--sep); }
   .table.counts { --plays: 72px; }
   .table.removable { --rm: 22px; }
+  /* an album's own songs: one cover and one name for all of them are above */
+  .table.numbered { --art:; --album:; }
   .row {
-    display: grid; grid-template-columns: 28px 34px minmax(160px, 2fr) minmax(100px, 1.4fr) var(--plays,) 78px 26px 48px var(--rm,);
+    display: grid; grid-template-columns: 28px var(--art, 34px) minmax(160px, 2fr) var(--album, minmax(100px, 1.4fr)) var(--plays,) 78px 26px 48px var(--rm,);
     align-items: center; gap: 12px; height: 100%; padding: 0 8px; border-radius: var(--r);
   }
   .row:hover { background: var(--fill); }
   .row.on .txt > :first-child { color: var(--accent); }
   .row.sel { background: var(--fill-2); }
-  .num { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; display: flex; justify-content: flex-end; }
+  .num { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; display: flex; justify-content: flex-end; }
   .txt { display: grid; min-width: 0; line-height: 17px; }
   .plays { font-variant-numeric: tabular-nums; text-align: right; }
   .rate { display: flex; justify-content: flex-end; opacity: 0; transition: opacity 120ms; }
@@ -107,7 +104,7 @@
   .empty { padding: 16px 8px; }
   @media (hover: none) { .rate, .heart, .rm { opacity: 1; } }
   @media (max-width: 600px) {
-    .row { grid-template-columns: 22px 34px minmax(0, 1fr) auto auto; gap: 10px; padding: 0 4px; }
+    .row { grid-template-columns: 22px var(--art, 34px) minmax(0, 1fr) auto auto; gap: 10px; padding: 0 4px; }
     .album, .plays, .rate, .heart, .row > span:empty:not(.num) { display: none; }
   }
 </style>

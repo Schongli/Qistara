@@ -26,7 +26,7 @@
   import { plural } from '../lib/format'
   import { LANGUAGES, languageName, targetFor } from '../lib/translate'
   import { installDictionary, learn } from '../lib/learn.svelte'
-  import { forgetCovers } from '../lib/subsonic.svelte'
+  import { forgetCovers } from '../lib/library.svelte'
   import { usePack } from '../lib/icons.svelte'
   import { discord } from '../lib/discord.svelte'
   import { queue } from '../lib/queue.svelte'
@@ -42,7 +42,7 @@
 
   const TABS = [
     ['general', 'General', 'Gear'], ['appearance', 'Appearance', 'PaintBrush'], ['playback', 'Playback', 'SpeakerHigh'],
-    ['lyrics', 'Lyrics', 'Quotes'], ['providers', 'Providers', 'PlugsConnected'], ['integrations', 'Integrations', 'LinkSimple'],
+    ['lyrics', 'Lyrics', 'Quotes'], ['providers', 'Accounts', 'UserCircle'], ['integrations', 'Integrations', 'LinkSimple'],
   ] as const
   const DENSITY = [['comfortable', 'Comfortable'], ['compact', 'Compact']] as const
   const PACKS = [['phosphor', 'Phosphor'], ['lucide', 'Lucide'], ['iconoir', 'Iconoir'], ['remix', 'Remix'], ['solar', 'Solar']] as const
@@ -503,7 +503,7 @@
     <section>
       <h2 class="t-h2">{tx('Sidebar items')}</h2>
       <div class="group checks">
-        {#each NAV.flatMap((g) => g.items) as it (it.id)}
+        {#each NAV.flatMap((g) => g.items).filter((i) => i.id !== 'providers') as it (it.id)}
           <label class="check"><input type="checkbox" checked={!settings.hiddenNav.includes(it.id)} onchange={() => toggleNav(it.id)} />{tx(it.label)}</label>
         {/each}
       </div>
@@ -754,7 +754,7 @@
   .hint { font-size: 12px; color: var(--text-2); }
   .btns { display: flex; gap: 8px; flex: none; }
   .hint.bad { color: var(--signal-veil); }
-  h3.sub { margin: 16px 0 8px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  h3.sub { margin: 16px 0 8px; font-size: 12px; font-weight: 650; color: var(--text-2); }
   p.line { margin: 0; }
   .notes { max-height: 180px; overflow: auto; padding: 10px 14px; border-bottom: 1px solid var(--sep); font-size: 12.5px; line-height: 1.5; color: var(--text-2); white-space: pre-wrap; }
   .dim { width: 160px; }

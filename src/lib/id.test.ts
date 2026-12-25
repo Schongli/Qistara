@@ -39,7 +39,7 @@ const SAME = new Set([
   'YT Music', 'Server', 'Spotify', 'Apple Music', 'Tidal', 'Bit-perfect', 'Sound Check', 'Volume {0}%', 'Rating',
   'Format', 'Genre', 'MusicBrainz', 'File', 'Menu', 'Normal', ' · {0} fps', 'Bitrate', 'Audio', ' · bitstream',
   '{0} album', 'AAC', '{0} Hz', 'Equalizer APO / AutoEQ', 'Band {0}, {1}', 'Band', 'Gain', 'Preamp',
-  'Playlist', 'Navidrome / Subsonic', 'spotify.com/account/apps', 'Spotify Developer Dashboard', 'Create app',
+  'Playlist', 'spotify.com/account/apps', 'Spotify Developer Dashboard', 'Create app',
   'Web API', 'Client ID', 'Spotify Client ID', 'Certificates, Identifiers & Profiles › Keys',
   'Media Services (MusicKit)', 'Team ID', 'Key ID', 'Apple Team ID', 'MusicKit Key ID',
   'TIDAL Developer Dashboard', 'user.read', 'collection.read', 'playlists.read', 'Tidal Client ID', '{0} folder',
@@ -48,7 +48,7 @@ const SAME = new Set([
   'ListenBrainz user token', '{0} playlist', 'Hi-Res', '{0} video', 'Radio', 'M4A', 'MP3 320', 'MP3 192',
   'MP3 128', 'brew.sh', 'Ubuntu, Debian, Mint', 'Fedora', 'Arch, Manjaro', 'openSUSE', 'LRCLIB',
   'NetEase Cloud Music', 'Kugou', 'Sample Rate (Hz)', 'Bit Depth', 'Bitrate (kbps)', 'Lossless', 'Peak',
-  'Low Shelf', 'High Shelf', 'Low Cut', 'High Cut', 'Loudness',
+  'YouTube: {0}', 'Low Shelf', 'High Shelf', 'Low Cut', 'High Cut', 'Loudness',
 ])
 
 describe('the Indonesian interface', () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tx } from './lib/i18n.svelte'
   import { tick, untrack } from 'svelte'
-  import Sidebar from './components/Sidebar.svelte'
+  import Sidebar, { LIBRARY } from './components/Sidebar.svelte'
   import TopBar from './components/TopBar.svelte'
   import PlayerBar from './components/PlayerBar.svelte'
   import RightPanel from './components/RightPanel.svelte'
@@ -13,6 +13,7 @@
   import YtmPage from './views/YtmPage.svelte'
   import Providers from './views/Providers.svelte'
   import Server from './views/Server.svelte'
+  import ServerPage from './views/ServerPage.svelte'
   import ServiceView from './views/ServiceView.svelte'
   import ContextMenu from './components/ContextMenu.svelte'
   import NowPlaying from './components/NowPlaying.svelte'
@@ -37,6 +38,8 @@
   import Duplicates from './views/Duplicates.svelte'
   import SmartEditor from './components/SmartEditor.svelte'
   import SurahPicker from './components/SurahPicker.svelte'
+  import CoverView from './components/CoverView.svelte'
+  import ImportLink from './components/ImportLink.svelte'
   import TagEditor from './components/TagEditor.svelte'
   import { createPlaylist, updatePlaylist } from './lib/library.svelte'
   import type { Rules } from './lib/smart'
@@ -51,6 +54,8 @@
   import { combo, shortcutFor } from './lib/shortcuts'
   import { KEYS, showingVideo } from './lib/keys.svelte'
   import { settings } from './lib/settings.svelte'
+  import { servers } from './lib/servers.svelte'
+  import { saved } from './lib/ytsaved.svelte'
   import QuickSearch from './components/QuickSearch.svelte'
   import Backdrop from './components/Backdrop.svelte'
   import ShortcutsSheet from './components/ShortcutsSheet.svelte'
@@ -80,6 +85,14 @@
   const r = $derived(nav.route)
   // full-height views manage their own scrolling (virtual lists, split panes)
   const fixed = $derived(r.name === 'songs' || r.name === 'artists' || r.name === 'composers')
+  // the library's pages are tabs of one place, under the bar
+  const tabs = $derived(LIBRARY.some((i) => i.route.name === r.name))
+
+  // the bar gets a ground of its own once the page (or a list in it) has scrolled under it
+  function scrolled(e: Event) {
+    const el = e.target as HTMLElement
+    if (el === content || (el.dataset.scroll !== undefined && el.scrollHeight > el.clientHeight + 1)) ui.scrolled = el.scrollTop > 6
+  }
 
   async function saveSmart(name: string, rules: Rules) {
     const e = ui.editor
@@ -95,6 +108,7 @@
   $effect(() => {
     r
     const to = nav.restore
+    if (to !== 'keep') ui.scrolled = false
     tick().then(() => content && restore(content, to))
   })
 
@@ -113,7 +127,7 @@
   })
 </script>
 
-<svelte:window onkeydown={keys} onpaste={pasteLink} onmouseup={(e) => e.button === 3 && nav.back()} />
+<svelte:window onkeydown={keys} onpaste={pasteLink} onmouseup={(e) => (e.button === 3 ? nav.back() : e.button === 4 && nav.forward())} />
 
 {#if ui.mini}<MiniPlayer />{/if}
 <div class="app" class:video class:hidden={ui.mini} class:card={settings.playerBar === 'card'} class:walled={!!settings.backdrop}>
@@ -121,11 +135,11 @@
   <div class="row">
   <Sidebar />
   <main class="main">
-    <TopBar caps={!ui.panel} />
-    <div class="content" class:fixed bind:this={content}>
+    <TopBar caps={!ui.panel} solid={fixed} {tabs} />
+    <div class="content" class:fixed class:tabs bind:this={content} onscrollcapture={scrolled}>
       {#if !lib.loaded}
         <!-- library loads in a few ms; avoid a flash of the welcome screen -->
-      {:else if !lib.folders.length && r.name === 'home'}
+      {:else if r.name === 'home' && !lib.folders.length && servers.loaded && !servers.list.length && !queue.current && !saved.heard.length}
         <Welcome />
       {:else if r.name === 'home'}
         <Home />
@@ -178,7 +192,9 @@
       {:else if r.name === 'providers'}
         <Providers />
       {:else if r.name === 'server'}
-        <Server />
+        {#key r.id}<Server id={r.id} tab={r.tab} />{/key}
+      {:else if r.name === 'serverPage'}
+        {#key r.server + r.id}<ServerPage server={r.server} kind={r.kind} id={r.id} />{/key}
       {:else if r.name === 'apple' || r.name === 'tidal'}
         {#key r.name}<ServiceView kind={r.name} />{/key}
       {/if}
@@ -210,6 +226,8 @@
 {#if ui.quranPick}
   <SurahPicker track={ui.quranPick} onclose={() => (ui.quranPick = null)} />
 {/if}
+{#if ui.importLink !== null}<ImportLink link={ui.importLink} onclose={() => (ui.importLink = null)} />{/if}
+{#if ui.cover}<CoverView {...ui.cover} onclose={() => (ui.cover = null)} />{/if}
 {#if ui.quick}<QuickSearch onclose={() => (ui.quick = false)} />{/if}
 {#if ui.toFolder !== null}<ToFolder id={ui.toFolder} onclose={() => (ui.toFolder = null)} />{/if}
 {#if ui.addTo}
@@ -244,7 +262,9 @@
   .toast .act:hover { background: var(--fill-2); }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
   .main { position: relative; flex: 1; min-width: 0; background: var(--bg); }
-  .content { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--bar-h) + 28px) 28px 48px; }
+  /* isolated: a page's light (Field.svelte) lies behind all of it, not behind the app */
+  .content { position: absolute; inset: 0; isolation: isolate; overflow-y: auto; padding: calc(var(--bar-h) + 24px) 28px 48px; }
+  .content.tabs { --bar-h: calc(var(--top-h) + 40px); }
   .content.fixed { overflow: hidden; padding: 0; }
   .scrim { display: none; }
   @media (max-width: 600px) {

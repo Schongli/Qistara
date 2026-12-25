@@ -1,4 +1,5 @@
-@import '@fontsource-variable/inter';
+/* with its optical sizes: large titles get Inter's own display cut */
+@import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/amiri-quran/arabic.css';
 
 /* One set of tokens for both themes: light-dark() follows color-scheme, which follows Windows unless
@@ -40,7 +41,9 @@
   --r-xl: calc(16px * var(--rk));
   --r-art: calc(8px * var(--rk));
   --blur: blur(30px) saturate(180%);
-  --bar-h: 48px;
+  /* bar-h: what covers a page's top (App adds the library's tabs to it); top-h: the bar itself */
+  --top-h: 48px;
+  --bar-h: var(--top-h);
   --player-h: 76px;
   --density: 1;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -95,6 +98,9 @@ option, optgroup { background-color: var(--bg-2); color: var(--text); }
   border-radius: var(--r); background: var(--fill-2); font-weight: 600;
 }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
+/* what a page is for: Play, and the round buttons beside it */
+.btn.big { height: 42px; padding: 0 22px 0 18px; border-radius: 21px; font-size: 14.5px; gap: 9px; }
+.round-btn { width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 50%; }
 .icon-btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); color: var(--text-2); }
 .icon-btn:hover { background: var(--fill); color: var(--text); }
 .icon-btn.on { color: var(--accent); }
