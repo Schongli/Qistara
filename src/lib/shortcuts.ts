@@ -22,7 +22,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: 'Ctrl+F', label: 'Search (in Settings: search settings)', group: 'Library' },
   { keys: 'Ctrl+N', label: 'New playlist', group: 'Library' },
   { keys: 'Ctrl+O', label: 'Open files', group: 'Library' },
-  { keys: 'Ctrl+V', label: 'Open a copied YouTube link', group: 'Library', fixed: true },
+  { keys: 'Ctrl+V', label: 'Open a copied link (YouTube, or a playlist elsewhere)', group: 'Library', fixed: true },
   { keys: 'Ctrl+I', label: 'Get Info for the playing song', group: 'Library' },
   { keys: 'Alt+Left', label: 'Back', group: 'Window' },
   { keys: 'Alt+Right', label: 'Forward', group: 'Window' },

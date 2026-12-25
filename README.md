@@ -16,13 +16,14 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
   Video works like VLC: subtitles, audio tracks, chapters, speed, A-B loop, frame step, screenshots, resume.
   YouTube songs play with their video on request, and your own songs can show a music video over them while what
   you hear stays your lossless file.
-- **Library.** Watched folders, plus Home, Albums, Artists, Genres, Composers, Songs, Videos, History and search.
+- **Home** opens on the song you're playing, with what's next, your playlists and what's new.
+- **Library.** Watched folders, plus Albums, Artists, Genres, Composers, Songs, Videos, History and search.
   Albums pinned to the sidebar, Lossless and Hi-Res badges, and a duplicate finder. **Quick Search** (Ctrl+K) finds any
   song, page or action from the keyboard.
 - **Playback.** Gapless queue with Up Next, shuffle, repeat and Autoplay. A player bar, a lyrics and Up Next pane
   beside the library, full-screen Now Playing, MiniPlayer, sleep timer, media keys, and scroll-wheel volume.
 - **Lyrics.**
-  - Synced lyrics from TTML, LRC, embedded tags, your Navidrome/Subsonic server, [LRCLIB](https://lrclib.net),
+  - Synced lyrics from TTML, LRC, embedded tags, your own music server, [LRCLIB](https://lrclib.net),
     NetEase or Kugou, asked in the order you set, with word-by-word highlight (and an option to prefer word timing).
   - Translation under each line: with Google, or offline on this PC with Firefox's translator and language packs from
     Mozilla (Google first and this PC when it's busy, by default).
@@ -31,7 +32,8 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
     word meanings, transliteration and the Kemenag, Saheeh International and Clear Quran translations, the ayah
     being recited kept in view, and words saved to Vocabulary. In English or Indonesian, with Kemenag surah names
     and Indonesian titles (`QS`, `murotal`) recognised.
-- **Organise.** Playlists that mix your files with YouTube songs, in folders, by drag and drop. Smart playlists, ratings,
+- **Organise.** Playlists that mix your files with YouTube songs and your server's, in folders, by drag and drop. Paste a
+  link to a public Spotify, Apple Music, Tidal or Deezer playlist to bring it over, no account needed. Smart playlists, ratings,
   favorites, M3U8 import and export, and a backup of it all in one file.
 - **Your Stats.** Time listened, days in a row, when you listen, and your top songs, artists and albums.
 - **Tag editor.** Safe writes (copy, write, verify, then replace), with MusicBrainz and Cover Art Archive lookup.
@@ -46,20 +48,21 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
   same song at the same moment, your own files included, and chat beside it. End-to-end encrypted.
 - **English and Indonesian**, following your system or as you choose.
 - **Discord.** Show what you're listening to on your Discord profile (off until you turn it on).
-- **Sources (Providers), all optional.**
+- **Accounts and servers, all optional.**
   - **YT Music:** Home, search, albums, artists, playlists and radio, as a guest or signed in (your Home and your
     Library: Liked Music, playlists, albums, artists). Save songs and follow artists (for their new releases)
     without an account, paste a link to play it, and find
     your queue again after a restart. Songs play from Qistara's own streaming engine, which starts them as the first
     bytes arrive and fetches the next ones ahead.
-  - **Navidrome / Subsonic:** browse and stream your own server; FLAC streams as stored, so it stays bit-perfect.
+  - **Your own music server:** Navidrome, Jellyfin or anything else that speaks Subsonic, signed in with your name and
+    password (or a Jellyfin Quick Connect code), several at once. FLAC streams as stored, so it stays bit-perfect; songs
+    can be downloaded, loved and kept in playlists.
   - **YouTube:** search, playlists and videos with captions and chapters; downloads through
     [yt-dlp](https://github.com/yt-dlp/yt-dlp). Sign in with Google in a
     small window of Qistara's (or with Firefox's cookies or a cookies.txt file) for your library, age-restricted
-    songs and Premium audio.
-  - **Spotify, Apple Music, Tidal:** import your playlists as playlists of your own files, with what you don't have
-    filled in from YT Music if you like, plus a Spotify Connect
-    remote. Their streams are DRM-protected, so they never play or download here.
+    songs and Premium audio. Parts of music videos that aren't music can be skipped (SponsorBlock).
+  - **Spotify, Apple Music, Tidal:** connect an account to import all your playlists at once as playlists of your own
+    files, with what you don't have filled in from YT Music if you like, plus a Spotify Connect remote. Their streams are DRM-protected, so they never play or download here.
   - Last.fm and ListenBrainz scrobbling, and internet radio ([Radio Browser](https://www.radio-browser.info)).
 - **Downloads.** Paste links (videos, songs, playlists, channels) and pick Video (best down to 240p) or Audio
   (original, M4A, MP3 320/192/128), with each size shown for a single link, into a folder that joins your library.
@@ -149,12 +152,14 @@ Qistara has no account, no telemetry and no servers of its own. It only contacts
 | Lindera.dev | you install the Japanese dictionary | nothing but the download |
 | The people in your session | you host or join one | the shared songs and your chat, straight between you and them, encrypted |
 | Discord (the app on your PC) | you turn it on | title, artist, album, times; a cover only when it's already a public https picture |
-| Your Subsonic server | you sign in to it | your user name and a salted password hash, only to that server; a song's id when its lyrics are looked up |
+| Your music servers | you sign in to them | only to that server: your user name and password when you sign in to Jellyfin (then a token), or a salted password hash with each request (Subsonic); which songs you browse, play, love and look up lyrics for |
+| Spotify, Apple Music, Tidal, Deezer (their public pages) | you import a playlist from its link | the playlist's or album's id |
+| SponsorBlock (sponsor.ajay.app) | you turn on "Skip what isn't music" and a YouTube song plays | the first four digits of a hash of the video's id, which about 90 videos share |
 | Last.fm, ListenBrainz | you connect your own account | each song you hear: title, artist, album, length and when |
 | Spotify, Apple Music, Tidal | you connect your own account | what that feature needs |
 
 Requests identify themselves only as `Qistara/<version>` (the streaming engine as the YouTube app it asks as).
-Last.fm keys, your ListenBrainz token, your server password and the Spotify, Apple Music and Tidal sign-ins are kept in the OS secret store
+Last.fm keys, your ListenBrainz token, your servers' passwords and tokens and the Spotify, Apple Music and Tidal sign-ins are kept in the OS secret store
 (Windows Credential Manager, the macOS Keychain, Secret Service on Linux). Your YouTube sign-in is kept encrypted in
 Qistara's data folder, its key in that same store.
 
@@ -174,6 +179,7 @@ folders are left as they were, and the old app can be uninstalled.
   [translation models](https://github.com/mozilla/translations); language detection by [franc](https://github.com/wooorm/franc).
 - Downloads and YouTube by [yt-dlp](https://github.com/yt-dlp/yt-dlp), with [Deno](https://deno.com) as its JavaScript runtime; Qur'an text from [quran.com](https://quran.com)
   and [fawazahmed0/quran-api](https://github.com/fawazahmed0/quran-api); Arabic font: [Amiri Quran](https://www.amirifont.org).
+- Parts to skip in music videos from [SponsorBlock](https://sponsor.ajay.app) (data: CC BY-NC-SA 4.0).
 - Icons by [Phosphor](https://phosphoricons.com) (MIT), [Lucide](https://lucide.dev) (ISC), [Iconoir](https://iconoir.com) (MIT),
   [Remix Icon](https://remixicon.com) (Apache 2.0) and [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design (CC BY 4.0),
   through [Iconify](https://iconify.design); font: [Inter](https://rsms.me/inter/).
@@ -184,7 +190,7 @@ folders are left as they were, and the old app can be uninstalled.
   [Kanagawa](https://github.com/rebelot/kanagawa.nvim) (Ukiyo) and [One Dark](https://github.com/atom/atom/tree/master/packages/one-dark-ui) (Slate).
   WibuFest's colours come from the WibuFest logo.
 
-Qistara is not affiliated with Apple, Spotify, Tidal, Google, YouTube, NetEase, Kugou or Discord.
+Qistara is not affiliated with Apple, Spotify, Tidal, Deezer, Google, YouTube, Navidrome, Jellyfin, NetEase, Kugou or Discord.
 
 ## License
 

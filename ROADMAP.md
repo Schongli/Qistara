@@ -156,6 +156,21 @@ hand:
 - [ ] The tray on Windows and the menu bar on macOS; a clicked invite on Windows and macOS
 - [ ] Filling an import from YT Music, new releases, and Sound Check on YouTube songs, against the real YouTube
 - [ ] ListenBrainz with a real account
-- [ ] Crossfade, Jellyfin, more than one music server, CUE sheets: ideas for later
+- [ ] Crossfade, CUE sheets: ideas for later
+
+## Phase 11: Qistara 0.7.1 (your servers, and a new look)
+- [x] Sign in with a name and password to Navidrome, Subsonic and Jellyfin (Quick Connect too), several at once; their songs in
+  playlists, history and the queue, and saved as files
+- [x] Playlists from a link (Spotify, Apple Music, Tidal, Deezer) without a developer app; one Accounts page
+- [x] Home on the beam, headers in the cover's light, the library as one place with tabs, a sidebar that folds
+- [x] Downloads that find their files whatever they're called, and stay listed; SponsorBlock; files dropped on Up Next
+- [x] Audit: sessions past the fourth song, screen readers and the keyboard, contrast, errors in Indonesian, scrobbles that
+  can't block the rest, crates with known problems
+
+Checked against real Jellyfin 12.4 and Gonic servers, the services' real pages, the official yt-dlp build, unit tests, and
+the page in a browser. Not yet by hand:
+- [ ] Navidrome itself, and servers behind a reverse proxy with a path
+- [ ] The new look on Windows (Mica) and macOS
+- [ ] Plex, Emby; Spotify's own playback through its official player (needs Premium and a key of yours): ideas for later
 
 Not planned: fake-lossless checker, native DSD/DoP (mpv converts DSD to PCM), playing or downloading DRM streams.

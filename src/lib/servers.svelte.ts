@@ -14,7 +14,8 @@ import { whenPlayed } from './stats.svelte'
 import type { Item } from './ytmusic.svelte'
 import { why } from './why'
 
-export interface Server { id: string; kind: 'subsonic' | 'jellyfin'; address: string; user: string; name: string; ready: boolean }
+/** ready: signed in. kept: its sign-in will still be there next time (a Linux desktop without a keyring can't keep it) */
+export interface Server { id: string; kind: 'subsonic' | 'jellyfin'; address: string; user: string; name: string; ready: boolean; kept?: boolean }
 interface Song {
   id: string; title: string; artist: string; artistId: string | null; album: string; albumId: string | null; track: number | null; disc: number | null
   duration: number; year: number | null; genre: string; codec: string; lossless: boolean; bitrate: number | null; sampleRate: number | null

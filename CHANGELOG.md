@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.7.1 (2026-12-25)
+
+- **Sign in to your own music server with your name and password:** Navidrome, Jellyfin, and anything else that speaks
+  Subsonic. Jellyfin also takes a Quick Connect code.
+  - Type the address and Qistara finds out what's there, trying the encrypted one first. Several servers can be signed in
+    at once, each with a place of its own in the sidebar and a name you choose.
+  - Newest, A–Z, most played and lately played albums, artists, playlists, favorites and search. Loving a song and playing
+    it count on the server, and Autoplay goes on with songs like it from there.
+  - Its songs can now be in your playlists, stay in History, Your Stats and the queue after a restart, and be downloaded
+    as the files they are.
+- **Bring a playlist over with just its link.** Paste a public playlist or album from Spotify, Apple Music, Tidal or Deezer,
+  no account needed: it becomes a playlist of your own files, with the rest found on YT Music.
+- **Accounts,** the button at the top right, has every sign-in in one place. It replaces Providers.
+- **A new look.**
+  - Home opens on the song you're playing, on a beam marked like a ruler that you can drag, with what's next beside it and
+    your playlists and albums a click away.
+  - Albums, artists and playlists open in the light of their cover, and the bar at the top names them once you scroll.
+  - A calmer sidebar: the library is one place with its pages as tabs, playlists show their covers, and **Ctrl+B** folds it
+    to icons. The first start offers your files, your server, YT Music or a playlist link.
+- **Downloads: the folder button always opens.** Songs whose name had letters outside the system's old code page (Japanese,
+  Korean, an emoji) were saved, but Qistara had their name wrong, so the button did nothing. A folder that has moved opens
+  the nearest one that's left.
+  - What you downloaded stays listed after a restart, to play or show in its folder.
+  - A link to a song in a mix now takes that song, not the whole mix, unless you choose **The whole playlist**. Playlists
+    get a folder of their own, and the list shows which of how many is on its way.
+- **Skip what isn't music** in YouTube's music videos: talking, sketches and sponsors, as marked on SponsorBlock. Off until
+  you turn it on in Settings › Playback.
+- **Listening sessions:** a guest stopped hearing anything after the fourth song or seek, and one whose connection hung could
+  freeze the host's window. Both are fixed.
+- **From the keyboard and with a screen reader:** lists of songs are one Tab stop with names for every row, menus open under
+  their button and give the focus back, and small grey text is easier to read in both themes.
+- **Drop files on Up Next** to queue them, or a folder anywhere to add it to the library.
+- Click a cover on its page to see it full size. The speaker in the player bar mutes. The mouse's forward button works.
+- Errors are in Indonesian too when the rest of Qistara is.
+- A song's file that's gone says so instead of doing nothing. **Rename** is in a playlist's menu and beside its name.
+- One listen ListenBrainz or Last.fm refuses no longer holds up all the ones after it. Last.fm now wants the owner of an API
+  key to have Last.fm Pro, and Qistara says so when that's why nothing arrives.
+- The album page opens at once with thousands of albums. A music folder on a network drive that's away no longer holds up
+  the start.
+- Now Playing has a coloured background for YouTube and server songs too, instead of black.
+
 ## 0.7.0 (2026-12-23)
 
 - **Playlists mix your files with YouTube songs.** Add either to any playlist, in any order. YouTube songs you play now

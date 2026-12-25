@@ -54,6 +54,8 @@ pub struct Shown {
     server: Server,
     /// false: its sign-in isn't on this computer (a restored backup), or was refused
     ready: bool,
+    /// its sign-in will still be there next time
+    kept: bool,
 }
 
 // ---- what the page gets, from either kind ----
@@ -287,10 +289,11 @@ fn entry(id: &str) -> String {
     format!("Qistara Server {id}")
 }
 
-fn keep(id: &str, secret: &str) -> Result<(), String> {
-    crate::keys::store(&entry(id), &secret)?;
+/// Keeps a sign-in for this run, and in the OS store for the next ones. False: there's no store (a Linux desktop without a
+/// keyring), so it's asked for again next time.
+fn keep(id: &str, secret: &str) -> bool {
     SECRETS.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into(), secret.into());
-    Ok(())
+    crate::keys::store(&entry(id), &secret).inspect_err(|e| log::warn!("a sign-in can't be kept: {e}")).is_ok()
 }
 
 fn secret(id: &str) -> Option<String> {
@@ -323,15 +326,15 @@ fn add(lib: &Lib, mut new: Server, secret: &str, again: Option<&str>) -> Result<
     } else {
         all.push(new.clone());
     }
-    keep(&new.id, secret)?;
+    let kept = keep(&new.id, secret);
     save(lib, &all)?;
-    Ok(Shown { server: new, ready: true })
+    Ok(Shown { server: new, ready: true, kept })
 }
 
 #[tauri::command(async)]
 pub fn server_list(lib: State<Lib>) -> Vec<Shown> {
     carry_over(&lib);
-    list(&lib).into_iter().map(|server| Shown { ready: secret(&server.id).is_some(), server }).collect()
+    list(&lib).into_iter().map(|server| Shown { ready: secret(&server.id).is_some(), server, kept: true }).collect()
 }
 
 /// Looks at an address before you sign in: what kind of server is there.

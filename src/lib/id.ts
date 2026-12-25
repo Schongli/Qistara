@@ -928,7 +928,6 @@ const id: Record<string, string> = {
   'Quick Search: songs, pages and actions': 'Pencarian Cepat: lagu, halaman, dan tindakan',
   'Search (in Settings: search settings)': 'Cari (di Pengaturan: cari pengaturan)',
   'Open files': 'Buka file',
-  'Open a copied YouTube link': 'Buka tautan YouTube yang disalin',
   'Get Info for the playing song': 'Info lagu yang diputar',
   'Lyrics pane': 'Panel lirik',
   'Up Next pane': 'Panel antrean',
@@ -1246,5 +1245,7 @@ const id: Record<string, string> = {
   "Those songs aren't on your servers.": 'Lagu-lagu itu tidak ada di servermu.',
   'Added {0} to your library.': '{0} ditambahkan ke koleksimu.',
   'Skip to the page': 'Langsung ke isi halaman',
+  'Open a copied link (YouTube, or a playlist elsewhere)': 'Buka tautan yang disalin (YouTube, atau playlist dari tempat lain)',
+  'Signed in to {0} until you close Qistara: this system has no keyring to keep it in.': 'Masuk ke {0} sampai Qistara ditutup: sistem ini tidak punya keyring untuk menyimpannya.',
 }
 export default id

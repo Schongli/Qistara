@@ -31,18 +31,26 @@
      `sudo zypper install libmpv2`), make the file executable (`chmod +x Qistara_*.AppImage`) and run it.
 
    If playback isn't set up, Qistara says so when it starts and shows the command to copy.
-2. On the welcome screen, choose **Add Music Folder…** and pick the folder that holds your music and videos.
-   You can add more folders later in **Settings › General › Library**.
-3. Qistara scans the folder and keeps watching it, so new and changed files show up on their own.
+2. The first page asks where your music comes from. Any one of these is enough to start with; the others can follow later:
+   - **Music on this computer:** pick the folder that holds your music and videos. Qistara scans it and keeps watching it,
+     so new and changed files show up on their own. More folders can be added in **Settings › General › Library**, or by
+     dropping them on the window.
+   - **Your music server:** sign in to Navidrome, Jellyfin or another Subsonic server.
+   - **YT Music:** search and play right away.
+   - **A playlist from somewhere else:** paste its link.
 
 Coming from Confluence Player or Sonora? On its first start Qistara copies your old library, playlists, settings and
 saved sign-ins. The old app's folder is left untouched, so you can uninstall the old app once everything looks right.
 
 ## Library
 
-- **Views:** Home, Albums, Artists, Genres, Composers, Songs, Videos, History and Your Stats.
-  Choose which ones the sidebar shows in **Settings › Appearance › Sidebar items**.
-- **Search:** press **Ctrl+F** anywhere. Words can be in any order ("hello adele"), and accents don't matter.
+- **Home** opens on the song you're playing (or played last): its cover, what's next, and its length as a beam to drag or
+  click. Below it are your playlists and albums, new releases, what you heard on YouTube and what's new on your servers.
+- **Library** in the sidebar has Albums, Artists, Songs, Recently Added, Genres, Composers and Videos as tabs. The arrow
+  beside it lists them in the sidebar too. Choose which ones show in **Settings › Appearance › Sidebar items**.
+- **Fold the sidebar** to icons with **Ctrl+B** or the button beside the name.
+- **Search:** press **Ctrl+F** anywhere. Words can be in any order ("hello adele"), and accents don't matter. Your music
+  servers answer below your own files.
 - **Quick Search:** press **Ctrl+K** and type part of a song, album, artist, playlist, page or action ("sleep", "shuffle",
   "lyrics"). **Enter** plays or opens it, **Shift+Enter** plays music after the current song.
 - **Several songs at once:** Ctrl+click, Shift+click, Shift with the arrow keys, or Ctrl+A. The right-click menu, dragging
@@ -50,13 +58,14 @@ saved sign-ins. The old app's folder is left untouched, so you can uninstall the
 - **Your Stats:** how long you listened, on how many days (and how many in a row), charts by day and by hour, and your top
   artists, albums and songs, for the last 7 days, this month, this year or all time. YouTube songs count too. It's all
   worked out from the history on your computer.
+- **Covers:** click the cover on an album's page to see it full size.
 - **Pins:** right-click an album (or use its **⋯** button) › **Pin to Sidebar**.
 - **Badges:** albums and songs show **Lossless** and **Hi-Res** badges from the files' real format.
 - **Get Info:** right-click songs › **Get Info…** (or press **Ctrl+I** for the playing song) to edit tags and artwork. You can look up
   tags on MusicBrainz and artwork on the Cover Art Archive. Qistara writes tags to a copy of the file first, reads the
   copy back to check it, and only then replaces the original.
 - **Duplicates** finds the same song stored more than once.
-- **Back and Forward** (the arrows at the top, **Alt+←**, or the mouse's back button) return you to where you were,
+- **Back and Forward** (the arrows at the top, **Alt+←** and **Alt+→**, or the mouse's own buttons) return you to where you were,
   scroll position included.
 
 ## Playing music
@@ -66,6 +75,8 @@ saved sign-ins. The old app's folder is left untouched, so you can uninstall the
   pin, go to the artist, add to a playlist, export or delete a playlist, Get Info, Music Video.
 - **Up Next:** open the queue with the Up Next button in the player bar; drag rows to reorder, drop songs from any list into
   it, right-click a row to play it or take it out. **Save** makes a playlist of the queue.
+- **Drop files** from Explorer or Finder on the window to play them, or on Up Next to play them later. A folder joins your
+  library.
 - **Autoplay** (∞ in Up Next) keeps playing similar songs when the queue ends.
 - **Gapless:** albums play without gaps between tracks.
 - **Now Playing:** click the artwork in the player bar for full-screen Now Playing with lyrics.
@@ -134,7 +145,7 @@ with the song. Click a line to jump to it. With word-timed lyrics, each word lig
 | Source | What it is |
 |---|---|
 | Local files | A `.ttml`, `.lrc` or `.txt` file with the same name as the song, or lyrics embedded in its tags. |
-| Navidrome / Subsonic | Your own server's lyrics, for songs played from it. |
+| Your servers | Navidrome's, Subsonic's or Jellyfin's own lyrics, for songs played from there. |
 | LRCLIB | A free, open lyrics database. |
 | YT Music | The lyrics YouTube shows, for YouTube and YT Music songs (it gets only the video id). |
 | NetEase, Kugou | Large Chinese services with many Asian songs. Kugou often has word-by-word timing. Off by default. |
@@ -178,7 +189,7 @@ Screenshots are saved to `Pictures\Qistara`.
 
 **YouTube with its video:** right-click a YouTube or YT Music song › **Watch Video**, or press the **Video** button in
 the player bar (Ctrl+Shift+V) while it plays: the same moment, now with the picture. Press it again for sound only.
-YouTube's chapters and captions come along (**V** goes to the next one). **Settings › Providers › YouTube › Video quality**
+YouTube's chapters and captions come along (**V** goes to the next one). **Accounts › YouTube › Quality › Video quality**
 sets how sharp it gets (1080p unless you change it). A video longer than 10 minutes carries on where you left it, with
 **Start Over** beside the message.
 
@@ -192,21 +203,27 @@ The **Video** button (Ctrl+Shift+V) hides or shows music videos.
 
 - **New playlist:** **New Playlist** in the sidebar (Ctrl+N), or right-click songs › **Add to Playlist…**, which finds a
   playlist as you type or starts a new one.
-- **Files and YouTube songs** can be in the same playlist. A YouTube song is kept as its title, artist and link; it plays
-  when you're online. (Songs from your music server and radio streams can't be added.)
+- **Files, YouTube songs and your server's songs** can be in the same playlist. One that isn't a file is kept as its title,
+  artist and where it is; it plays when you're online and, for a server, signed in to it. (Radio stations can't be added.)
+- **Bring a playlist over:** paste the link to a public playlist or album on Spotify, Apple Music, Tidal or Deezer (**+** in
+  the sidebar › **Import from a Link…**, or **Ctrl+V** anywhere). It becomes a playlist of your own files, and the songs you
+  don't have are found on YT Music. No account is needed. Importing the same link again updates the playlist. Spotify
+  shows only the first 100 songs this way; for more, connect your account.
+- **Rename** a playlist with the pencil beside its name, or from its menu.
 - **Drag and drop:** drag songs onto a playlist in the sidebar, or up and down inside one. **Delete** takes the picked songs
   out.
 - **Folders:** right-click a playlist › **Move to Folder…**, or drag it into one. Drag playlists to put them in order.
 - **Smart playlists** fill themselves from rules: Title, Artist, Album, Album Artist, Genre, Composer, Format, Year,
   Rating, Plays, Skips, Time, Sample Rate, Bit Depth, Bitrate, Date Added, Last Played, Loved and Lossless.
   For example, "Bit Depth is greater than 16" and "Last Played is not in the last 3 months".
-- **Import and export** playlists as M3U / M3U8.
+- **Import and export** playlists as M3U / M3U8. (Songs from your server aren't exported: no other player could open them.)
 - **Ratings and Loved:** rate songs with stars and the heart; they feed smart playlists. **Favorites** lists the
   songs you love and the YouTube songs you saved.
 
 ## Sources and accounts
 
-All of these are optional and live in **Settings › Providers** and **Settings › Integrations**.
+All of these are optional. **Accounts** (the round button at the top right, also in **Settings › Accounts**) has your music
+servers, YouTube and the other services; Last.fm, ListenBrainz and Discord are in **Settings › Integrations**.
 Passwords, keys and sign-ins are kept in the OS secret store (Windows Credential Manager, the macOS Keychain, or
 Secret Service on Linux).
 
@@ -240,21 +257,25 @@ the song came.
 **Paste a link** (a video, a playlist, or a YT Music link) with **Ctrl+V** anywhere, or into the search field at the top,
 to play it.
 
+**Skip what isn't music** (**Settings › Playback › Streaming**, off by default) jumps over the talking, sketches and sponsors
+in music videos, as marked by the people of [SponsorBlock](https://sponsor.ajay.app). **Undo** in the message goes back; each
+part is skipped only once. Qistara asks for about 90 videos at a time, so SponsorBlock doesn't learn which one you play.
+
 **Links & Videos** in YT Music searches YouTube itself and opens public playlists, without yt-dlp. Channels, Liked Music,
 private playlists and downloads go through [yt-dlp](https://github.com/yt-dlp/yt-dlp), which Qistara downloads from
 yt-dlp's GitHub release (unpacked, so it starts quickly) and checks against the release's SHA-256 list. You can use YouTube
 as a guest, or sign in for your YT Music library, Liked Music, age-restricted songs and, with Premium, 256 kbps audio.
 
-**Sign In with Google** (Settings › Providers › YouTube) opens Google's own sign-in page in a small window of
+**Sign In with Google** (Accounts › YouTube) opens Google's own sign-in page in a small window of
 Qistara's. Sign in as you would in a browser, two-step verification included; when YouTube has signed you in, the
-window closes and Providers shows your name.
+window closes and Accounts shows your name.
 - **Your password** goes only to Google.
 - **The window** is private and can only open Google's and YouTube's pages.
 - **What Qistara keeps** is YouTube's sign-in cookies, encrypted in its data folder, with the key in the OS secret
   store. They go only to YouTube: to YT Music, and to yt-dlp when it plays or downloads.
 - **Sign Out** deletes them.
 
-If Google won't sign you in there ("This browser or app may not be secure"), use one of the **Other ways to sign in**:
+If Google won't sign you in there ("This browser or app may not be secure"), open **Quality, and other ways to sign in**:
 
 - **Firefox:** sign in to YouTube in Firefox, then choose Firefox in Qistara. Your password never leaves the browser.
 - **cookies.txt:** export your YouTube cookies to a file and choose it. Chrome and Edge lock their cookies on Windows,
@@ -270,15 +291,34 @@ start.
 YouTube needs a JavaScript runtime for yt-dlp. If Node.js 20 or newer is installed, it's used; otherwise choose
 **Get Deno** in Downloads › Tools, which fetches Deno from its GitHub release and checks its SHA-256.
 
-### Navidrome / Subsonic
+### Your music servers
 
-Enter your server's address, user name and password. It works with Navidrome, Gonic, Airsonic, Ampache and other
-servers that speak the Subsonic API. Type `https://` if your server uses TLS. FLAC streams as stored, so it stays
-bit-perfect. The password is only sent to that server, as a salted hash.
+**Accounts › Add a Server** signs in to Navidrome, Jellyfin (10.9 or newer), and other servers that speak the Subsonic API, such
+as Gonic, Airsonic and Ampache.
+
+1. Type the **address** as you'd open it in a browser: `music.example.com`, `192.168.1.5:4533`. Without `https://`, Qistara
+   tries the encrypted address first. It says which server it found before you type a password, and warns when a server on
+   the internet has no encryption.
+2. Type your **name and password**. On Jellyfin you can use a code instead: choose **Use a code (Quick Connect)** and type it in
+   a Jellyfin you're signed in to (your profile › Quick Connect).
+
+Each server gets a place of its own in the sidebar: its new, most played and lately played albums, all albums from A to Z,
+artists, playlists, your favorites, and a search. You can be signed in to several; **⋯** beside one in Accounts renames it,
+changes its address or password, or signs out.
+
+- **FLAC streams as stored**, so it stays bit-perfect.
+- **Love** a song and it's a favorite on the server; a song you hear counts as a play there.
+- **Download** (in a song's or album's menu) saves the files as they are on the server into your downloads folder, as
+  `Artist/Album/01 Title`.
+- **Your password** goes only to that server. For Subsonic it's kept in the OS secret store and sent as a salted hash;
+  Jellyfin gives Qistara a key of its own in exchange, and the password isn't kept.
+
+If the certificate of your server is one you made yourself, your system has to trust it first.
 
 ### Spotify, Apple Music and Tidal
 
-These import your playlists and match them to the files you already have. **Fill … from YT Music** then looks up the songs
+**One playlist:** paste its link, no account needed ([Playlists](#playlists)). **All of them at once:** connect the service here.
+Your playlists are matched to the files you already have. **Fill … from YT Music** then looks up the songs
 you don't have and adds the ones that are clearly the same (title, artist and length). Their own streams are DRM-protected
 and never play or download in Qistara. Each needs your own free developer app:
 
@@ -293,7 +333,10 @@ and never play or download in Qistara. Each needs your own free developer app:
 
 ### Last.fm
 
-Create a free API account at [last.fm/api](https://www.last.fm/api/account/create), paste the API key and shared
+Since December 2026 Last.fm wants the owner of an API key to have **Last.fm Pro**; without it nothing arrives there, and
+Qistara says so. ListenBrainz (below) is free.
+
+Create an API account at [last.fm/api](https://www.last.fm/api/account/create), paste the API key and shared
 secret in **Settings › Integrations**, then connect. Each song is scrobbled once you've heard half of it (or 4 minutes).
 
 ### ListenBrainz
@@ -329,7 +372,7 @@ Play music with friends: everyone hears the same song at the same moment, and th
 
 What you play is what they hear, and see: a YouTube song you watch plays as video for them, and a YouTube music
 video you show over a song shows for them too. Your own files play for them as well (they're read from your PC while they play, never saved on
-theirs), YT Music, YouTube and radio. Songs from your Navidrome/Subsonic server aren't shared, because their
+theirs), YT Music, YouTube and radio. Songs from your music server aren't shared, because their
 addresses carry your sign-in. Guests can't pause or seek while they follow you. Remove a guest (the × by their name) to
 disconnect them: the invite changes, so the old one stops working. Everything between you is encrypted.
 
@@ -348,7 +391,12 @@ highest quality published, and the size of each choice. Choose **Video** or **Au
 The first time, choose **Get yt-dlp**: Qistara fetches the official build from its GitHub release and checks it
 against the published SHA-256.
 
-**Try Again** (the arrows beside a failed or cancelled download) starts it again.
+A link to a song that also names a playlist or a mix takes the song; choose **The whole playlist** for all of it. A playlist
+gets a folder of its own.
+
+**Downloaded** lists what was saved, also after a restart: play it, or show it in its folder. The save folder's name opens
+the folder. **Try Again** (the arrows beside a failed or cancelled download) starts it again. Songs and albums you download
+from your music server show here too.
 
 The folder, the choice and **Add downloads to the library** are remembered, and quick downloads (a song's menu) use them. The default folder is
 `Music\Qistara Downloads`. Download only what you have the right to keep.
@@ -411,12 +459,13 @@ those for while a video plays) are Windows-only for now.
 | Ctrl+F | Search (in Settings: search settings) |
 | Ctrl+N | New playlist |
 | Ctrl+O | Open files |
-| Ctrl+V | Open a copied YouTube link |
+| Ctrl+V | Open a copied link (YouTube, or a playlist elsewhere) |
 | Ctrl+I | Get Info for the playing song |
 | Alt+← | Back |
 | Alt+→ | Forward |
 | Ctrl+Shift+L | Lyrics pane |
 | Ctrl+Shift+Q | Up Next pane |
+| Ctrl+B | Fold the sidebar to icons |
 | Ctrl+Shift+M | MiniPlayer |
 | Ctrl+, | Settings |
 | Ctrl+/ | Keyboard shortcuts |
@@ -487,6 +536,13 @@ pack in Settings › Lyrics › Translation › Language packs: with the default
 busy.
 
 **"YouTube needs a JavaScript runtime."** Choose **Get Deno** in Downloads › Tools, or install Node.js 20 or newer.
+
+**"There's no Navidrome, Subsonic or Jellyfin server at that address."** Open the same address in a browser on this computer:
+if its page doesn't come up there either, check the port and that you're on the same network or VPN. Behind a reverse
+proxy, include the path (`https://example.com/navidrome`).
+
+**"This computer doesn't trust the server's certificate."** The server uses a certificate it made itself. Add it to your
+system's trusted certificates, or give the server one from Let's Encrypt.
 
 **Friends can't join a session.** Check that your firewall lets Qistara accept connections on private networks, that
 they use the address for the network you share (Wi-Fi or VPN), and that the invite is the current one (removing a

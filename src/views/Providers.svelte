@@ -53,7 +53,7 @@
     ])
   function signedIn(s: Server) {
     form = null
-    toast(tx('Signed in to {0}.', serverName(s)))
+    toast(s.kept === false ? tx('Signed in to {0} until you close Qistara: this system has no keyring to keep it in.', serverName(s)) : tx('Signed in to {0}.', serverName(s)))
     nav.root({ name: 'server', id: s.id })
   }
 
