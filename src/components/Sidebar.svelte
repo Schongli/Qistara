@@ -257,6 +257,8 @@
   .rail { width: 64px; padding: 0 8px 10px; }
   .rail .brand { justify-content: center; padding: 0; }
   .rail .brand span, .rail .head, .rail .more, .rail .none, .rail .two, .rail .scan .t-sub, .rail .item > .ellipsis, .rail .fold { display: none; }
+  /* a bar beside them would push them off the logo's line */
+  .rail .scroll::-webkit-scrollbar { width: 0; }
   .rail .item, .rail .item.inside { justify-content: center; padding: 0; height: 40px; position: relative; }
   .rail .item.list, .rail .item.list.inside { height: 44px; }
   .rail .n { position: absolute; top: 3px; right: 4px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 9.5px; line-height: 15px; }

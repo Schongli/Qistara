@@ -40,7 +40,7 @@
 
 <form class="add" onsubmit={add}>
   <input bind:value={name} placeholder={tx('Station name (optional)')} aria-label={tx('Station name')} />
-  <input bind:value={url} placeholder="https://… stream address" aria-label={tx('Stream address')} class:bad={url && !valid} spellcheck="false" />
+  <input bind:value={url} placeholder="https://…" aria-label={tx('Stream address')} class:bad={url && !valid} spellcheck="false" />
   <button class="btn press" type="button" disabled={!valid} onclick={() => playUrl(url, name)}><Icon name="Play" size={14} weight="fill" />{tx('Play')}</button>
   <button class="btn primary press" type="submit" disabled={!valid}>{tx('Save Station')}</button>
 </form>

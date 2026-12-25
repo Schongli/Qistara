@@ -167,7 +167,7 @@
               {:else}
                 {a.ar}
               {/if}
-              <span class="num" aria-label="Ayah {a.n}">{arNum(a.n)}</span>
+              <span class="num" aria-label="{T.ayah} {a.n}">{arNum(a.n)}</span>
             </p>
             {#if settings.quranTranslit && a.words}<p class="tr">{translit(a)}</p>{/if}
             {#each shown as t (t.id)}
@@ -181,15 +181,15 @@
   </div>
 
   {#if card}
-    <div class="card" role="dialog" aria-label="Word" transition:fly={{ y: reduced ? 0 : 24, duration: 220, easing: cubicOut }}>
-      <button class="icon-btn press close" aria-label="Close" onclick={() => (card = null)}><Icon name="X" size={15} weight="bold" /></button>
+    <div class="card" role="dialog" aria-label={T.word} transition:fly={{ y: reduced ? 0 : 24, duration: 220, easing: cubicOut }}>
+      <button class="icon-btn press close" aria-label={T.close} onclick={() => (card = null)}><Icon name="X" size={15} weight="bold" /></button>
       <div class="head" lang="ar" dir="rtl">{card.word.ar}</div>
       {#if card.word.tr}<div class="say">{card.word.tr}</div>{/if}
       <div class="meaning">{card.word.mean || '—'}</div>
       <div class="from">{nameOf(card.ayah.surah)} {card.ayah.surah}:{card.ayah.n}</div>
       <div class="actions">
-        <button class="btn press" onclick={() => card && go(card.word.seg?.[0] ?? startOf(card.unit))}><Icon name="Play" size={13} weight="fill" />{card.word.seg ? 'Hear it' : 'Hear the ayah'}</button>
-        <button class="btn press" class:primary={!saved} onclick={toggleSave}><Icon name="Star" size={13} weight={saved ? 'fill' : 'bold'} />{saved ? 'Saved' : 'Save to Vocabulary'}</button>
+        <button class="btn press" onclick={() => card && go(card.word.seg?.[0] ?? startOf(card.unit))}><Icon name="Play" size={13} weight="fill" />{card.word.seg ? T.hear : T.hearAyah}</button>
+        <button class="btn press" class:primary={!saved} onclick={toggleSave}><Icon name="Star" size={13} weight={saved ? 'fill' : 'bold'} />{saved ? T.kept : T.keep}</button>
       </div>
     </div>
   {/if}

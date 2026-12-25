@@ -270,7 +270,7 @@
   .chip b { font-size: 12.5px; font-weight: 650; }
   .chip small { font-size: 10.5px; color: var(--text-2); font-variant-numeric: tabular-nums; min-height: 1.2em; }
   .chip.on { background: var(--accent); color: var(--on-accent); }
-  .chip.on small { color: inherit; opacity: 0.75; }
+  .chip.on small { color: inherit; }
   .hint { line-height: 1.45; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--sep); min-width: 0; flex-wrap: wrap; }
   .where { display: grid; gap: 2px; min-width: 0; flex: 1; }

@@ -75,7 +75,7 @@ fn text(v: &Value) -> String {
 fn id(v: &Value) -> Option<String> {
     v.as_str().map(String::from).or_else(|| v.as_i64().map(|n| n.to_string())).filter(|i| crate::servers::valid_id(i))
 }
-fn list<'a>(v: &'a Value) -> impl Iterator<Item = &'a Value> {
+fn list(v: &Value) -> impl Iterator<Item = &Value> {
     v.as_array().into_iter().flatten()
 }
 fn num(v: &Value) -> Option<u32> {

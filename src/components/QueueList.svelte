@@ -67,9 +67,9 @@
         drop: (d, after) => (d.list === LIST ? queue.reorder(d.rows.map((r) => base + r), at, after) : queue.insert(d.tracks, after ? at + 1 : at)),
       })}
     >
-      <span class="grip"><Icon name="DotsSixVertical" size={14} weight="bold" /></span>
       <Artwork art={t.art} size="40px" radius="4px" shadow={false} />
       <span role="gridcell" class="txt"><span class="ellipsis">{t.title}</span><span class="sub ellipsis">{t.artist}</span></span>
+      <span class="grip"><Icon name="DotsSixVertical" size={14} weight="bold" /></span>
       <span role="gridcell"><button class="rm" aria-label={tx('Remove {0}', t.title)} onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button></span>
     </div>
     {/snippet}
@@ -80,7 +80,7 @@
 <style>
   .q { display: grid; gap: 1px; }
   .label { font-weight: 650; font-size: 13px; padding: 14px 8px 6px; }
-  .label.row { display: flex; justify-content: space-between; align-items: center; }
+  .label.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
   .clear { color: var(--accent); font-weight: 550; }
   .acts { display: flex; align-items: center; gap: 12px; }
   .auto { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; font-weight: 600; color: var(--text-2); background: var(--fill); }
@@ -90,7 +90,7 @@
   .item.sel { background: var(--fill-2); }
   .txt { flex: 1; min-width: 0; display: grid; line-height: 17px; }
   .sub { font-size: 12px; color: var(--text-2); }
-  .grip { color: var(--text-3); cursor: grab; opacity: 0; margin-right: -6px; }
+  .grip { display: grid; color: var(--text-3); cursor: grab; opacity: 0; margin-right: -8px; }
   .item:hover .grip { opacity: 1; }
   .rm { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); opacity: 0; }
   .item:hover .rm, .rm:focus-visible { opacity: 1; }

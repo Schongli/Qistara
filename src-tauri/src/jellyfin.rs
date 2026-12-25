@@ -181,7 +181,7 @@ pub async fn call(l: &Login, call: &Call) -> Result<Page, String> {
     let everywhere = ("recursive", "true".to_string());
     let songs = |j: &Value| list(&j["Items"]).filter_map(song).collect::<Vec<_>>();
     let cards = |j: &Value| list(&j["Items"]).filter_map(card).collect::<Vec<_>>();
-    let about = async |id: &String| get(l, &format!("/Items/{id}"), &[me.clone()]).await.map(|j| card(&j));
+    let about = async |id: &String| get(l, &format!("/Items/{id}"), std::slice::from_ref(&me)).await.map(|j| card(&j));
     Ok(match call {
         // Jellyfin keeps plays with the songs: an album counts as played only once all of it was. So the albums of the
         // songs played last, or most
