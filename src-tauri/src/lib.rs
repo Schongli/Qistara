@@ -6,6 +6,7 @@ mod db;
 mod desktop;
 mod discord;
 mod japanese;
+mod jellyfin;
 mod keys;
 mod lastfm;
 mod listenbrainz;
@@ -15,6 +16,7 @@ mod media_keys;
 mod mpv;
 mod quran;
 mod scan;
+mod servers;
 mod session;
 mod spotify;
 mod subsonic;
@@ -153,10 +155,10 @@ fn app_restart(app: AppHandle) {
   app.restart()
 }
 
-/// Lyrics found online for a library song stay with the library; those for a server song ("sub:<id>"), a
-/// YouTube video or a stream go to streaming/lyrics, which Settings › Storage can clear on its own.
+/// Lyrics found online for a library song stay with the library; those for a server song, a YouTube video or a stream go
+/// to streaming/lyrics, which Settings › Storage can clear on its own.
 fn lyrics_dir(lib: &Lib, key: &str) -> std::path::PathBuf {
-  if ["sub:", "session:", "ytdl://", "http://", "https://"].iter().any(|p| key.starts_with(p)) {
+  if ["server://", "session:", "ytdl://", "http://", "https://"].iter().any(|p| key.starts_with(p)) {
     lib.stream_art.dir.with_file_name("lyrics")
   } else {
     lib.art.dir.with_file_name("lyrics")
@@ -194,7 +196,10 @@ async fn lyrics_fetch(lib: State<'_, Lib>, source: lyrics_online::Source, key: S
   if let Some(text) = lyrics::cached(&key, source.name(), &dir) {
     return Ok(text);
   }
-  let text = lyrics_online::fetch(source, &song).await?;
+  let text = match (source, &song.id) {
+    (lyrics_online::Source::Server, Some(path)) => servers::lyrics(&lib, path, &song.artist, &song.title).await?,
+    _ => lyrics_online::fetch(source, &song).await?,
+  };
   if let Err(e) = lyrics::store(&key, source.name(), &dir, &text) {
     log::warn!("couldn't cache lyrics: {e}");
   }
@@ -538,8 +543,11 @@ pub(crate) async fn remote_art(lib: &Lib, url: &str) -> Option<String> {
   Some(name)
 }
 
-/// The cached file for a cover the page knows by its name or, for a streaming song, by its https URL.
+/// The cached file for a cover the page knows by its name or, for a streaming song, by its https URL or its server's id.
 pub(crate) async fn cover_file(lib: &Lib, art: &str) -> Option<std::path::PathBuf> {
+  if art.starts_with("server:") {
+    return servers::cover(lib, art, 400).await;
+  }
   let name = if art.starts_with("https://") { remote_art(lib, art).await? } else { art.to_string() };
   art_file(lib, &name).filter(|f| f.exists())
 }
@@ -646,9 +654,14 @@ fn vivid(img: &image::DynamicImage) -> Option<String> {
     .then(|| format!("#{:02x}{:02x}{:02x}", (sum[0] / w) as u8, (sum[1] / w) as u8, (sum[2] / w) as u8))
 }
 
-#[tauri::command(async)]
-fn cover(lib: State<Lib>, path: String) -> Option<String> {
-  lib.art.large(Path::new(&path)).map(|p| p.to_string_lossy().into_owned())
+/// The large cover for Now Playing: the file's own, or a server song's at a bigger size than lists use.
+#[tauri::command]
+async fn cover(app: AppHandle, path: String, art: Option<String>) -> Res<Option<String>> {
+  let file = match art.filter(|a| a.starts_with("server:")) {
+    Some(a) => servers::cover(&app.state::<Lib>(), &a, 1200).await,
+    None => tauri::async_runtime::spawn_blocking(move || app.state::<Lib>().art.large(Path::new(&path))).await.map_err(err)?,
+  };
+  Ok(file.map(|p| p.to_string_lossy().into_owned()))
 }
 
 /// Runs a scan on a worker thread; calls made meanwhile queue exactly one more pass.
@@ -845,8 +858,9 @@ pub fn run() {
       session::session_join, session::session_leave, session_art, discord::discord_set, discord::discord_ready,
       ytmusic::ytm_home, ytmusic::ytm_search, ytmusic::ytm_album, ytmusic::ytm_artist, ytmusic::ytm_playlist, ytmusic::ytm_radio, ytmusic::ytm_more, ytmusic::ytm_suggest,
       japanese::japanese_status,
-      subsonic::subsonic_status, subsonic::subsonic_connect, subsonic::subsonic_logout, subsonic::subsonic_call,
-      subsonic::subsonic_stream, subsonic::subsonic_cover, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
+      servers::server_list, servers::server_find, servers::server_connect, servers::server_quick_begin, servers::server_quick_check,
+      servers::server_rename, servers::server_forget, servers::server_call, servers::server_stream, servers::server_love,
+      servers::server_heard, servers::server_cover, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
       tidal::tidal_logout, tidal::tidal_playlists, tidal::tidal_tracks, apple::apple_status, apple::apple_setup, apple::apple_begin,
       apple::apple_logout, apple::apple_playlists, apple::apple_tracks, mpv::mpv_init, mpv::mpv_command, mpv::mpv_set,
       mpv::mpv_ytdl_sign_in, mpv::mpv_level, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,

@@ -36,9 +36,10 @@ pub struct Stream {
     pub last_played: Option<i64>,
 }
 
-/// Only a YouTube song is kept: a server song's address carries your sign-in, and other streams aren't songs.
+/// A YouTube song, or one on your server by its name there (servers.rs): neither path holds a sign-in. Other streams
+/// aren't songs.
 fn is_song(path: &str) -> bool {
-    path.strip_prefix("ytdl://https://www.youtube.com/watch?v=").is_some_and(crate::ytmusic::valid_video)
+    path.strip_prefix("ytdl://https://www.youtube.com/watch?v=").is_some_and(crate::ytmusic::valid_video) || crate::servers::parse_path(path).is_some()
 }
 
 fn keep(c: &Connection, s: &Stream) -> Result<()> {

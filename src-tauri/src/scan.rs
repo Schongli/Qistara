@@ -66,20 +66,24 @@ impl Art {
         let mut h = std::hash::DefaultHasher::new();
         bytes.hash(&mut h);
         let name = format!("{:016x}.jpg", h.finish());
-        let out = self.dir.join(&name);
-        if !out.exists() {
-            let img = image::load_from_memory(bytes).ok()?.thumbnail(400, 400);
-            let tmp = self.dir.join(format!("{name}.{:?}.tmp", std::thread::current().id()));
+        (self.dir.join(&name).exists() || self.save(&name, bytes, 400)).then_some(name)
+    }
+
+    /// Writes a picture into the cache as `name`, a JPEG no longer than `max` on either side.
+    pub fn save(&self, name: &str, bytes: &[u8], max: u32) -> bool {
+        let out = self.dir.join(name);
+        let tmp = self.dir.join(format!("{name}.{:?}.tmp", std::thread::current().id()));
+        let write = || -> Option<()> {
+            let img = image::load_from_memory(bytes).ok()?;
+            let img = if img.width() > max || img.height() > max { img.thumbnail(max, max) } else { img };
             let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp).ok()?);
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, 85)
-                .encode_image(&image::DynamicImage::ImageRgb8(img.to_rgb8()))
-                .ok()?;
-            drop(f);
-            if std::fs::rename(&tmp, &out).is_err() {
-                let _ = std::fs::remove_file(&tmp); // another thread stored the same image first
-            }
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, 85).encode_image(&img.to_rgb8()).ok()
+        };
+        // (when another thread stored the same picture first, this copy isn't needed)
+        if write().is_none() || std::fs::rename(&tmp, &out).is_err() {
+            let _ = std::fs::remove_file(&tmp);
         }
-        out.exists().then_some(name)
+        out.exists()
     }
 
     fn folder(&self, dir: &Path) -> Option<String> {
