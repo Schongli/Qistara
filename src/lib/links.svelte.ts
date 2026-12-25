@@ -5,7 +5,7 @@ import type { RemoteTrack } from './spotify'
 
 export interface Shared { id: string; service: string; name: string; by: string; image: string | null; tracks: RemoteTrack[]; cut: boolean }
 
-/** Which service's link a text is, if any: links.rs decides what it really reads. */
+/** Whether a text looks like one of theirs: links.rs decides what it really reads. */
 export const isMusicLink = (s: string) => /^\s*(https?:\/\/(open\.spotify\.com|music\.apple\.com|((www|listen)\.)?tidal\.com|(www\.)?deezer\.com)\/\S*(playlist|album)|spotify:(playlist|album):)\S+\s*$/i.test(s)
 export const readLink = (link: string) => invoke<Shared>('link_tracks', { link })
 /** kv: a link's id → the playlist made from it, so importing it again updates that one. */

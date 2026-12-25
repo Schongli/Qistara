@@ -83,7 +83,6 @@ export const FAMILIES: Family[] = [
 export const PRESETS: Palette[] = FAMILIES.flatMap((f) => f.variants)
 export type ThemeId = 'auto' | 'light' | 'dark' | string
 export const presetOf = (id: string) => PRESETS.find((p) => p.id === id)
-export const familyOf = (id: string) => FAMILIES.find((f) => f.variants.some((v) => v.id === id))
 
 /** 0.3's theme ids, renamed in 0.4. */
 export const RENAMED: Record<string, string> = {

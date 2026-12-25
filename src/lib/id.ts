@@ -1247,5 +1247,7 @@ const id: Record<string, string> = {
   'Skip to the page': 'Langsung ke isi halaman',
   'Open a copied link (YouTube, or a playlist elsewhere)': 'Buka tautan yang disalin (YouTube, atau playlist dari tempat lain)',
   'Signed in to {0} until you close Qistara: this system has no keyring to keep it in.': 'Masuk ke {0} sampai Qistara ditutup: sistem ini tidak punya keyring untuk menyimpannya.',
+  'Unknown Artist': 'Artis Tidak Diketahui',
+  'Unknown Genre': 'Genre Tidak Diketahui',
 }
 export default id

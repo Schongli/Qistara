@@ -3,6 +3,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { best, words } from './find'
 import { byName, collator } from './format'
+import { tx } from './i18n.svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import { serverSong, youtubeSongId } from './lyricsources'
 import { why } from './why'
@@ -246,8 +247,9 @@ export async function fileTrack(path: string): Promise<Track | null> {
   return t && { ...t, id: adHoc-- }
 }
 
-export const albumArtist = (t: Track) => t.albumArtist || t.artist || 'Unknown Artist'
-export const albumKey = (t: Track) => `${albumArtist(t).toLowerCase()}\u0000${(t.album || 'Unknown Album').toLowerCase()}`
+export const albumArtist = (t: Track) => t.albumArtist || t.artist || tx('Unknown Artist')
+/** Names an album wherever it's kept (pins): the same in every language. */
+export const albumKey = (t: Track) => `${(t.albumArtist || t.artist || 'Unknown Artist').toLowerCase()}\u0000${(t.album || 'Unknown Album').toLowerCase()}`
 
 const trackOrder = (x: Track, y: Track) =>
   (x.disc ?? 1) - (y.disc ?? 1) || (x.track ?? 999) - (y.track ?? 999) || collator.compare(x.title, y.title)
@@ -259,7 +261,7 @@ export function group(tracks: Track[]) {
     const key = albumKey(t)
     let a = albums.get(key)
     if (!a) {
-      a = { key, title: t.album || 'Unknown Album', artist: albumArtist(t), year: null, genre: '', art: null, tracks: [], addedAt: 0, duration: 0 }
+      a = { key, title: t.album || tx('Unknown Album'), artist: albumArtist(t), year: null, genre: '', art: null, tracks: [], addedAt: 0, duration: 0 }
       albums.set(key, a)
     }
     a.tracks.push(t)
@@ -281,7 +283,7 @@ export function group(tracks: Track[]) {
     if (!ar) artists.set(k, (ar = { name: a.artist, albums: [], art: null }))
     ar.albums.push(a)
     ar.art ??= a.art
-    const g = a.genre || 'Unknown Genre'
+    const g = a.genre || tx('Unknown Genre')
     const of = genres.get(g)
     if (of) of.push(a)
     else genres.set(g, [a])

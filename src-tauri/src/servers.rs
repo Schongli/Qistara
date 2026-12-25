@@ -267,7 +267,8 @@ fn carry_over(lib: &Lib) -> Option<()> {
     }
     let old: Old = crate::keys::load(BEFORE)?;
     let s = Server { id: random(4).ok()?, kind: Kind::Subsonic, address: old.server, user: old.user, name: String::new(), account: String::new(), device: String::new() };
-    keep(&s.id, &old.password).ok()?;
+    // (not kept: the old entry stays, for the next start)
+    keep(&s.id, &old.password).then_some(())?;
     save(lib, &[s]).ok()
 }
 

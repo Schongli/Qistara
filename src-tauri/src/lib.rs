@@ -142,7 +142,6 @@ fn only_folders(paths: Vec<String>) -> Vec<String> {
 }
 
 /// Pictures\Qistara, created on first use (mpv won't create a missing screenshot folder).
-#[tauri::command]
 fn screenshot_dir(app: AppHandle) -> Res<String> {
   let d = app.path().picture_dir().map_err(err)?.join("Qistara");
   std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
@@ -874,7 +873,7 @@ pub fn run() {
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
-      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, #[cfg(desktop)] desktop::show_in_folder, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, file_track, only_folders, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
+      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, #[cfg(desktop)] desktop::show_in_folder, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, file_track, only_folders, lyrics, lyrics_fetch, notch_lyrics,
       playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
       tag_write, fetch_cover, stage_image, backdrop_set, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,
@@ -890,7 +889,7 @@ pub fn run() {
       japanese::japanese_status,
       servers::server_list, servers::server_find, servers::server_connect, servers::server_quick_begin, servers::server_quick_check,
       servers::server_rename, servers::server_forget, servers::server_call, servers::server_stream, servers::server_love,
-      servers::server_heard, servers::server_cover, links::link_service, links::link_tracks, sponsor::skip_parts, server_files::server_download, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
+      servers::server_heard, servers::server_cover, links::link_tracks, sponsor::skip_parts, server_files::server_download, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
       tidal::tidal_logout, tidal::tidal_playlists, tidal::tidal_tracks, apple::apple_status, apple::apple_setup, apple::apple_begin,
       apple::apple_logout, apple::apple_playlists, apple::apple_tracks, mpv::mpv_init, mpv::mpv_command, mpv::mpv_set,
       mpv::mpv_ytdl_sign_in, mpv::mpv_level, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,

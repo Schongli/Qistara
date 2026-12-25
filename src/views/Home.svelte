@@ -94,7 +94,8 @@
         {#if on}<button class="btn round-btn press" class:lit={queue.shuffle} aria-label={tx('Shuffle')} title={tx('Shuffle')} aria-pressed={queue.shuffle} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={17} weight="bold" /></button>{/if}
         {#if loved !== null}<button class="btn round-btn press" class:lit={loved} aria-label={loved ? tx('Unlove') : tx('Love')} title={loved ? tx('Unlove') : tx('Love')} aria-pressed={loved} onclick={() => loveAny(t)}><Icon name="Heart" size={17} weight={loved ? 'fill' : 'regular'} /></button>{/if}
         <button class="btn round-btn press" aria-label={tx('More for {0}', t.title)} onclick={(e) => openMenu(e, trackMenu([t]))}><Icon name="DotsThree" size={20} weight="bold" /></button>
-        <span class="q">{quality(t).detail}{#if on && signal.verdict.bitPerfect}<b>{tx('Bit-perfect')}</b>{/if}</span>
+        <!-- (a server song kept from last time: its format is known once the server is asked again) -->
+        <span class="q">{t.sampleRate || t.bitrate || !t.path.startsWith('server://') ? quality(t).detail : ''}{#if on && signal.verdict.bitPerfect}<b>{tx('Bit-perfect')}</b>{/if}</span>
       </div>
     </div>
     {#if next.length}

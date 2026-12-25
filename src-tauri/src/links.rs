@@ -211,17 +211,6 @@ async fn deezer(album: bool, id: &str) -> Result<Shared, String> {
     Ok(Shared { id: String::new(), service: "Deezer", by, image, cut: false, name, tracks })
 }
 
-/// Whether a text is a link `link_tracks` can read: which service's.
-#[tauri::command]
-pub fn link_service(link: String) -> Option<&'static str> {
-    Some(match parse(&link)? {
-        Link::Spotify { .. } => "Spotify",
-        Link::Apple { .. } => "Apple Music",
-        Link::Tidal { .. } => "Tidal",
-        Link::Deezer { .. } => "Deezer",
-    })
-}
-
 #[tauri::command]
 pub async fn link_tracks(link: String) -> Result<Shared, String> {
     let kind = |album: bool| if album { "album" } else { "playlist" };

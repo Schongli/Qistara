@@ -27,7 +27,7 @@ export function time(s: number | null | undefined): string {
 
 export function totalTime(s: number): string {
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60)
-  return h ? tx('{0} hr {1} min', h, m) : tx('{0} min', m)
+  return h ? tx('{0} hr {1} min', h, m) : tx('{0} min', Math.max(1, m))
 }
 
 /** "1 song", "24 songs", in the interface's language. */

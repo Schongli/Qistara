@@ -46,11 +46,6 @@
     ro.observe(el)
     return () => (sc.removeEventListener('scroll', update), ro.disconnect())
   })
-
-  export function scrollToIndex(i: number) {
-    if (page) scroller(el).scrollTop += el.getBoundingClientRect().top - scroller(el).getBoundingClientRect().top + headH + i * rowHeight - height / 3
-    else el.scrollTop = padTop + headH + i * rowHeight - height / 3
-  }
 </script>
 
 <div class="scroll" class:page data-scroll={page ? undefined : ''} bind:this={el} bind:clientHeight={() => height, (v) => !page && (height = v)}
