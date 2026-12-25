@@ -249,7 +249,9 @@
     width: 100%; resize: vertical; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--sep); background: var(--bg);
     color: var(--text); font: 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; user-select: text;
   }
+  textarea::placeholder { font-family: var(--font); color: var(--text-2); }
   textarea:focus { outline: none; border-color: var(--accent); }
+  .card :global(label.row) { padding-inline: 0; }
   .info { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
   .thumb { position: relative; flex: none; width: 168px; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--fill-2); }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

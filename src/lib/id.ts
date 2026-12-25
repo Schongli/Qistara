@@ -1245,5 +1245,6 @@ const id: Record<string, string> = {
   'The connection broke off.': 'Koneksinya terputus.',
   "Those songs aren't on your servers.": 'Lagu-lagu itu tidak ada di servermu.',
   'Added {0} to your library.': '{0} ditambahkan ke koleksimu.',
+  'Skip to the page': 'Langsung ke isi halaman',
 }
 export default id

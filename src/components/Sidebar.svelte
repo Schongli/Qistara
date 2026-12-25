@@ -229,7 +229,7 @@
   .brand span { flex: 1; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
   .fold { opacity: 0; transition: opacity 120ms; }
   .side:hover .fold, .fold:focus-visible { opacity: 1; }
-  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 1px; margin: 0 -4px; padding: 2px 4px 8px; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 1px; margin: 0 -4px; padding: 2px 4px 8px; }
   .head { display: flex; align-items: center; justify-content: space-between; padding: 18px 4px 6px 10px; font-size: 12px; font-weight: 600; color: var(--text-2); }
   .head .grow:hover { color: var(--text); }
   .caret { display: grid; transition: transform 160ms var(--ease-out); }

@@ -69,8 +69,8 @@
 <Sheet title={tx('Import from a Link')} {onclose}>
   <p class="t-sub">{tx('Paste the link to a public playlist or album on Spotify, Apple Music, Tidal or Deezer. No account needed.')}</p>
   <form onsubmit={(e) => (e.preventDefault(), read())}>
-    <input bind:value={text} {@attach first} placeholder="https://open.spotify.com/playlist/…" aria-label={tx('Link to the playlist')} spellcheck="false" disabled={done !== null} />
-    {#if !shared}<button class="btn press" disabled={!text.trim() || looking}>{looking ? tx('Reading…') : tx('Read')}</button>{/if}
+    <input bind:value={text} {@attach first} placeholder="https://open.spotify.com/playlist/…" aria-label={tx('Link to the playlist')} spellcheck="false" autocomplete="off" required disabled={done !== null} />
+    {#if !shared}<button class="btn press" disabled={looking}>{looking ? tx('Reading…') : tx('Read')}</button>{/if}
   </form>
   {#if err}<p class="err" role="alert">{why(err)}</p>{/if}
   {#if shared}

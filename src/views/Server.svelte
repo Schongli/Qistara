@@ -78,7 +78,7 @@
       </div>
       <form class="search" onsubmit={(e) => (e.preventDefault(), query.trim() && show(`?${query.trim()}`))}>
         <Icon name="MagnifyingGlass" size={14} weight="bold" />
-        <input bind:value={query} placeholder={tx('Search the server')} aria-label={tx('Search the server')} spellcheck="false" />
+        <input bind:value={query} placeholder={tx('Search the server')} aria-label={tx('Search the server')} spellcheck="false" autocomplete="off" />
       </form>
     </div>
     {#if err}

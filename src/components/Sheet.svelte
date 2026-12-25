@@ -31,7 +31,7 @@
     border: 1px solid var(--sep); border-radius: var(--r-xl); background: var(--bg-2); color: var(--text); box-shadow: var(--shadow-pop); animation: come 200ms var(--ease-out);
   }
   dialog::backdrop { background: var(--sheet-dim); animation: fade 180ms; }
-  .in { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; }
+  .in { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
   h2 { margin: 0; }
   header .icon-btn { margin-right: -8px; }

@@ -90,7 +90,7 @@
     <label>
       <span>{tx('Server address')}</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={address} {@attach (el) => { if (!again) first(el) }} onblur={look} placeholder="musik.contoh.id · 192.168.1.5:4533" autocomplete="url" spellcheck="false" autocapitalize="off" />
+      <input bind:value={address} {@attach (el) => { if (!again) first(el) }} onblur={look} required placeholder="musik.contoh.id · 192.168.1.5:4533" autocomplete="url" spellcheck="false" autocapitalize="off" />
       <small class:ok={!!found}>
         {#if looking}{tx('Looking for the server…')}
         {:else if found}<Icon name="CheckCircle" size={14} weight="fill" />{tx('{0} found', found.kind === 'jellyfin' ? `${KIND.jellyfin}${found.name ? ` (${found.name})` : ''}` : found.name || KIND.subsonic)}
@@ -99,12 +99,12 @@
     </label>
     <label>
       <span>{tx('User name')}</span>
-      <input bind:value={user} autocomplete="username" spellcheck="false" autocapitalize="off" />
+      <input bind:value={user} required autocomplete="username" spellcheck="false" autocapitalize="off" />
     </label>
     <label>
       <span>{tx('Password')}</span>
       <span class="pw">
-        <input bind:this={field} bind:value={password} {@attach (el) => { if (again) first(el) }} type={visible ? 'text' : 'password'} autocomplete="current-password" spellcheck="false" />
+        <input bind:this={field} bind:value={password} {@attach (el) => { if (again) first(el) }} type={visible ? 'text' : 'password'} required={found?.kind !== 'jellyfin'} autocomplete="current-password" spellcheck="false" />
         <button type="button" class="icon-btn press" aria-label={visible ? tx('Hide the password') : tx('Show the password')} aria-pressed={visible} onclick={() => (visible = !visible)}><Icon name={visible ? 'EyeSlash' : 'Eye'} size={16} /></button>
       </span>
     </label>
@@ -113,7 +113,7 @@
     {/if}
     {#if err}<p class="err" role="alert">{why(err)}</p>{/if}
     <div class="acts">
-      <button class="btn primary big press" disabled={busy || !address.trim() || !user.trim() || (!password && found?.kind !== 'jellyfin')}>{busy ? tx('Signing In…') : tx('Sign In')}</button>
+      <button class="btn primary big press" disabled={busy}>{busy ? tx('Signing In…') : tx('Sign In')}</button>
       {#if found?.kind === 'jellyfin'}<button type="button" class="btn big press" onclick={quick}>{tx('Use a code (Quick Connect)')}</button>{/if}
       {#if oncancel}<button type="button" class="btn big press" onclick={oncancel}>{tx('Cancel')}</button>{/if}
     </div>

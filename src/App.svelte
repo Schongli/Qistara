@@ -133,11 +133,12 @@
 {#if ui.mini}<MiniPlayer />{/if}
 <div class="app" class:video class:hidden={ui.mini} class:card={settings.playerBar === 'card'} class:walled={!!settings.backdrop}>
   {#if settings.backdrop}<Backdrop />{/if}
+  <button class="skip" onclick={() => content?.focus()}>{tx('Skip to the page')}</button>
   <div class="row">
   <Sidebar />
   <main class="main">
     <TopBar caps={!ui.panel} solid={fixed} {tabs} />
-    <div class="content" class:fixed class:tabs bind:this={content} onscrollcapture={scrolled}>
+    <div class="content" class:fixed class:tabs bind:this={content} tabindex="-1" onscrollcapture={scrolled}>
       {#if !lib.loaded}
         <!-- library loads in a few ms; avoid a flash of the welcome screen -->
       {:else if r.name === 'home' && !lib.folders.length && servers.loaded && !servers.list.length && !queue.current && !saved.heard.length}
@@ -246,6 +247,9 @@
 <style>
   .app { position: relative; height: 100vh; display: flex; flex-direction: column; }
   .row { flex: 1; min-height: 0; display: flex; }
+  /* first for Tab, past the sidebar to the page */
+  .skip { position: absolute; z-index: 65; left: 12px; top: -60px; padding: 8px 14px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .skip:focus-visible { top: 10px; }
   .app.hidden { display: none; }
   /* a picture behind the app (Backdrop.svelte, which lays the theme's colour over it) */
   .app.walled { isolation: isolate; --sidebar: color-mix(in srgb, var(--bg-2) 35%, transparent); }

@@ -85,13 +85,11 @@
   .row { height: calc(36px * var(--density)); border-radius: var(--r-sm); }
   .row.odd { background: var(--fill); }
   .row:hover { background: var(--fill-2); }
-  .row.sel { background: var(--accent); color: var(--on-accent); }
-  .row.sel .artist, .row.sel .album, .row.sel .duration { color: inherit; }
-  .row.on:not(.sel) .title { color: var(--accent); }
+  .row.sel { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  .row.on .title { color: var(--accent); }
   .title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .mini { flex: none; }
   .q { flex: none; margin-left: auto; }
-  .row.sel .q { color: inherit; border-color: currentColor; }
   .artist, .album, .duration { color: var(--text-2); }
   /* phone width: title and length only (the artist is a tap away in the song's menu) */
   @media (max-width: 600px) {

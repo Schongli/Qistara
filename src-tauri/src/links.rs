@@ -58,6 +58,8 @@ fn parse(link: &str) -> Option<Link> {
 
 const GONE: &str = "That playlist is private, or it isn’t there any more. Its owner has to make it public first.";
 const ODD: &str = "The service answered in a way Qistara doesn’t know. An update may fix it.";
+/// Where the services keep their covers: the only hosts the page may load one from (tauri.conf.json › csp).
+const PICTURES: [&str; 5] = [".scdn.co", ".spotifycdn.com", ".mzstatic.com", "resources.tidal.com", ".dzcdn.net"];
 /// Far more than any of these pages; a redirect elsewhere can't fill the memory.
 const MOST: usize = 12 << 20;
 
@@ -238,8 +240,7 @@ pub async fn link_tracks(link: String) -> Result<Shared, String> {
         s.name = s.service.into();
     }
     s.id = format!("{}:{id}", s.service);
-    // shown by the page, which only loads https pictures
-    s.image = s.image.filter(|u| u.starts_with("https://"));
+    s.image = s.image.filter(|u| url::Url::parse(u).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some_and(|h| PICTURES.iter().any(|p| h.ends_with(p)))));
     Ok(s)
 }
 
@@ -261,6 +262,15 @@ mod tests {
             assert_eq!(parse(&l), want, "{l}");
         }
         assert_eq!(parse("https://www.deezer.com/en/playlist/908622995"), Some(Link::Deezer { album: false, id: "908622995".into() }));
+    }
+
+    #[test]
+    fn the_page_may_load_every_cover() {
+        let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().unwrap().split(';').find(|d| d.trim().starts_with("img-src")).unwrap().to_string();
+        for p in PICTURES {
+            assert!(csp.contains(&if p.starts_with('.') { format!("https://*{p}") } else { format!("https://{p}") }), "{p}");
+        }
     }
 
     #[test]
@@ -307,7 +317,7 @@ mod tests {
             let s = tauri::async_runtime::block_on(link_tracks(l.into())).unwrap();
             let t = &s.tracks[0];
             println!("{}: {} by {:?}, {} songs; {} | {:?} | {} | {}s | {:?}", s.service, s.name, s.by, s.tracks.len(), t.title, t.artists, t.album, t.duration, s.image);
-            assert!(s.tracks.iter().all(|t| t.duration > 20.0 && !t.artists[0].is_empty()), "{l}");
+            assert!(s.tracks.iter().all(|t| t.duration > 20.0 && !t.artists[0].is_empty()) && s.image.is_some(), "{l}");
         }
         assert_eq!(tauri::async_runtime::block_on(link_tracks("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM9Z".into())).unwrap_err(), GONE);
         assert_eq!(tauri::async_runtime::block_on(link_tracks("https://www.deezer.com/playlist/9086229951234".into())).unwrap_err(), GONE);

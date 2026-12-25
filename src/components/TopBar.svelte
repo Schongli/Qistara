@@ -62,6 +62,7 @@
         placeholder={tx('Search, or paste a link')}
         aria-label={tx('Search')}
         spellcheck="false"
+        autocomplete="off"
         oninput={() => nav.route.name !== 'search' && nav.go({ name: 'search' })}
         onkeydown={key}
       />
