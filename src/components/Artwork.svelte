@@ -10,7 +10,16 @@
     shadow?: boolean
   } = $props()
 
-  const url = $derived(src ?? artUrl(art))
+  // a server's cover is fetched once its place is on screen: a page can have thousands of artists
+  const remote = $derived(!!art?.startsWith('server:'))
+  let near = $state(false)
+  const watch = (el: HTMLElement) => {
+    if (!remote || near) return
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (near = true), { rootMargin: '300px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }
+  const url = $derived(src ?? (remote && !near ? null : artUrl(art)))
   let failed = $state(false)
   $effect(() => {
     url
@@ -18,7 +27,7 @@
   })
 </script>
 
-<div class="art" class:shadow style:width={size} style:border-radius={radius}>
+<div class="art" class:shadow style:width={size} style:border-radius={radius} {@attach watch}>
   {#if url && !failed}
     <img src={url} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => (failed = true)} />
   {:else}

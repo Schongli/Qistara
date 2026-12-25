@@ -34,7 +34,8 @@ export interface SignalInput {
   ao: string | null // current-ao: wasapi, coreaudio_exclusive (hog mode granted), coreaudio, alsa…
   exclusive: boolean // what was asked for; on WASAPI that is what you get
   device?: string
-  filters: number // entries in mpv's af chain (EQ etc.)
+  filters: number // the EQ's entries in mpv's af chain
+  mixed?: boolean // the Mixer adds up the song's separated parts (mixer.svelte.ts)
   volume: number
   speed: number
   replayGain: boolean
@@ -72,7 +73,9 @@ export function verdict(s: SignalInput): Verdict {
   // Mono sent to both speakers copies samples unchanged, so it stays bit-perfect.
   const down = a['channel-count'] > o['channel-count']
   const monoToStereo = a['channel-count'] === 1 && o['channel-count'] === 2
-  if (a['channel-count'] !== o['channel-count'] && !monoToStereo)
+  // (a separated song has eight channels, which the Mixer adds up to two)
+  if (s.mixed) issues.push(tx('Mixed from its separated parts'))
+  else if (a['channel-count'] !== o['channel-count'] && !monoToStereo)
     issues.push(tx(down ? 'Downmixed {0}ch → {1}ch' : 'Upmixed {0}ch → {1}ch', a['channel-count'], o['channel-count']))
   if (s.filters > 0) issues.push(tx('Processed (EQ)'))
   if (s.replayGain) issues.push(tx('Sound Check changes level'))
@@ -80,6 +83,7 @@ export function verdict(s: SignalInput): Verdict {
   if (s.speed !== 1) issues.push(tx('Playback speed changed'))
 
   const fin = a.format.replace(/p$/, ''), fout = o.format.replace(/p$/, '')
+  if (s.mixed) return { bitPerfect: false, issues }
   if (isFloat(fin) !== isFloat(fout)) issues.push(tx('Converted {0} → {1}', fin, fout))
   else if (isFloat(fin) && bitsOf(fout) < bitsOf(fin)) issues.push(tx('Truncated {0} → {1}', fin, fout))
   else if (!isFloat(fin) && bitsOf(fout) < (s.sourceBits ?? bitsOf(fin))) issues.push(tx('Truncated to {0}-bit', bitsOf(fout)))

@@ -23,9 +23,11 @@
     base = { t: mpv.time, at: performance.now() }
   })
   $effect(() => {
+    // nothing moves while paused, except when you seek
+    if (mpv.pause) return void (now = mpv.time)
     let raf = 0
     const tick = () => {
-      now = mpv.pause ? mpv.time : base.t + ((performance.now() - base.at) / 1000) * mpv.speed
+      now = base.t + ((performance.now() - base.at) / 1000) * mpv.speed
       raf = requestAnimationFrame(tick)
     }
     tick()

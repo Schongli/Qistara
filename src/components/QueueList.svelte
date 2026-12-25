@@ -6,7 +6,7 @@
   import { queue } from '../lib/queue.svelte'
   import { mpv } from '../lib/player.svelte'
   import { dropzone } from '../lib/dnd.svelte'
-  import { Selection, songRow } from '../lib/rows.svelte'
+  import { Selection, songGrid, songRow } from '../lib/rows.svelte'
   import VirtualList from './VirtualList.svelte'
   import { entryOf, type Track } from '../lib/library.svelte'
   import { newPlaylistOf } from '../lib/entries.svelte'
@@ -28,7 +28,7 @@
   }
 </script>
 
-<div class="q" class:dark {@attach dropzone({ takes: (d) => d.tracks.length > 0 && d.list !== LIST, drop: (d) => queue.playLater(d.tracks) })}>
+<div class="q" class:dark data-drop-files {@attach dropzone({ takes: (d) => d.tracks.length > 0 && d.list !== LIST, drop: (d) => queue.playLater(d.tracks) })}>
   {#if queue.current}
     <div class="label">{tx('Now Playing')}</div>
     <div class="item cur">
@@ -48,7 +48,7 @@
       {#if queue.upNext.length}<button class="clear" onclick={() => queue.clearUpNext()}>{tx('Clear')}</button>{/if}
     </span>
   </div>
-  <div data-rows>
+  <div {...songGrid(queue.upNext.length, tx('Up Next'))}>
   <VirtualList items={queue.upNext} rowHeight={ROW} page overscan={6}>
     {#snippet empty()}<p class="sub empty">{queue.current ? tx('Nothing up next. Use Play Next or Play Later on any song or album.') : tx('Play something to fill Up Next.')}</p>{/snippet}
     {#snippet row(t: Track, i: number)}
@@ -56,7 +56,6 @@
     <div
       class="item drop-line"
       class:sel={sel.has(i, queue.upNext)}
-      role="listitem"
       {...songRow(sel, queue.upNext, i, {
         list: LIST,
         onplay: (n) => queue.jump(base + n),
@@ -68,10 +67,10 @@
         drop: (d, after) => (d.list === LIST ? queue.reorder(d.rows.map((r) => base + r), at, after) : queue.insert(d.tracks, after ? at + 1 : at)),
       })}
     >
-      <span class="grip"><Icon name="DotsSixVertical" size={14} weight="bold" /></span>
       <Artwork art={t.art} size="40px" radius="4px" shadow={false} />
-      <span class="txt"><span class="ellipsis">{t.title}</span><span class="sub ellipsis">{t.artist}</span></span>
-      <button class="rm" aria-label={tx('Remove {0}', t.title)} onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button>
+      <span role="gridcell" class="txt"><span class="ellipsis">{t.title}</span><span class="sub ellipsis">{t.artist}</span></span>
+      <span class="grip"><Icon name="DotsSixVertical" size={14} weight="bold" /></span>
+      <span role="gridcell"><button class="rm" aria-label={tx('Remove {0}', t.title)} onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button></span>
     </div>
     {/snippet}
   </VirtualList>
@@ -81,7 +80,7 @@
 <style>
   .q { display: grid; gap: 1px; }
   .label { font-weight: 650; font-size: 13px; padding: 14px 8px 6px; }
-  .label.row { display: flex; justify-content: space-between; align-items: center; }
+  .label.row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
   .clear { color: var(--accent); font-weight: 550; }
   .acts { display: flex; align-items: center; gap: 12px; }
   .auto { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11.5px; font-weight: 600; color: var(--text-2); background: var(--fill); }
@@ -91,7 +90,7 @@
   .item.sel { background: var(--fill-2); }
   .txt { flex: 1; min-width: 0; display: grid; line-height: 17px; }
   .sub { font-size: 12px; color: var(--text-2); }
-  .grip { color: var(--text-3); cursor: grab; opacity: 0; margin-right: -6px; }
+  .grip { display: grid; color: var(--text-3); cursor: grab; opacity: 0; margin-right: -8px; }
   .item:hover .grip { opacity: 1; }
   .rm { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); opacity: 0; }
   .item:hover .rm, .rm:focus-visible { opacity: 1; }
@@ -100,5 +99,6 @@
   .empty { padding: 4px 8px; margin: 0; line-height: 1.5; }
   /* (the accent is made to be read on the theme's own background) */
   .dark .clear { color: rgba(255, 255, 255, 0.85); }
+  .dark .cur { --accent: #fff; }
   .dark { --fill: rgba(255, 255, 255, 0.08); --fill-2: rgba(255, 255, 255, 0.14); --text: #fff; --text-2: rgba(255, 255, 255, 0.62); --text-3: rgba(255, 255, 255, 0.4); color: #fff; }
 </style>

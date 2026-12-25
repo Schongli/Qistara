@@ -10,6 +10,7 @@ Phases and status: `ROADMAP.md`.
 - `npx vitest run` (TS logic) and `cargo test --lib --manifest-path src-tauri/Cargo.toml` (Rust).
   While `tauri dev` runs, add `--target-dir src-tauri/target-test`: the build step re-copies the libmpv DLL the app holds open.
   A Cargo.toml change rebuilds while the app runs and fails the same way: close the app, then restart `tauri dev`.
+- Needs Rust 1.94 (rten): `rustup update` when Cargo asks for it.
 - IPADIC isn't embedded: `japanese_install` downloads it at runtime (fixed URL, md5 + size checked) and builds `dict/ipadic/`.
 - Releases: tag `vX.Y.Z` → `.github/workflows/release.yml` (Windows + SignPath, macOS, Linux, updater signatures, smoke
   tests); `vX.Y.Z-beta.N` publishes a pre-release, its Windows installer unsigned. Setup in `docs/code-signing.md`.
@@ -54,25 +55,41 @@ Phases and status: `ROADMAP.md`.
   player.svelte.ts `loadTrack`, the one way the queue loads files); Rust alone adds the engine's sound and chapters to a
   YouTube picture (`with_parts`). loadfile is sent with mpv 0.38's index argument and again without it for older mpv
   (Debian 12, Ubuntu 24.04). `video-add` only takes a local path or `http://127.0.0.1:<port>` (the engine, a session);
-  `sub-add` only the engine's own caption addresses. A music video never replaces the song: the song stays the
+  `sub-add` only the engine's own caption addresses, `audio-add` only `stems/<16 hex digits>.flac`. A music video never replaces the song: the song stays the
   main file (bit-perfect, stats, lyrics) and the video is a picture-only track (`musicvideo.svelte.ts`).
+- Separation (`stems.rs`, `sound.rs`; `mixer.svelte.ts`, `mix.ts`): HTDemucs run by RTen. `src-tauri/models/htdemucs.onnx.gz`
+  is the network without its weights (`scripts/export-htdemucs.py`). The weights have no clear licence: never bundle them, they
+  come from one fixed address, SHA-256 checked, and the page says "personal use". The parts are one eight-channel FLAC, quieter
+  by `ROOM` (undone in mix.ts), played as a second sound track behind the one filter `MIX` (same text in mpv.rs and mix.ts,
+  tested), set with `file-local-options/af` so the next song starts without it. The EQ is in the same chain: only `eq.svelte.ts`
+  sets `af`. mpv answers `af-command stems weights` with an error although it works.
 - Tag writes: copy → write → re-read → atomic rename. Never write tags in place.
 - SQL: column names from fixed enums, values always bound.
 - No personal data in HTTP requests (User-Agent is `UA` in lib.rs / `ua.ts`: `Qistara/<version>`). Lyrics translation sends only the lyric lines;
   Learn-mode lookups send only the one word. Japanese analysis (`japanese.rs`) is offline.
-- Providers (`spotify.rs`, `tidal.rs`, `apple.rs`, `subsonic.rs`): secrets stay in Rust (Credential Manager), commands
+- Music servers (`servers.rs`; `subsonic.rs`, `jellyfin.rs` behind one shape of `Call`/`Page`/`Song`/`Card`): the list is kv
+  `servers`, each secret (Subsonic password, Jellyfin token) the OS store's `Qistara Server <id>`. An address is looked at
+  (`find`) before anything of yours is sent, https first when no scheme was typed, never past an untrusted certificate. A
+  song is `server://<8 hex>/<song id>` everywhere (`parse_path`, `serverSong`), its cover `server:<id>/<cover>`; the signed
+  address is made only as it plays (`server_stream`) and never kept, logged or shown (`plain`). Jellyfin gets one device id
+  per sign-in and only the `Authorization` header (12 refuses the older ways), `ApiKey=` where mpv fetches.
+  Real-server test: `real_servers` (ignored; env vars in it).
+- Links (`links.rs`): public playlists read from four fixed hosts by checked id; covers only from `PICTURES` (same hosts in
+  the CSP, tested). SponsorBlock (`sponsor.rs`): asked by hash prefix only, off by default (`settings.skipTalk`).
+- Services (`spotify.rs`, `tidal.rs`, `apple.rs`): secrets stay in Rust (Credential Manager), commands
   map to fixed endpoints, IDs are validated before they reach a URL, and followed `next` links must stay on the
   service's own API path. Sign-out clears that service's kv import map (`spotifyImports`, `appleImports`,
   `tidalImports`). Apple's loopback page answers only `Host: 127.0.0.1:<port>`. Spotify, Apple Music and Tidal are
   import-only: never play, record or download their DRM streams.
-- yt-dlp (`ytdlp.rs`): fixed `Choice`s only, always `--ignore-config` (also `-U`/`--version`) and `--` before URLs,
+- yt-dlp (`ytdlp.rs`): fixed `Choice`s only, always `BASE` (`--ignore-config --encoding utf-8`: without the encoding the
+  frozen build drops what the system's code page lacks, and file names come back wrong; also `-U`/`--version`) and `--` before URLs,
   URLs must be http(s), `--js-runtimes` from `js_runtime()` (bin/ Deno, Node 20+, Deno on PATH; else `NO_JS`).
   It's the unpacked release zip in `bin/ytdlp/` (`unzip_all` refuses unsafe paths; updates re-download it, never
   `-U`), with `--cache-dir streaming/ytdlp-cache` everywhere (mpv's hook too), never `--no-cache-dir`.
   Cookies reach yt-dlp only as a per-run `CookieCopy` in `streaming/session/` (0600, deleted on Drop): yt-dlp writes
   back to it. mpv's hook gets its own copy only while signed in, swept at start and on exit.
   yt-dlp/ffmpeg/Deno are fetched only from their GitHub releases and must match the release's SHA-256 list.
-- Streaming data lives in `streaming/` (art as `stream:<name>`, lyrics for `sub:`/`ytdl://`/`http`/`session:` keys,
+- Streaming data lives in `streaming/` (art as `stream:<name>`, lyrics for `server://`/`ytdl://`/`http`/`session:` keys,
   cookies, tmp), never in the library's `art/`/`lyrics/`; it must stay clearable without touching the library.
 - YT Music (`ytmusic.rs`): fixed InnerTube endpoints, no stored visitor id, ids validated (`valid_*`; `LM` only
   when signed in), thumbnails only from `THUMB_HOSTS` (same hosts in the CSP). As a guest: no cookies. Signed in:
@@ -82,8 +99,8 @@ Phases and status: `ROADMAP.md`.
   are kept only AES-256-GCM-encrypted in `streaming/account.bin` (key in the OS secret store, `Qistara YouTube`;
   the cache clear leaves it), and reach yt-dlp/mpv's hook only as `CookieCopy`/hook copies (`Cookies::Account`,
   `"account"`). The page gets name, handle and picture, never cookies. Sign-out removes file, key and hook copy.
-- Sessions (`session.rs`): the host shares track ids, never paths (`db::path_of` + `mpv::local`), and never Subsonic
-  URLs (they carry the token). Frames are AES-256-GCM per direction with counter nonces, ≤ 1 MiB; guests ≤ 16, chat
+- Sessions (`session.rs`): the host shares track ids, never paths (`db::path_of` + `mpv::local`), and never a
+  server's songs (their addresses carry the sign-in). A guest opens a connection per song and seek: `data()` lets go of each. Frames are AES-256-GCM per direction with counter nonces, ≤ 1 MiB; guests ≤ 16, chat
   ≤ 500 chars. Kick bans the address and rekeys. The guest proxy listens on 127.0.0.1 only and checks Host.
 - ListenBrainz (`listenbrainz.rs`): one fixed host, the user token (a UUID, checked) in the OS secret store, unsent listens in kv.
 - Discord (`discord.rs`): local IPC only; only title, artist, album, times and an https cover, only while the setting
@@ -93,9 +110,9 @@ Phases and status: `ROADMAP.md`.
 - YouTube tracks keep `ytdl://<watch url>` as their path (their identity everywhere). Songs and videos play from the
   streaming engine (`loadTrack` → `ytstream_url`); live streams, and what the engine couldn't open (`engine.viaHook`),
   play through mpv's ytdl hook (`ytdl_hook-all_formats=no`, bestaudio). Remote tracks (YouTube, server, radio) have
-  negative ids, new every run: anything kept of one goes by its path, and only YouTube's are kept (`user.rs` `is_song`:
-  playlists, history; `Kept`: the queue, YT Music › Saved / Listen again), never a stream address (a server's carries the
-  sign-in). A playlist's `items` are ids (files) and `ytdl://` paths (YouTube): use `entries.svelte.ts`, not `lib.byId`.
+  negative ids, new every run: anything kept of one goes by its path, and only YouTube's and a server's are kept (`keeps`,
+  `user.rs` `is_song`: playlists, history; `Kept`: the queue, YT Music › Saved / Listen again), never a stream address. A
+  playlist's `items` are ids (files) and those paths: use `entries.svelte.ts`, not `lib.byId`.
 - Streaming engine (`ytstream.rs`): guest InnerTube `player` requests from the fixed `CLIENTS` list, carrying only
   the video id and the client's description: no cookies, and YouTube's visitor id stays in memory for the run.
   Only https addresses on `*.googlevideo.com` are fetched (`youtube_media`). Its server listens on 127.0.0.1 and
@@ -138,17 +155,24 @@ Phases and status: `ROADMAP.md`.
   A custom or artwork accent always goes through `readableAccent` (`color.ts`). Lyrics/Qur'an views are white on the
   dark blurred-cover backdrop in both Now Playing and the docked pane (`PanelContent.svelte`).
 - Theme palettes (`themes.ts`) carry Qistara's own names (upstream schemes credited in the README) and must pass
-  `themes.test.ts` contrast checks; `RENAMED` maps old ids. Adaptive theme = `adaptivePalette`, tested over all hues.
-- Layout: ≤900 px icon rail, ≤600 px drawer + sheet; rows play via `activate()` (`touch.ts`), not `ondblclick`.
+  `themes.test.ts` contrast checks, also on `--bar` (90 % its own colour: `BAR`, and app.css) over a white cover;
+  `RENAMED` maps old ids. Adaptive theme = `adaptivePalette`, tested over all hues.
+- Look: album, artist and playlist pages start with `PageHead` (cover, its light behind it: `Field`, name, one brass Play);
+  no small capitals, no label above a heading; brass means "where you are" or "what Play does". Text over a cover's light uses
+  the text colour thinned out, not `--text-2`'s grey. Check a new page with axe in both themes.
+- Layout: ≤900 px icon rail, ≤600 px drawer + sheet; what's inside a page follows the page's width (`@container`), since the
+  side pane takes 340 px of the window; rows play via `activate()` (`touch.ts`), not `ondblclick`.
 - Keys live in `shortcuts.ts` (one table: App dispatches it, the Ctrl+/ sheet lists it, the user guide copies it).
   What each does is `KEYS` in `keys.svelte.ts` (Quick Search lists them too); show keys with `shown()`/`withKeys()`, since
   users can change them (`settings.keys`).
   Menus that stand for songs start with `playItems` (Play, Shuffle, Play Next, Play Later) in `menu.svelte.ts`.
-- Rows of songs use `songRow` + `Selection` (`rows.svelte.ts`): picking, menu, dragging, Delete. Drag with `grab`/`dropzone`
+- Rows of songs use `songRow` + `Selection` inside a `songGrid` (`rows.svelte.ts`): picking, menu, dragging, Delete, one Tab
+  stop; what's in a row is `role="gridcell"`. Drag with `grab`/`dropzone`
   (`dnd.svelte.ts`), never HTML drag and drop: Tauri's file-drop handler turns it off on Windows.
 - Every text the user reads goes through `tx('English text', …parts)` (`i18n.svelte.ts`; counts through `plural`), with its
   Indonesian in `id.ts`; `id.test.ts` fails on a missing or leftover one. Lists kept in constants are translated where
-  they're shown, so the language can change. Never `tx` a song title or other user content.
+  they're shown, so the language can change. Never `tx` a song title or other user content. An error from Rust is an English
+  sentence, shown through `why(e)` (`why.ts`), with its Indonesian in `id.ts` too (one with changing parts: `PARTS`).
   The root's `has-caps` class means Caps.svelte draws the window buttons (not macOS, not phones).
 
 ## Skills (IWNOTS map)

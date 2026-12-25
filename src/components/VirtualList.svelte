@@ -3,7 +3,7 @@
   // its own scroller; with `page` it sits in the page's scroller (below a header, say) and follows that.
   import type { Snippet } from 'svelte'
 
-  let { items, rowHeight, row, header, padTop = 0, overscan = 10, page = false, empty }: {
+  let { items, rowHeight, row, header, padTop = 0, overscan = 10, page = false, empty, holder = {} }: {
     items: T[]
     rowHeight: number
     row: Snippet<[T, number]>
@@ -12,6 +12,8 @@
     overscan?: number
     page?: boolean
     empty?: Snippet
+    /** for the element that holds the rows (songGrid) */
+    holder?: Record<string, unknown>
   } = $props()
 
   let el: HTMLDivElement
@@ -44,18 +46,13 @@
     ro.observe(el)
     return () => (sc.removeEventListener('scroll', update), ro.disconnect())
   })
-
-  export function scrollToIndex(i: number) {
-    if (page) scroller(el).scrollTop += el.getBoundingClientRect().top - scroller(el).getBoundingClientRect().top + headH + i * rowHeight - height / 3
-    else el.scrollTop = padTop + headH + i * rowHeight - height / 3
-  }
 </script>
 
 <div class="scroll" class:page data-scroll={page ? undefined : ''} bind:this={el} bind:clientHeight={() => height, (v) => !page && (height = v)}
   onscroll={() => !page && (top = el.scrollTop)} style:padding-top="{padTop}px">
   {#if header}<div bind:clientHeight={headH}>{@render header()}</div>{/if}
   {#if !items.length && empty}{@render empty()}{/if}
-  <div class="body" style:height="{items.length * rowHeight}px">
+  <div class="body" {...holder} style:height="{items.length * rowHeight}px">
     {#each visible as item, i (start + i)}
       <div class="row" style:transform="translateY({(start + i) * rowHeight}px)" style:height="{rowHeight}px">
         {@render row(item, start + i)}

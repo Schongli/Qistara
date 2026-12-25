@@ -42,6 +42,29 @@ pub fn opened(desk: State<Desktop>) -> Vec<String> {
   std::mem::take(&mut *desk.opened.lock().unwrap())
 }
 
+/// What is there of a path: itself, else the nearest folder above it (the file was moved, renamed or deleted since).
+fn nearest(path: &Path) -> Option<&Path> {
+  path.ancestors().find(|p| p.exists())
+}
+
+/// Shows a file in the file manager, or opens a folder. When it isn't there any more the nearest folder above it opens
+/// instead: true only when it was the thing itself. Folders alone are ever opened, so a path can't start a program.
+#[tauri::command(async)]
+pub fn show_in_folder(path: std::path::PathBuf) -> Result<bool, String> {
+  let there = nearest(&path).filter(|_| path.is_absolute()).ok_or_else(|| format!("{} isn't there any more.", path.display()))?;
+  let itself = there == path;
+  let mut folder = there;
+  if !there.is_dir() {
+    match tauri_plugin_opener::reveal_item_in_dir(there) {
+      Ok(()) => return Ok(itself),
+      Err(e) => log::warn!("couldn't point out {}: {e}", there.display()),
+    }
+    folder = there.parent().unwrap_or(there);
+  }
+  tauri_plugin_opener::open_path(folder, None::<&str>).map_err(|e| e.to_string())?;
+  Ok(itself)
+}
+
 #[cfg_attr(debug_assertions, allow(dead_code))] // (Linux, in a build without the single-instance check)
 pub fn show(app: &AppHandle) {
   if let Some(w) = app.get_webview_window("main") {
@@ -171,6 +194,21 @@ impl Plugin<Wry> for Player {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn shows_a_file_or_the_nearest_folder_that_is_left() {
+    let d = tempfile::tempdir().unwrap();
+    let list = d.path().join("Mix");
+    std::fs::create_dir(&list).unwrap();
+    let song = list.join("うっせぇわ｜Ado： “Official”？.mp3");
+    std::fs::write(&song, b"").unwrap();
+    assert_eq!(nearest(&song), Some(song.as_path()));
+    // renamed or moved since: its folder, and when that is gone too the one above
+    assert_eq!(nearest(&list.join("Ado “Official”.mp3")), Some(list.as_path()));
+    std::fs::remove_dir_all(&list).unwrap();
+    assert_eq!(nearest(&song), Some(d.path()));
+    assert!(show_in_folder("song.mp3".into()).is_err(), "a relative path names no place");
+  }
 
   #[test]
   fn opens_files_that_exist_and_invites_only() {

@@ -7,13 +7,13 @@ import { listen } from '@tauri-apps/api/event'
 import { cmd, lock, mpv, set, SHOWS_VIDEO } from './player.svelte'
 import { queue } from './queue.svelte'
 import { remoteTrack } from './radio.svelte'
-import { serverSongId } from './lyricsources'
 import { toast } from './nav.svelte'
 import { videoId, videoTrack, watchTrack } from './youtube.svelte'
 import { linkFor, mv, sessionLinks } from './musicvideo.svelte'
 import { parseVideoId } from './videolink'
 import { plan, type HostItem, type HostState } from './session'
 import type { Track } from './library.svelte'
+import { why } from './why'
 
 export interface Msg { from: string; text: string; at: number; me?: boolean }
 
@@ -62,7 +62,7 @@ async function itemOf(t: Track): Promise<HostItem | null> {
     const shown = link?.yt && mv.on ? { mv: { yt: link.yt, offset: link.offset } } : {}
     return { ...base, kind: 'file', art, codec: t.codec, sampleRate: t.sampleRate, bitDepth: t.bitDepth, lossless: t.lossless, ...shown }
   }
-  if (/^https?:\/\//.test(t.path) && !serverSongId(t.path)) return { ...base, kind: 'url', url: t.path }
+  if (/^https?:\/\//.test(t.path)) return { ...base, kind: 'url', url: t.path }
   return null
 }
 
@@ -84,7 +84,7 @@ async function publish(force = false) {
     const state: HostState = { cur: ci, next: ni, pos: mpv.time, paused: mpv.pause }
     await invoke('session_state', { state })
   } catch (e) {
-    session.error = String(e)
+    session.error = why(e)
   }
 }
 
@@ -115,7 +115,7 @@ export async function host(name: string, port: number | null) {
     beat = setInterval(() => void publish(true), 5000)
     await publish(true)
   } catch (e) {
-    session.error = String(e)
+    session.error = why(e)
   } finally {
     session.busy = false
   }
@@ -126,7 +126,7 @@ export async function kick(id: number) {
     session.invites = await invoke<string[]>('session_kick', { id })
     toast(tx('Removed. The invite changed: share the new one with anyone joining later.'))
   } catch (e) {
-    toast(String(e))
+    toast(why(e))
   }
 }
 
@@ -206,7 +206,7 @@ export async function join(code: string, name: string) {
       await follow()
     }
   } catch (e) {
-    session.error = String(e)
+    session.error = why(e)
   } finally {
     session.busy = false
   }
@@ -214,7 +214,7 @@ export async function join(code: string, name: string) {
 
 // ---- both ----
 
-export const chat = (text: string) => invoke('session_chat', { text }).catch((e) => toast(String(e)))
+export const chat = (text: string) => invoke('session_chat', { text }).catch((e) => toast(why(e)))
 
 async function ended() {
   const was = session.role

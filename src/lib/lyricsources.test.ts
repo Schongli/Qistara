@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SOURCES, firstLyrics, lookupSong, normalizeSources, serverSongId, youtubeSongId } from './lyricsources'
+import { DEFAULT_SOURCES, firstLyrics, lookupSong, normalizeSources, serverSong, youtubeSongId } from './lyricsources'
 import { parseLrc } from './lyrics'
 
 const ids = (s: { id: string; on: boolean }[]) => s.map((x) => `${x.id}${x.on ? '' : '-'}`).join(' ')
 
 describe('lyrics sources', () => {
   it('starts with local files, the server, LRCLIB and YT Music; NetEase and Kugou are opt-in', () => {
-    expect(ids(normalizeSources(undefined))).toBe('local subsonic lrclib ytmusic netease- kugou-')
+    expect(ids(normalizeSources(undefined))).toBe('local server lrclib ytmusic netease- kugou-')
     expect(normalizeSources(undefined)).not.toBe(DEFAULT_SOURCES)
   })
 
   it('keeps your order, drops unknown sources and adds new ones at the end', () => {
     const stored = [{ id: 'kugou', on: true }, { id: 'gone', on: true }, { id: 'local', on: false }, { id: 'kugou', on: false }]
-    expect(ids(normalizeSources(stored))).toBe('kugou local- subsonic lrclib ytmusic netease-')
+    expect(ids(normalizeSources(stored))).toBe('kugou local- server lrclib ytmusic netease-')
   })
 
   it('carries "Find lyrics online: off" over once', () => {
-    expect(ids(normalizeSources(undefined, false))).toBe('local subsonic- lrclib- ytmusic- netease- kugou-')
-    expect(ids(normalizeSources([{ id: 'lrclib', on: true }], false))).toBe('lrclib local subsonic ytmusic netease- kugou-')
+    expect(ids(normalizeSources(undefined, false))).toBe('local server- lrclib- ytmusic- netease- kugou-')
+    expect(ids(normalizeSources([{ id: 'lrclib', on: true }], false))).toBe('lrclib local server ytmusic netease- kugou-')
+  })
+
+  it('knows the server source by its name before 0.7.1, in the place you gave it', () => {
+    expect(ids(normalizeSources([{ id: 'lrclib', on: true }, { id: 'subsonic', on: false }, { id: 'local', on: true }]))).toBe('lrclib server- local ytmusic netease- kugou-')
   })
 
   it('takes the first source that has lyrics, or holds out for word timing', async () => {
@@ -35,11 +39,9 @@ describe('lyrics sources', () => {
     expect(await firstLyrics(order.map((s) => ({ ...s, on: false })), get, false)).toBeNull()
   })
 
-  it('finds a server song id in its stream address', () => {
-    expect(serverSongId('https://m.example.com/rest/stream?u=me&t=x&s=y&id=tr-42&format=raw')).toBe('tr-42')
-    expect(serverSongId('https://m.example.com/navidrome/rest/stream.view?id=7')).toBe('7')
-    expect(serverSongId('D:\\Music\\a.flac')).toBeNull()
-    expect(serverSongId('ytdl://https://www.youtube.com/watch?v=abc&id=9')).toBeNull()
+  it('knows a song on your server by its path', () => {
+    expect(serverSong('server://0a1b2c3d/tr-42')).toEqual({ server: '0a1b2c3d', id: 'tr-42' })
+    for (const p of ['D:\\Music\\a.flac', 'ytdl://https://www.youtube.com/watch?v=abc', 'server://0a1b2c3d/../x', 'server://nope/1', 'https://m.example.com/rest/stream?id=7']) expect(serverSong(p)).toBeNull()
   })
 })
 

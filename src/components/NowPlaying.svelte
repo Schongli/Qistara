@@ -13,7 +13,7 @@
   import { setVolume, volume } from '../lib/settings.svelte'
   import { queue } from '../lib/queue.svelte'
   import { ui } from '../lib/nav.svelte'
-  import { largeCover } from '../lib/library.svelte'
+  import { artUrl, largeCover } from '../lib/library.svelte'
   import { quality, time } from '../lib/format'
   import { project, rubberband, velocity } from '../lib/gesture'
 
@@ -43,15 +43,20 @@
     art.target = playing() ? 1 : 0.84
   })
 
+  /** Shows one thing beside the cover, or none. */
+  const side = (p: 'lyrics' | 'queue' | 'mixer') => Object.assign(ui, { lyrics: false, queue: false, mixer: false, [p]: !ui[p] })
+
   const t = $derived(queue.current)
   const q = $derived(t ? quality(t) : null)
   const duration = $derived(mpv.duration || t?.duration || 0)
   let cover = $state<string | null>(null)
   $effect(() => {
-    const path = t?.path
+    const now = t
     cover = null
-    if (path) largeCover(path).then((c) => path === queue.current?.path && (cover = c))
+    if (now) largeCover(now).then((c) => now === queue.current && (cover = c), () => {})
   })
+  // the cover lists use stands in until the large one is here, and for a song that has no other (YouTube's, a stream's)
+  const back = $derived(cover ?? artUrl(t?.art))
 
   // drag the sheet down to dismiss: 1:1 tracking, rubber-band upwards, momentum decides
   let drag: { start: number; samples: { t: number; y: number }[] } | null = null
@@ -93,11 +98,11 @@
     onpointercancel={up}
   >
     <div class="backdrop" aria-hidden="true">
-      {#if cover}<img src={cover} alt="" />{/if}
+      {#if back}<img src={back} alt="" />{/if}
     </div>
     <button class="close icon-btn press" class:mac={OS === 'macos'} aria-label={tx('Close Now Playing')} onclick={() => (ui.nowPlaying = false)}><Icon name="CaretDown" size={20} weight="bold" /></button>
 
-    <div class="stage" class:with-side={ui.lyrics || ui.queue}>
+    <div class="stage" class:with-side={ui.lyrics || ui.queue || ui.mixer}>
       <div class="player">
         <div class="art" style:transform="scale({art.current})">
           <Artwork art={t.art} src={cover} size="100%" radius="12px" />
@@ -133,17 +138,18 @@
             aria-label={tx('Sleep timer{0}', sleepLabel() ? `: ${sleepLabel()}` : '')}
             title={tx('Sleep timer')}
             onclick={(e) => openMenu(e, [
-              { label: 'Off', action: () => setSleep(null), disabled: !sleep.until && !sleep.endOfSong },
-              { label: 'End of Current Song', action: () => setSleep('song') },
-              ...[15, 30, 45, 60, 90].map((m) => ({ label: `${m} Minutes`, action: () => setSleep(m) })),
+              { label: tx('Off'), action: () => setSleep(null), disabled: !sleep.until && !sleep.endOfSong },
+              { label: tx('End of Current Song'), action: () => setSleep('song') },
+              ...[15, 30, 45, 60, 90].map((m) => ({ label: tx('{0} Minutes', m), action: () => setSleep(m) })),
             ])}
           ><Icon name="Moon" size={17} weight={sleep.until || sleep.endOfSong ? 'fill' : 'regular'} />{#if sleepLabel()}<span class="sl">{sleepLabel()}</span>{/if}</button>
-          <button class="icon-btn press" class:on={ui.lyrics} aria-label={tx('Lyrics')} onclick={() => { ui.lyrics = !ui.lyrics; ui.queue = false }}><Icon name="Quotes" size={18} weight="fill" /></button>
-          <button class="icon-btn press" class:on={ui.queue} aria-label={tx('Up Next')} onclick={() => { ui.queue = !ui.queue; ui.lyrics = false }}><Icon name="ListBullets" size={19} weight="bold" /></button>
+          <button class="icon-btn press" class:on={ui.lyrics} aria-label={tx('Lyrics')} onclick={() => side('lyrics')}><Icon name="Quotes" size={18} weight="fill" /></button>
+          <button class="icon-btn press" class:on={ui.queue} aria-label={tx('Up Next')} onclick={() => side('queue')}><Icon name="ListBullets" size={19} weight="bold" /></button>
+          <button class="icon-btn press" class:on={ui.mixer} aria-label={tx('Mixer')} title={tx('Mixer')} onclick={() => side('mixer')}><Icon name="MicrophoneStage" size={18} /></button>
         </div>
       </div>
-      {#if ui.queue || ui.lyrics}
-        <div class="side-pane" class:lyrics={!ui.queue}><PanelContent mode={ui.queue ? 'queue' : 'lyrics'} /></div>
+      {#if ui.queue || ui.lyrics || ui.mixer}
+        <div class="side-pane" class:lyrics={!ui.queue}><PanelContent mode={ui.queue ? 'queue' : ui.mixer ? 'mixer' : 'lyrics'} /></div>
       {/if}
     </div>
   </div>
@@ -151,16 +157,19 @@
 
 <style>
   .sheet {
-    position: fixed; inset: 0; z-index: 50; overflow: hidden; color: #fff; background: #111;
+    /* clip: the backdrop is larger than the window, and `hidden` could still be scrolled there by moving the focus */
+    position: fixed; inset: 0; z-index: 50; overflow: hidden; overflow: clip; color: #fff; background: #111;
     touch-action: none; will-change: transform;
   }
   .backdrop { position: absolute; inset: -10%; }
+  /* a quarter-size copy is blurred and scaled up, and it drifts ten times a second: blurring the whole screen anew for every
+     frame kept a graphics chip busy for as long as this was open */
   .backdrop img {
-    width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.6) brightness(0.62);
-    transform: scale(1.3); animation: drift 48s ease-in-out infinite alternate;
+    position: absolute; left: 37.5%; top: 37.5%; width: 25%; height: 25%; object-fit: cover; filter: blur(17px) saturate(1.6) brightness(0.62);
+    transform: scale(5.2); animation: drift 48s steps(480) infinite alternate;
   }
   .backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45)); }
-  @keyframes drift { from { transform: scale(1.3) rotate(0deg) translate(0, 0); } to { transform: scale(1.45) rotate(8deg) translate(-3%, 2%); } }
+  @keyframes drift { from { transform: scale(5.2) rotate(0deg) translate(0, 0); } to { transform: scale(5.8) rotate(8deg) translate(-3%, 2%); } }
 
   .close { position: absolute; top: 14px; left: 16px; z-index: 2; color: rgba(255, 255, 255, 0.85); }
   /* macOS draws its window buttons in this corner: sit below them */

@@ -156,6 +156,23 @@ hand:
 - [ ] The tray on Windows and the menu bar on macOS; a clicked invite on Windows and macOS
 - [ ] Filling an import from YT Music, new releases, and Sound Check on YouTube songs, against the real YouTube
 - [ ] ListenBrainz with a real account
-- [ ] Crossfade, Jellyfin, more than one music server, CUE sheets: ideas for later
+- [ ] Crossfade, CUE sheets: ideas for later
+
+## Phase 11: Qistara 0.7.1 (your servers, and a new look)
+- [x] Sign in with a name and password to Navidrome, Subsonic and Jellyfin (Quick Connect too), several at once; their songs in
+  playlists, history and the queue, and saved as files
+- [x] Playlists from a link (Spotify, Apple Music, Tidal, Deezer) without a developer app; one Accounts page
+- [x] Home on the beam, headers in the cover's light, the library as one place with tabs, a sidebar that folds
+- [x] Downloads that find their files whatever they're called, and stay listed; SponsorBlock; files dropped on Up Next
+- [x] Vocals and instruments apart, on the PC (HTDemucs in Rust), with a live mixer, karaoke over the lyrics and saving as files
+- [x] Audit: sessions past the fourth song, screen readers and the keyboard, contrast, errors in Indonesian, scrobbles that
+  can't block the rest, crates with known problems
+
+Checked with real Jellyfin 12.4, Navidrome 0.66 (also under a path) and Gonic servers, the services' real pages, the
+official yt-dlp build, unit tests, the page in a browser, and the Linux package driven from the first start to a restart.
+Not yet by hand:
+- [ ] The new look on Windows (Mica) and macOS; the Mixer through WASAPI exclusive
+- [ ] Separation on the graphics card: would be several times faster, but needs a second runtime per system
+- [ ] Plex, Emby; Spotify's own playback through its official player (needs Premium and a key of yours): ideas for later
 
 Not planned: fake-lossless checker, native DSD/DoP (mpv converts DSD to PCM), playing or downloading DRM streams.

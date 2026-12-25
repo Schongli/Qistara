@@ -35,7 +35,7 @@ if (TRAY) {
     $effect.root(() => {
       $effect(() => {
         const labels = settings.closeToTray ? { play: tx('Play / Pause'), next: tx('Next'), previous: tx('Previous'), show: tx('Show Qistara'), quit: tx('Quit Qistara') } : null
-        invoke('tray_set', { labels }).catch((e) => toast(`Couldn’t add the tray icon: ${e}`))
+        invoke('tray_set', { labels }).catch((e) => toast(tx('Couldn’t add the tray icon: {0}', e)))
       })
     }),
   )

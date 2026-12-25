@@ -14,7 +14,7 @@
   import { queue } from '../lib/queue.svelte'
   import { mpv } from '../lib/player.svelte'
   import { settings } from '../lib/settings.svelte'
-  import { Selection, songRow } from '../lib/rows.svelte'
+  import { Selection, songGrid, songRow } from '../lib/rows.svelte'
   import { byName, collator, plural, quality, time } from '../lib/format'
 
   const cmp: Record<Col, (a: Track, b: Track) => number> = {
@@ -33,14 +33,14 @@
   const cols: [Col, string][] = [['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['duration', 'Time']]
 </script>
 
-<div class="songs" data-rows>
-  <VirtualList items={songs} rowHeight={settings.density === 'compact' ? 28 : 36} padTop={76}>
+<div class="songs">
+  <VirtualList items={songs} rowHeight={settings.density === 'compact' ? 28 : 36} padTop={112} holder={songGrid(songs.length)}>
     {#snippet header()}
       <h1 class="t-title">{tx('Songs')} <span class="t-sub count">{plural(songs.length, 'song')}</span></h1>
-      <div class="cols" role="row">
+      <div class="cols" role="group" aria-label={tx('Sort')}>
         {#each cols as [c, label] (c)}
-          <span class="col {c}" role="columnheader" aria-sort={sort.col === c ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-            <button onclick={() => setSort(c)}>
+          <span class="col {c}">
+            <button aria-pressed={sort.col === c} aria-label={sort.col === c ? `${tx(label)}, ${sort.desc ? tx('Z to A') : tx('A to Z')}` : undefined} onclick={() => setSort(c)}>
               {tx(label)}
               {#if sort.col === c}{#if sort.desc}<Icon name="CaretDown" size={10} weight="bold" />{:else}<Icon name="CaretUp" size={10} weight="bold" />{/if}{/if}
             </button>
@@ -56,18 +56,18 @@
         class:on
         class:sel={sel.has(i, songs)}
         class:odd={i % 2 === 1}
-        role="row"
+        aria-current={on || undefined}
         {...songRow(sel, songs, i)}
       >
-        <span class="title">
+        <span role="gridcell" class="title">
           <span class="mini"><Artwork art={t.art} size="26px" radius="3px" shadow={false} /></span>
           <span class="ellipsis">{t.title}</span>
           {#if on}<Playing paused={mpv.pause} />{/if}
           {#if q.badge}<span class="badge q">{q.badge === 'Hi-Res Lossless' ? tx('Hi-Res') : q.badge}</span>{/if}
         </span>
-        <span class="artist ellipsis">{t.artist}</span>
-        <span class="album ellipsis">{t.album}</span>
-        <span class="duration">{time(t.duration)}</span>
+        <span role="gridcell" class="artist ellipsis">{t.artist}</span>
+        <span role="gridcell" class="album ellipsis">{t.album}</span>
+        <span role="gridcell" class="duration">{time(t.duration)}</span>
       </div>
     {/snippet}
   </VirtualList>
@@ -85,13 +85,11 @@
   .row { height: calc(36px * var(--density)); border-radius: var(--r-sm); }
   .row.odd { background: var(--fill); }
   .row:hover { background: var(--fill-2); }
-  .row.sel { background: var(--accent); color: var(--on-accent); }
-  .row.sel .artist, .row.sel .album, .row.sel .duration { color: inherit; }
-  .row.on:not(.sel) .title { color: var(--accent); }
+  .row.sel { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+  .row.on .title { color: var(--accent); }
   .title { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .mini { flex: none; }
   .q { flex: none; margin-left: auto; }
-  .row.sel .q { color: inherit; border-color: currentColor; }
   .artist, .album, .duration { color: var(--text-2); }
   /* phone width: title and length only (the artist is a tap away in the song's menu) */
   @media (max-width: 600px) {

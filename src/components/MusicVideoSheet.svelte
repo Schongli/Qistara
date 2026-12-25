@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // "Music Video…" on a song: link a video to it, from YouTube (a pasted link or a search) or from your library.
   // The song keeps playing from its own file; the video shows over it (musicvideo.svelte.ts).
   import { invoke } from '@tauri-apps/api/core'
@@ -34,7 +35,7 @@
       const q = `${track.artist} ${track.title} official music video`
       found = (await invoke<Video[]>('youtube_search', { query: q, cookies: ytCookies() })).slice(0, 5)
     } catch (e) {
-      error = String(e)
+      error = why(e)
     } finally {
       busy = false
     }
@@ -96,7 +97,7 @@
   @keyframes fade { from { opacity: 0; } }
   h2 { margin: 0; }
   p { margin: 4px 0 12px; line-height: 1.45; }
-  h3 { margin: 16px 0 8px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  h3 { margin: 16px 0 8px; font-size: 12px; font-weight: 650; color: var(--text-2); }
   .now { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 12px; border-radius: var(--r); background: var(--fill); }
   .row { display: flex; gap: 8px; }
   .field { flex: 1; min-width: 0; height: 30px; padding: 0 10px; border-radius: var(--r); border: 1px solid var(--sep); background: var(--bg); color: var(--text); }

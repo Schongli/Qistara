@@ -26,7 +26,8 @@ const defaults = {
   // playerBar 'card': set apart from the window's edges. backdrop: the playing cover, or a picture of yours (its name in
   // the art cache), behind the app; backdropDim: how much of the theme lies over it
   playerBar: 'bar' as 'bar' | 'card', backdrop: '' as '' | 'cover' | 'picture', backdropArt: '', backdropDim: 0.8,
-  hiddenNav: [] as string[],
+  // the sidebar: places left out, folded to icons (Ctrl+B), and the library's pages listed under it
+  hiddenNav: [] as string[], rail: false, libraryOpen: false,
   // the interface's language (i18n.svelte.ts); 'auto' = the system's
   language: 'auto' as 'auto' | Language,
   // your own keys for shortcuts (shortcuts.ts): its keys there → yours, '' = none
@@ -41,6 +42,8 @@ const defaults = {
   // new downloads join the library
   downloadFolder: '', downloadKind: 'audio' as 'audio' | 'video', downloadVideo: '1080' as VideoQ, downloadAudio: 'original' as AudioQ,
   downloadToLibrary: true,
+  // skip what isn't the song in YouTube's music videos, as SponsorBlock marks it (skip.svelte.ts); it asks that service
+  skipTalk: false,
   // Settings › General: closing the window leaves Qistara playing in the tray (desktop.svelte.ts)
   closeToTray: false,
   // Settings › General › Updates: look for a new version once a day (update.svelte.ts)
@@ -121,13 +124,22 @@ $effect.root(() => {
   })
   $effect(() => {
     const snapshot = $state.snapshot(settings)
-    if (!state.loaded) return
-    untrack(() => {
-      kvSet('settings', snapshot)
-      if (mpv.ready) applyAudio()
-    })
+    if (state.loaded) save(snapshot)
   })
+  // only what mpv is told: an accent or a zoom has nothing to do with the sound
   $effect(() => {
+    void [settings.bitPerfect, settings.soundCheck, settings.passthrough, settings.hwdec]
     if (mpv.ready && state.loaded) untrack(applyAudio)
   })
 })
+
+/** Saves at once, then at most every 0.4 s while a slider is dragged; the last value always. */
+let saved = 0
+let later: ReturnType<typeof setTimeout>
+function save(snapshot: Settings) {
+  clearTimeout(later)
+  const wait = saved + 400 - Date.now()
+  if (wait > 0) return void (later = setTimeout(() => save(snapshot), wait))
+  saved = Date.now()
+  void kvSet('settings', snapshot)
+}

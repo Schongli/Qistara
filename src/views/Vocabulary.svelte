@@ -121,7 +121,7 @@
   .head { display: flex; align-items: baseline; gap: 10px; }
   .w { font-size: 22px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.3; }
   rt { font-size: 0.45em; font-weight: 600; letter-spacing: 0; color: var(--text-2); }
-  .pos { font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); }
+  .pos { font-size: 10.5px; font-weight: 650; color: var(--text-3); }
   .rm { margin-left: auto; color: var(--text-3); }
   .mean { margin: 4px 0 0; line-height: 1.4; }
   .ex { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sep); }

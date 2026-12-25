@@ -1,24 +1,32 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
-  // Lyrics (or the Qur'an view for a recitation) or Up Next, white on a dark backdrop. Shared by the
+  // Lyrics (or the Qur'an view for a recitation), Up Next or the Mixer, white on a dark backdrop. Shared by the
   // Now Playing sheet and the pane docked beside the library.
   import Icon from './Icon.svelte'
   import WordCard from './WordCard.svelte'
   import QueueList from './QueueList.svelte'
   import LyricsView from './LyricsView.svelte'
+  import Mixer from './Mixer.svelte'
   import QuranView from './QuranView.svelte'
   import { card, learn } from '../lib/learn.svelte'
   import { lyr } from '../lib/lyrics.svelte'
+  import { withKeys } from '../lib/keys.svelte'
+  import { KARAOKE, same } from '../lib/mix'
+  import { karaoke, mixer, mixing, separable } from '../lib/mixer.svelte'
+  import { queue } from '../lib/queue.svelte'
   import { targetLanguage, tr } from '../lib/translate.svelte'
   import { languageName } from '../lib/translate'
   import { quran } from '../lib/quran.svelte'
   import { settings } from '../lib/settings.svelte'
 
-  let { mode }: { mode: 'lyrics' | 'queue' } = $props()
+  let { mode }: { mode: 'lyrics' | 'queue' | 'mixer' } = $props()
+  const singing = $derived(mixing() && same(mixer.levels, KARAOKE))
 </script>
 
 {#if mode === 'queue'}
   <div class="pane queue"><QueueList dark /></div>
+{:else if mode === 'mixer'}
+  <div class="pane"><Mixer /></div>
 {:else if quran.rec}
   <div class="pane"><QuranView /></div>
 {:else}
@@ -28,6 +36,9 @@
       {@const lang = languageName(targetLanguage())}
       <!-- outside LyricsView so its top fade never dims the buttons -->
       <div class="tools">
+        {#if queue.current && separable(queue.current)}
+          <button class="icon-btn press" class:on={singing} aria-pressed={singing} aria-label={tx('Karaoke')} title={withKeys('Karaoke: the vocals off', 'Ctrl+Shift+K')} onclick={karaoke}><Icon name="MicrophoneStage" size={18} weight={singing ? 'fill' : 'regular'} /></button>
+        {/if}
         <button
           class="icon-btn press"
           class:on={settings.learnLyrics}

@@ -3,7 +3,8 @@
   // Shown when the player didn't start (mpv.error): on macOS and Linux that's usually mpv not installed yet. What to
   // do comes from playbackhelp.ts; Restart is needed because a libmpv that failed to load isn't looked for again.
   import { invoke } from '@tauri-apps/api/core'
-  import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { openUrl } from '@tauri-apps/plugin-opener'
+  import { reveal } from '../lib/open'
   import { OS } from '../lib/os'
   import { playbackHelp } from '../lib/playbackhelp'
 
@@ -18,7 +19,7 @@
     copied = command
     setTimeout(() => copied === command && (copied = ''), 1600)
   }
-  const showLog = () => invoke<string>('log_file').then(revealItemInDir).catch(() => {})
+  const showLog = () => invoke<string>('log_file').then(reveal)
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>

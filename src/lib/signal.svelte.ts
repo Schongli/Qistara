@@ -6,7 +6,7 @@ import { verdict } from './signal'
 
 const v = $derived(verdict({
   audioIn: mpv.audioIn, audioOut: mpv.audioOut, ao: mpv.ao, exclusive: settings.bitPerfect, device: mpv.device ?? '',
-  filters: mpv.af.length, volume: mpv.volume, speed: mpv.speed,
+  filters: mpv.af.filter((f) => f.label !== 'stems').length, mixed: mpv.af.some((f) => f.label === 'stems'), volume: mpv.volume, speed: mpv.speed,
   replayGain: !settings.bitPerfect && settings.soundCheck, sourceBits: queue.current?.bitDepth ?? undefined,
 }))
 export const signal = { get verdict() { return v } }

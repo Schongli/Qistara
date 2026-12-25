@@ -8,15 +8,19 @@ import { nav, toast } from './nav.svelte'
 import { plural } from './format'
 import { isYouTubeLink, parseVideoId } from './videolink'
 import { videoTrack } from './youtube.svelte'
+import { why } from './why'
 
 export async function exportPlaylist(name: string, tracks: Track[]) {
   const path = await save({ title: tx('Export playlist'), defaultPath: `${name.replace(/[\\/:*?"<>|]/g, '_')}.m3u8`, filters: [{ name: tx('M3U8 playlist'), extensions: ['m3u8', 'm3u'] }] })
   if (!path) return
   try {
-    await invoke('write_playlist', { path, text: buildM3u(tracks) })
-    toast(tx('Exported {0}', plural(tracks.length, 'song')))
+    // a server's songs have no address another player could open
+    const out = tracks.filter((t) => !t.path.startsWith('server://'))
+    await invoke('write_playlist', { path, text: buildM3u(out) })
+    const left = tracks.length - out.length
+    toast([tx('Exported {0}', plural(out.length, 'song')), left && tx('{0} from your servers can’t be exported.', plural(left, 'song'))].filter(Boolean).join('. '))
   } catch (e) {
-    toast(String(e))
+    toast(why(e))
   }
 }
 
@@ -45,6 +49,6 @@ export async function importPlaylist() {
     const missing = entries.length - tracks.length
     toast(tx('Imported {0}{1}', plural(tracks.length, 'song'), missing ? tx('; {0} not in your library', missing) : ''))
   } catch (e) {
-    toast(String(e))
+    toast(why(e))
   }
 }

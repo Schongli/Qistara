@@ -173,7 +173,7 @@ pub fn signed(app: &AppHandle) -> Option<Arc<Signed>> {
 
 /// The account's cookies as a cookies.txt, for yt-dlp and mpv's hook (ytdlp.rs).
 pub fn cookies_txt(streaming: &Path) -> Result<String, String> {
-    load(streaming).map(|s| netscape(&s.cookies)).ok_or_else(|| "You're no longer signed in to YouTube. Sign in again in Providers.".into())
+    load(streaming).map(|s| netscape(&s.cookies)).ok_or_else(|| "You're no longer signed in to YouTube. Sign in again in Accounts.".into())
 }
 
 fn save(streaming: &Path, rows: Vec<Row>, info: Info) -> Result<(), String> {

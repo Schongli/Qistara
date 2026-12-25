@@ -419,7 +419,7 @@ async fn call_as(account: Option<&Signed>, endpoint: &str, hl: &str, extra: Valu
         .map_err(|_| "YT Music didn't answer. Check your connection.".to_string())?;
     if !r.status().is_success() {
         return Err(match r.status().as_u16() {
-            401 | 403 if account.is_some() => "YouTube no longer accepts this sign-in. Sign in again in Providers.".to_string(),
+            401 | 403 if account.is_some() => "YouTube no longer accepts this sign-in. Sign in again in Accounts.".to_string(),
             n => format!("YT Music refused the request ({n})."),
         });
     }
@@ -575,7 +575,7 @@ pub fn library_shelves(pages: Vec<(&str, Value)>) -> Vec<Shelf> {
 /// Your YT Music library (signed in only).
 #[tauri::command]
 pub async fn ytm_library(app: AppHandle, hl: String) -> Result<Vec<Shelf>, String> {
-    let account = me(&app).ok_or("Sign in to YouTube in Providers to see your library.")?;
+    let account = me(&app).ok_or("Sign in to YouTube in Accounts to see your library.")?;
     let asks: Vec<_> = LIBRARY
         .iter()
         .map(|(id, title)| {

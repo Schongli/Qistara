@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // YT Music: Home shelves to start from (yours when signed in), the songs you saved, your Library, and search by
   // songs, albums, artists or playlists.
   import { shown } from '../lib/keys.svelte'
@@ -43,7 +44,7 @@
       // a newer search may already be on its way
       if (query === view.q.trim() && filter === view.filter) view.found = found
     } catch (e) {
-      err = String(e)
+      err = why(e)
     } finally {
       busy = false
     }

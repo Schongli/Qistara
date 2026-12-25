@@ -13,16 +13,17 @@
   import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { nav, ui } from '../lib/nav.svelte'
-  import { albumKey, lib } from '../lib/library.svelte'
-  import { isSaved, loveAny } from '../lib/ytsaved.svelte'
+  import { albumRoute } from '../lib/servers.svelte'
+  import { loveAny, lovedAny } from '../lib/ytsaved.svelte'
   import { videoId } from '../lib/youtube.svelte'
   import { quality, time } from '../lib/format'
   import { setVolume, volume } from '../lib/settings.svelte'
+  import { mixer, mixing } from '../lib/mixer.svelte'
   import { hasVideo, toggleVideo, videoShowing } from '../lib/musicvideo.svelte'
 
   const t = $derived(queue.current)
-  // the library's copy: Love patches it, not the queue's
-  const loved = $derived(t ? (t.id > 0 ? (lib.byId.get(t.id)?.loved ?? t.loved) : isSaved(t)) : false)
+  const loved = $derived(t ? lovedAny(t) : null)
+  const album = $derived(t && albumRoute(t))
   const youtube = $derived(!!t && !!videoId(t))
   const loveLabel = $derived(youtube ? (loved ? tx('Remove from saved songs') : tx('Save this song')) : loved ? tx('Unlove') : tx('Love'))
   const q = $derived(t ? quality(t) : null)
@@ -31,8 +32,15 @@
   // radio and URL streams; mpv reports a buffer length as their "duration"
   const live = $derived(t?.codec === 'Stream')
   const vol = $derived(volume())
-  const toggle = (p: 'lyrics' | 'queue' | 'session') => (ui.panel = ui.panel === p ? '' : p)
+  // the speaker silences and brings back what it was
+  let before = 60
+  const mute = () => (vol > 0 ? ((before = vol), setVolume(0)) : setVolume(before))
+  const toggle = (p: 'lyrics' | 'queue' | 'session' | 'mixer') => (ui.panel = ui.panel === p ? '' : p)
   let signalOpen = $state(false)
+  // how far the song being taken apart is (or the model on its way), as a ring around the Mixer's button
+  const jobs = $derived(Object.values(mixer.jobs))
+  const apart = $derived(jobs.length ? (mixer.getting !== null ? mixer.getting * 100 : (jobs.find((j) => j.status === 'running')?.percent ?? 0)) : null)
+  const badgeText = $derived(mixing() ? tx('Mixer') : q?.badge ?? (t?.codec || tx('Info')))
   let badge = $state<HTMLButtonElement | null>(null)
 </script>
 
@@ -43,10 +51,10 @@
         <Artwork art={t.art} size="52px" radius="6px" shadow={false} />
       </button>
       <div class="meta">
-        <button class="title ellipsis" disabled={t.id <= 0} onclick={() => nav.go({ name: 'album', key: albumKey(t) })}>{live && icy ? icy : t.title}</button>
+        <button class="title ellipsis" disabled={!album} onclick={() => album && nav.go(album)}>{live && icy ? icy : t.title}</button>
         <div class="sub ellipsis">{live ? (icy ? t.title : tx('Live stream')) : t.artist}</div>
       </div>
-      {#if t.id > 0 || youtube}
+      {#if loved !== null}
         <button class="icon-btn press love" class:on={loved} aria-label={loveLabel} title={withKeys(loveLabel, 'Ctrl+L')} aria-pressed={loved} onclick={() => loveAny(t)}>
           <Icon name="Heart" size={16} weight={loved ? 'fill' : 'regular'} />
         </button>
@@ -75,7 +83,7 @@
 
   <div class="right">
     {#if t}
-      <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={signal.verdict.bitPerfect ? tx('Signal path: bit-perfect') : tx('Signal path')} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{q?.badge ?? (t.codec || tx('Info'))}</button>
+      <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={`${badgeText}. ${signal.verdict.bitPerfect ? tx('Signal path: bit-perfect') : tx('Signal path')}`} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{badgeText}</button>
     {/if}
     {#if hasVideo(t)}
       <button class="icon-btn press vid" class:on={videoShowing(t)} aria-label={videoShowing(t) ? tx('Hide video') : tx('Show video')} aria-pressed={videoShowing(t)} title={withKeys('Video', 'Ctrl+Shift+V')} onclick={() => toggleVideo()}><Icon name="FilmStrip" size={18} /></button>
@@ -85,9 +93,10 @@
     <button class="icon-btn press sess" class:on={ui.panel === 'session' || !!session.role} aria-label={session.role ? tx('Listening together, {0} {1}', session.guests.length, session.guests.length === 1 ? tx('guest') : tx('guests')) : tx('Listen together')} aria-pressed={ui.panel === 'session'} title={tx('Listen together')} onclick={() => toggle('session')}>
       <Icon name="Users" size={18} weight={session.role ? 'fill' : 'regular'} />{#if session.role && session.guests.length}<span class="count">{session.guests.length}</span>{/if}
     </button>
+    <button class="icon-btn press mixb" class:on={ui.panel === 'mixer' || mixing()} aria-label={tx('Mixer')} title={withKeys('Mixer: vocals and instruments apart', 'Ctrl+Shift+X')} aria-pressed={ui.panel === 'mixer'} onclick={() => toggle('mixer')}><Icon name="MicrophoneStage" size={18} />{#if apart !== null}<i class="apart" style:--p="{apart}%"></i>{/if}</button>
     <button class="icon-btn press eqb" class:on={eq.enabled} aria-label={tx('Equalizer')} title={tx('Equalizer')} onclick={() => nav.root({ name: 'eq' })}><Icon name="SlidersHorizontal" size={17} weight="bold" /></button>
     <div class="vol">
-      {#if vol === 0}<Icon name="SpeakerNone" size={16} />{:else}<Icon name="SpeakerHigh" size={16} />{/if}
+      <button class="icon-btn press" aria-label={vol === 0 ? tx('Unmute') : tx('Mute')} title={vol === 0 ? tx('Unmute') : tx('Mute')} aria-pressed={vol === 0} onclick={mute}><Icon name={vol === 0 ? 'SpeakerX' : 'SpeakerHigh'} size={16} /></button>
       <Slider label={tx('Volume')} value={vol} max={100} live wheel={5} onchange={setVolume} />
     </div>
     <button class="icon-btn press minib" aria-label={tx('MiniPlayer')} title={withKeys('MiniPlayer', 'Ctrl+Shift+M')} onclick={enterMini}><Icon name="PictureInPicture" size={17} /></button>
@@ -97,8 +106,10 @@
 <SignalPath bind:open={signalOpen} anchor={badge} />
 
 <style>
+  .mixb { position: relative; }
+  .apart { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; translate: -50% -50%; border-radius: 50%; background: conic-gradient(var(--accent) var(--p), var(--fill-2) 0); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
   .player {
-    flex: none; height: var(--player-h); display: grid; grid-template-columns: minmax(180px, 1fr) minmax(300px, 600px) minmax(180px, 1fr);
+    flex: none; height: var(--player-h); display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, min(42%, 600px)) minmax(max-content, 1fr);
     align-items: center; gap: 16px; padding: 0 14px; background: var(--bar); backdrop-filter: var(--blur);
     border-top: 1px solid var(--sep);
   }
@@ -125,15 +136,21 @@
   .sig { margin-right: 6px; }
   .sig:hover, .sig[aria-expanded='true'] { color: var(--text); border-color: var(--text-3); }
   .sig.pure { color: var(--signal-pure); border-color: color-mix(in srgb, var(--signal-pure) 45%, transparent); }
-  .vol { display: flex; align-items: center; gap: 7px; flex: 0 1 110px; min-width: 64px; margin: 0 6px; color: var(--text-2); }
+  .vol { display: flex; align-items: center; gap: 4px; flex: 0 1 138px; min-width: 92px; margin: 0 6px 0 0; }
   .vol :global(.slider) { flex: 1; }
-  @media (max-width: 1100px) { .sig { display: none; } }
+  /* a monitor on its side: the badge stays, as it says whether playback is bit-perfect, and that the equalizer is on */
+  @media (max-width: 1100px) {
+    .player { grid-template-columns: minmax(0, 1fr) minmax(240px, 38%) max-content; }
+    .eqb { display: none; }
+    .vol { flex-basis: 92px; }
+  }
+  @media (max-width: 1000px) { .sig { display: none; } }
   @media (prefers-reduced-transparency: reduce) { .player { backdrop-filter: none; } }
   .sess { position: relative; }
   /* narrower windows keep what's needed most; tap the cover for Now Playing and everything else */
   @media (max-width: 900px) {
     .player { grid-template-columns: minmax(140px, 1fr) minmax(220px, 420px) auto; gap: 10px; }
-    .minib, .eqb, .vol { display: none; }
+    .minib, .eqb, .mixb, .vol { display: none; }
   }
   @media (max-width: 600px) {
     .player { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 0 8px; }

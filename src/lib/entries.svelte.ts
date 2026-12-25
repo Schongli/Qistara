@@ -22,7 +22,7 @@ export const playlistTracks = (p: Playlist): Track[] =>
 /** Adds songs to a playlist, at the end or before entry `at`. */
 export async function addTo(p: Playlist, tracks: Track[], at = p.items.length) {
   const entries = tracks.map(entryOf).filter((e): e is Entry => e !== null)
-  if (!entries.length) return toast(tx('Only songs from your library and YouTube can go in a playlist.'))
+  if (!entries.length) return toast(tx('A radio station or an opened file can’t go in a playlist.'))
   const before = p.items
   await setPlaylistItems(p.id, before.toSpliced(at, 0, ...entries), tracks)
   toast(tx('Added {0} to “{1}”.', plural(entries.length, 'song'), p.name), { label: tx('Undo'), run: () => setPlaylistItems(p.id, before) })

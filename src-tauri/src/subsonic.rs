@@ -1,139 +1,41 @@
-// Your own music server over the Subsonic API (Navidrome, Gonic, Airsonic, Ampache...). The address, user and
-// password stay in Credential Manager; every request signs with a fresh salt (t = md5(password + salt)) as the
-// API asks, and goes only to that server. Calls map to a fixed set of endpoints; ids are checked first.
-use crate::Lib;
-use serde::{Deserialize, Serialize};
-use tauri::State;
+// Navidrome, Gonic, Airsonic, Ampache and anything else that speaks the Subsonic API, for servers.rs. Every request signs
+// with a fresh salt (t = md5(password + salt)), as the API asks, and calls one of a fixed set of methods.
+use crate::servers::{client, lossless, plain, random, Call, Card, Login, Page, Song, Sort, PAGE};
+use serde_json::Value;
 
-const SERVICE: &str = "Qistara Subsonic";
-const CLIENT: &str = "Qistara";
-
-#[derive(Serialize, Deserialize, Clone)]
-struct Creds {
-    server: String,
-    user: String,
-    password: String,
-}
-
-#[derive(Serialize)]
-pub struct Account {
-    server: String,
-    user: String,
-}
-
-/// The server address as typed: "music.example.com" or "192.168.1.5:4533" get http:// (as most home
-/// servers have no TLS); a path is kept for servers behind a reverse proxy.
-pub fn normalize_server(s: &str) -> Result<String, String> {
-    let s = s.trim();
-    let full = if s.contains("://") { s.to_string() } else { format!("http://{s}") };
-    let u = url::Url::parse(&full).map_err(|_| "That isn't a server address.".to_string())?;
-    if !matches!(u.scheme(), "http" | "https") || u.host_str().is_none() || u.query().is_some() || u.fragment().is_some() || !u.username().is_empty() {
-        return Err("Use an address like https://music.example.com or 192.168.1.5:4533.".into());
-    }
-    Ok(u.as_str().trim_end_matches('/').to_string())
-}
-
-pub fn valid_id(id: &str) -> bool {
-    (1..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
-}
-
-fn salt() -> Result<String, String> {
-    let mut b = [0u8; 12];
-    getrandom::fill(&mut b).map_err(|e| e.to_string())?;
-    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
-}
-
-/// A signed request URL for `endpoint` on the server (JSON replies).
-fn signed(c: &Creds, endpoint: &str, params: &[(&str, String)], salt: &str) -> Result<url::Url, String> {
-    let mut u = url::Url::parse(&format!("{}/rest/{endpoint}", c.server)).map_err(|e| e.to_string())?;
-    let token = format!("{:x}", md5::compute(format!("{}{salt}", c.password)));
+/// A signed address for `method` on the server (JSON replies).
+fn signed(address: &str, user: &str, password: &str, method: &str, params: &[(&str, String)], salt: &str) -> Result<url::Url, String> {
+    let mut u = url::Url::parse(&format!("{address}/rest/{method}")).map_err(|e| e.to_string())?;
+    let token = format!("{:x}", md5::compute(format!("{password}{salt}")));
     u.query_pairs_mut()
-        .append_pair("u", &c.user)
+        .append_pair("u", user)
         .append_pair("t", &token)
         .append_pair("s", salt)
         .append_pair("v", "1.16.1")
-        .append_pair("c", CLIENT)
+        .append_pair("c", "Qistara")
         .append_pair("f", "json")
         .extend_pairs(params.iter().map(|(k, v)| (*k, v.as_str())));
     Ok(u)
 }
 
-#[derive(Deserialize, Serialize, Debug, Clone, Copy)]
-#[serde(rename_all = "camelCase")]
-pub enum ListKind {
-    Newest,
-    AlphabeticalByName,
-    Frequent,
-    Recent,
-    Random,
-    Starred,
-}
-
-/// Everything the Server view asks for.
-#[derive(Deserialize, Debug)]
-#[serde(tag = "call", rename_all = "camelCase")]
-pub enum Call {
-    AlbumList { kind: ListKind, offset: u32 },
-    Album { id: String },
-    Artists,
-    Artist { id: String },
-    Search { query: String },
-    Playlists,
-    Playlist { id: String },
-}
-
-/// A Subsonic method and its query parameters.
-pub type Endpoint = (&'static str, Vec<(&'static str, String)>);
-
-pub fn endpoint(call: &Call) -> Result<Endpoint, String> {
-    let id = |id: &String| if valid_id(id) { Ok(vec![("id", id.clone())]) } else { Err("bad id".to_string()) };
-    Ok(match call {
-        Call::AlbumList { kind, offset } => {
-            let kind = serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
-            ("getAlbumList2", vec![("type", kind), ("size", "60".into()), ("offset", offset.to_string())])
-        }
-        Call::Album { id: i } => ("getAlbum", id(i)?),
-        Call::Artists => ("getArtists", vec![]),
-        Call::Artist { id: i } => ("getArtist", id(i)?),
-        Call::Search { query } => {
-            let q = query.trim();
-            if q.is_empty() || q.len() > 200 {
-                return Err("Type what to search for.".into());
-            }
-            ("search3", vec![("query", q.to_string()), ("artistCount", "20".into()), ("albumCount", "40".into()), ("songCount", "80".into())])
-        }
-        Call::Playlists => ("getPlaylists", vec![]),
-        Call::Playlist { id: i } => ("getPlaylist", id(i)?),
-    })
-}
-
-/// One client for the whole run: covers and pages come over a connection that's already open.
-fn client() -> &'static tauri_plugin_http::reqwest::Client {
-    static CLIENT: std::sync::OnceLock<tauri_plugin_http::reqwest::Client> = std::sync::OnceLock::new();
-    CLIENT.get_or_init(|| {
-        let b = tauri_plugin_http::reqwest::Client::builder().user_agent(crate::UA).timeout(std::time::Duration::from_secs(20));
-        b.build().expect("a plain HTTP client")
-    })
-}
-
-/// What went wrong, without the address: it carries the sign-in (user, token and salt).
-fn plain(e: tauri_plugin_http::reqwest::Error) -> String {
-    e.without_url().to_string()
+fn address(l: &Login, method: &str, params: &[(&str, String)]) -> Result<url::Url, String> {
+    signed(&l.server.address, &l.server.user, &l.secret, method, params, &random(12)?)
 }
 
 /// The `subsonic-response` body, or the server's own error message.
-pub fn unwrap(j: serde_json::Value) -> Result<serde_json::Value, String> {
+fn unwrap(j: Value) -> Result<Value, String> {
     let r = j.get("subsonic-response").cloned().ok_or("That address doesn't answer like a Subsonic server.")?;
     if r["status"] == "ok" {
-        Ok(r)
-    } else {
-        Err(r["error"]["message"].as_str().unwrap_or("The server refused the request.").to_string())
+        return Ok(r);
     }
+    Err(match r["error"]["code"].as_i64() {
+        Some(40) => "Wrong user name or password.".into(),
+        _ => r["error"]["message"].as_str().unwrap_or("The server refused the request.").to_string(),
+    })
 }
 
-async fn get(c: &Creds, endpoint: &str, params: &[(&str, String)]) -> Result<serde_json::Value, String> {
-    let u = signed(c, endpoint, params, &salt()?)?;
-    let r = client().get(u).send().await.map_err(|e| format!("Can't reach the server: {}", plain(e)))?;
+async fn send(u: url::Url) -> Result<Value, String> {
+    let r = client().get(u).send().await.map_err(plain)?;
     let status = r.status();
     let body = r.text().await.map_err(plain)?;
     if !status.is_success() {
@@ -142,45 +44,191 @@ async fn get(c: &Creds, endpoint: &str, params: &[(&str, String)]) -> Result<ser
     unwrap(serde_json::from_str(&body).map_err(|_| "That address doesn't answer like a Subsonic server.")?)
 }
 
-fn creds() -> Result<Creds, String> {
-    crate::keys::load(SERVICE).ok_or_else(|| "Not signed in to a server.".to_string())
+async fn get(l: &Login, method: &str, params: &[(&str, String)]) -> Result<Value, String> {
+    send(address(l, method, params)?).await
 }
 
-#[tauri::command]
-pub fn subsonic_status() -> Option<Account> {
-    crate::keys::load::<Creds>(SERVICE).map(|c| Account { server: c.server, user: c.user })
+/// What a Subsonic server calls itself, asked without a sign-in: it refuses, but in its own format. None: it's
+/// something else.
+pub async fn who(address: &str) -> Result<Option<String>, String> {
+    let u = format!("{address}/rest/ping?v=1.16.1&c=Qistara&f=json");
+    let r = client().get(u).timeout(std::time::Duration::from_secs(8)).send().await.map_err(plain)?;
+    let j: Value = serde_json::from_str(&r.text().await.map_err(plain)?).unwrap_or_default();
+    Ok(j.get("subsonic-response").map(|r| {
+        // "navidrome", "gonic": as people write it
+        let kind = r["type"].as_str().unwrap_or("Subsonic").chars().take(40).collect::<String>();
+        kind.char_indices().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect()
+    }))
 }
 
-#[tauri::command]
-pub async fn subsonic_connect(server: String, user: String, password: String) -> Result<Account, String> {
-    if user.trim().is_empty() || password.is_empty() {
-        return Err("Enter your user name and password.".into());
+pub async fn sign_in(address: &str, user: &str, password: &str) -> Result<(), String> {
+    if password.is_empty() {
+        return Err("Enter your password.".into());
     }
-    let c = Creds { server: normalize_server(&server)?, user: user.trim().to_string(), password };
-    get(&c, "ping", &[]).await?;
-    crate::keys::store(SERVICE, &c)?;
-    Ok(Account { server: c.server, user: c.user })
+    send(signed(address, user, password, "ping", &[], &random(12)?)?).await.map(drop)
 }
 
-#[tauri::command]
-pub fn subsonic_logout() -> Result<(), String> {
-    crate::keys::forget(SERVICE)
+fn text(v: &Value) -> String {
+    v.as_str().unwrap_or_default().trim().to_string()
+}
+/// An id, whichever way the server writes it (some give numbers).
+fn id(v: &Value) -> Option<String> {
+    v.as_str().map(String::from).or_else(|| v.as_i64().map(|n| n.to_string())).filter(|i| crate::servers::valid_id(i))
+}
+fn list(v: &Value) -> impl Iterator<Item = &Value> {
+    v.as_array().into_iter().flatten()
+}
+fn num(v: &Value) -> Option<u32> {
+    v.as_u64().and_then(|n| u32::try_from(n).ok()).filter(|n| *n > 0)
 }
 
-#[tauri::command]
-pub async fn subsonic_call(call: Call) -> Result<serde_json::Value, String> {
-    let (ep, params) = endpoint(&call)?;
-    get(&creds()?, ep, &params).await
-}
-
-/// Lyrics for a song on your server, as LRC: OpenSubsonic's timed lyrics when the server has them, else the
-/// classic getLyrics text ("" when it has none).
-pub async fn lyrics(id: &str, artist: &str, title: &str) -> Result<String, String> {
-    if !valid_id(id) {
-        return Err("bad id".into());
+fn song(s: &Value) -> Option<Song> {
+    // (a folder, in the directories of older servers)
+    if s["isDir"] == true || s["isVideo"] == true {
+        return None;
     }
-    let c = creds()?;
-    match get(&c, "getLyricsBySongId", &[("id", id.to_string())]).await {
+    let codec = text(&s["suffix"]).to_uppercase();
+    Some(Song {
+        id: id(&s["id"])?,
+        title: text(&s["title"]),
+        artist: [&s["displayArtist"], &s["artist"]].into_iter().map(text).find(|t| !t.is_empty()).unwrap_or_default(),
+        artist_id: id(&s["artistId"]),
+        album: text(&s["album"]),
+        album_id: id(&s["albumId"]),
+        track: num(&s["track"]),
+        disc: num(&s["discNumber"]),
+        duration: s["duration"].as_f64().unwrap_or(0.0),
+        year: num(&s["year"]).map(|y| y as i32),
+        genre: text(&s["genre"]),
+        lossless: lossless(&codec),
+        codec,
+        bitrate: num(&s["bitRate"]),
+        sample_rate: num(&s["samplingRate"]),
+        bit_depth: num(&s["bitDepth"]).and_then(|b| u8::try_from(b).ok()),
+        channels: num(&s["channelCount"]).and_then(|c| u8::try_from(c).ok()),
+        cover: id(&s["coverArt"]),
+        loved: s["starred"].is_string(),
+    })
+}
+
+fn album(a: &Value) -> Option<Card> {
+    Some(Card {
+        kind: "album",
+        id: id(&a["id"])?,
+        title: [&a["name"], &a["title"], &a["album"]].into_iter().map(text).find(|t| !t.is_empty()).unwrap_or_default(),
+        by: [&a["displayArtist"], &a["artist"]].into_iter().map(text).find(|t| !t.is_empty()).unwrap_or_default(),
+        by_id: id(&a["artistId"]),
+        year: num(&a["year"]).map(|y| y as i32),
+        count: num(&a["songCount"]),
+        cover: id(&a["coverArt"]),
+        loved: a["starred"].is_string(),
+    })
+}
+
+fn artist(a: &Value) -> Option<Card> {
+    Some(Card {
+        kind: "artist",
+        id: id(&a["id"])?,
+        title: text(&a["name"]),
+        count: num(&a["albumCount"]),
+        cover: id(&a["coverArt"]),
+        loved: a["starred"].is_string(),
+        ..Default::default()
+    })
+}
+
+fn playlist(p: &Value) -> Option<Card> {
+    Some(Card { kind: "playlist", id: id(&p["id"])?, title: text(&p["name"]), count: num(&p["songCount"]), cover: id(&p["coverArt"]), ..Default::default() })
+}
+
+fn found(r: &Value) -> Page {
+    let cards = list(&r["artist"]).filter_map(artist).chain(list(&r["album"]).filter_map(album)).collect();
+    Page { songs: list(&r["song"]).filter_map(song).collect(), cards, ..Default::default() }
+}
+
+pub async fn call(l: &Login, call: &Call) -> Result<Page, String> {
+    let one = |id: &String| vec![("id", id.clone())];
+    Ok(match call {
+        Call::Albums { sort, offset } => {
+            let kind = match sort {
+                Sort::Newest => "newest",
+                Sort::Name => "alphabeticalByName",
+                Sort::Played => "frequent",
+                Sort::Recent => "recent",
+                Sort::Loved => "starred",
+            };
+            let r = get(l, "getAlbumList2", &[("type", kind.into()), ("size", PAGE.to_string()), ("offset", offset.to_string())]).await?;
+            let cards: Vec<Card> = list(&r["albumList2"]["album"]).filter_map(album).collect();
+            Page { more: cards.len() == PAGE as usize, cards, ..Default::default() }
+        }
+        Call::Artists => {
+            let r = get(l, "getArtists", &[]).await?;
+            Page { cards: list(&r["artists"]["index"]).flat_map(|i| list(&i["artist"])).filter_map(artist).collect(), ..Default::default() }
+        }
+        Call::Playlists => {
+            let r = get(l, "getPlaylists", &[]).await?;
+            Page { cards: list(&r["playlists"]["playlist"]).filter_map(playlist).collect(), ..Default::default() }
+        }
+        Call::Album { id } => {
+            let r = get(l, "getAlbum", &one(id)).await?;
+            Page { about: album(&r["album"]), songs: list(&r["album"]["song"]).filter_map(song).collect(), ..Default::default() }
+        }
+        Call::Artist { id } => {
+            let r = get(l, "getArtist", &one(id)).await?;
+            let mut cards: Vec<Card> = list(&r["artist"]["album"]).filter_map(album).collect();
+            cards.sort_by_key(|a| std::cmp::Reverse(a.year));
+            Page { about: artist(&r["artist"]), cards, ..Default::default() }
+        }
+        Call::Playlist { id } => {
+            let r = get(l, "getPlaylist", &one(id)).await?;
+            Page { about: playlist(&r["playlist"]), songs: list(&r["playlist"]["entry"]).filter_map(song).collect(), ..Default::default() }
+        }
+        Call::Search { query } => {
+            let r = get(l, "search3", &[("query", query.clone()), ("artistCount", "12".into()), ("albumCount", "24".into()), ("songCount", "60".into())]).await?;
+            found(&r["searchResult3"])
+        }
+        Call::Loved => found(&get(l, "getStarred2", &[]).await?["starred2"]),
+        Call::Like { id } => {
+            // by what the server knows of similar artists; one that knows none has more of the genre at least
+            let r = get(l, "getSimilarSongs", &[("id", id.clone()), ("count", "50".into())]).await.unwrap_or_default();
+            let songs: Vec<Song> = list(&r["similarSongs"]["song"]).filter_map(song).collect();
+            if songs.len() > 1 {
+                return Ok(Page { songs, ..Default::default() });
+            }
+            let genre = text(&get(l, "getSong", &one(id)).await?["song"]["genre"]);
+            let mut ask = vec![("size", "50".to_string())];
+            if !genre.is_empty() {
+                ask.push(("genre", genre));
+            }
+            let r = get(l, "getRandomSongs", &ask).await?;
+            Page { songs: list(&r["randomSongs"]["song"]).filter_map(song).collect(), ..Default::default() }
+        }
+        Call::Random => {
+            let r = get(l, "getRandomSongs", &[("size", "200".into())]).await?;
+            Page { songs: list(&r["randomSongs"]["song"]).filter_map(song).collect(), ..Default::default() }
+        }
+    })
+}
+
+pub fn stream(l: &Login, song: &str) -> Result<String, String> {
+    Ok(address(l, "stream", &[("id", song.into()), ("format", "raw".into())])?.to_string())
+}
+
+pub fn cover(l: &Login, cover: &str, size: u32) -> Result<String, String> {
+    Ok(address(l, "getCoverArt", &[("id", cover.into()), ("size", size.to_string())])?.to_string())
+}
+
+pub async fn love(l: &Login, song: &str, on: bool) -> Result<(), String> {
+    get(l, if on { "star" } else { "unstar" }, &[("id", song.into())]).await.map(drop)
+}
+
+pub async fn heard(l: &Login, song: &str) -> Result<(), String> {
+    get(l, "scrobble", &[("id", song.into()), ("submission", "true".into())]).await.map(drop)
+}
+
+/// OpenSubsonic's timed lyrics when the server has them, else the classic getLyrics text.
+pub async fn lyrics(l: &Login, song: &str, artist: &str, title: &str) -> Result<String, String> {
+    match get(l, "getLyricsBySongId", &[("id", song.into())]).await {
         Ok(r) => {
             let text = structured_to_lrc(&r["lyricsList"]["structuredLyrics"]);
             if !text.is_empty() {
@@ -188,11 +236,11 @@ pub async fn lyrics(id: &str, artist: &str, title: &str) -> Result<String, Strin
             }
         }
         // can't reach the server: try again later rather than record "none"
-        Err(e) if e.starts_with("Can't reach") => return Err(e),
+        Err(e) if e.starts_with("Can't reach") || e.starts_with("The server took") => return Err(e),
         Err(_) => {} // not an OpenSubsonic server: the classic call below
     }
-    let r = get(&c, "getLyrics", &[("artist", artist.to_string()), ("title", title.to_string())]).await?;
-    Ok(r["lyrics"]["value"].as_str().unwrap_or_default().to_string())
+    let r = get(l, "getLyrics", &[("artist", artist.into()), ("title", title.into())]).await?;
+    Ok(text(&r["lyrics"]["value"]))
 }
 
 /// OpenSubsonic structuredLyrics → LRC (the timed set if there is one; its offset kept as [offset:]).
@@ -220,37 +268,15 @@ fn structured_to_lrc(list: &serde_json::Value) -> String {
     if out.trim().is_empty() { String::new() } else { out }
 }
 
-/// The song as the server stores it (format=raw: a FLAC stays bit-perfect), for mpv to play.
-#[tauri::command]
-pub fn subsonic_stream(id: String) -> Result<String, String> {
-    if !valid_id(&id) {
-        return Err("bad id".into());
-    }
-    Ok(signed(&creds()?, "stream", &[("id", id), ("format", "raw".into())], &salt()?)?.to_string())
-}
-
-/// A cover, saved into the streaming art cache (the page may only show pictures from there); returns its
-/// name as artUrl (library.svelte.ts) reads it: "stream:<hash>.jpg".
-#[tauri::command]
-pub async fn subsonic_cover(lib: State<'_, Lib>, id: String) -> Result<Option<String>, String> {
-    if !valid_id(&id) {
-        return Err("bad id".into());
-    }
-    let u = signed(&creds()?, "getCoverArt", &[("id", id), ("size", "600".into())], &salt()?)?;
-    let r = client().get(u).send().await.map_err(plain)?;
-    if !r.status().is_success() {
-        return Ok(None);
-    }
-    let bytes = r.bytes().await.map_err(plain)?;
-    if bytes.len() > 20 * 1024 * 1024 {
-        return Ok(None);
-    }
-    Ok(lib.stream_art.thumb(&bytes).map(|n| format!("stream:{n}")))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::servers::{Kind, Server};
+
+    fn login(address: String) -> Login {
+        let server = Server { id: "0a1b2c3d".into(), kind: Kind::Subsonic, address, user: "someone".into(), name: String::new(), account: String::new(), device: String::new() };
+        Login { server, secret: "sesame".into() }
+    }
 
     #[test]
     fn fuzz_structured_lyrics_from_a_server_never_panic() {
@@ -276,45 +302,39 @@ mod tests {
 
     #[test]
     fn errors_never_show_the_sign_in() {
+        let ask = |port: u16| tauri::async_runtime::block_on(get(&login(format!("http://127.0.0.1:{port}")), "ping", &[])).unwrap_err();
+        // one that hangs up on every request
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || l.incoming().flatten().for_each(|mut s| drop(std::io::Read::read(&mut s, &mut [0; 1024]))));
+        let e = ask(port);
+        assert!(e.starts_with("Can't reach the server") && !e.contains("someone") && !e.contains("t="), "{e}");
         // a port nothing listens on
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let c = Creds { server: format!("http://127.0.0.1:{port}"), user: "someone".into(), password: "sesame".into() };
-        let e = tauri::async_runtime::block_on(get(&c, "ping", &[])).unwrap_err();
-        assert!(e.starts_with("Can't reach the server") && !e.contains("someone") && !e.contains("t="), "{e}");
-    }
-
-    #[test]
-    fn reads_server_addresses() {
-        assert_eq!(normalize_server("192.168.1.5:4533").unwrap(), "http://192.168.1.5:4533");
-        assert_eq!(normalize_server(" https://music.example.com/navidrome/ ").unwrap(), "https://music.example.com/navidrome");
-        for bad in ["ftp://x.org", "https://user:pw@x.org", "https://x.org/?a=1", "", "http://"] {
-            assert!(normalize_server(bad).is_err(), "{bad}");
-        }
+        assert!(ask(port).starts_with("The server isn't answering."));
     }
 
     #[test]
     fn signs_each_request_with_its_salt() {
-        let c = Creds { server: "https://m.example.com".into(), user: "me".into(), password: "sesame".into() };
-        let u = signed(&c, "ping", &[], "c19b2d").unwrap();
+        let u = signed("https://m.example.com", "me", "sesame", "ping", &[], "c19b2d").unwrap();
         let q: std::collections::HashMap<_, _> = u.query_pairs().into_owned().collect();
         // the Subsonic API's own example: md5("sesame" + "c19b2d")
         assert_eq!(q["t"], "26719a1196d2a940705a59634eb18eab");
         assert_eq!((q["u"].as_str(), q["s"].as_str(), q["f"].as_str()), ("me", "c19b2d", "json"));
-        assert!(u.as_str().starts_with("https://m.example.com/rest/ping?"));
-        assert!(!u.as_str().contains("sesame"));
+        assert!(u.as_str().starts_with("https://m.example.com/rest/ping?") && !u.as_str().contains("sesame"));
+        // the file as it is stored, never converted
+        assert!(stream(&login("https://m.example.com".into()), "tr-1").unwrap().contains("&id=tr-1&format=raw"));
     }
 
     #[test]
-    fn maps_calls_to_fixed_endpoints_and_checks_ids() {
-        let (ep, p) = endpoint(&Call::AlbumList { kind: ListKind::AlphabeticalByName, offset: 60 }).unwrap();
-        assert_eq!(ep, "getAlbumList2");
-        assert!(p.contains(&("type", "alphabeticalByName".into())) && p.contains(&("offset", "60".into())));
-        assert_eq!(endpoint(&Call::Album { id: "al-3f9c".into() }).unwrap().0, "getAlbum");
-        assert!(endpoint(&Call::Album { id: "../../x".into() }).is_err());
-        assert!(endpoint(&Call::Playlist { id: "a&u=admin".into() }).is_err());
-        assert!(endpoint(&Call::Search { query: "  ".into() }).is_err());
-        let c: Call = serde_json::from_str(r#"{"call":"albumList","kind":"newest","offset":0}"#).unwrap();
-        assert!(matches!(c, Call::AlbumList { kind: ListKind::Newest, offset: 0 }));
+    fn reads_songs_and_albums_as_servers_write_them() {
+        let j = serde_json::json!({ "id": 42, "title": " Low Tide ", "artist": "Sena Ito", "displayArtist": "Sena Ito & Rei", "albumId": "al-6", "album": "うみべ", "coverArt": "al-6",
+            "track": 2, "discNumber": 1, "duration": 12, "suffix": "flac", "bitRate": 900, "samplingRate": 96000, "bitDepth": 24, "channelCount": 2, "starred": "2026-01-01T00:00:00Z" });
+        let s = song(&j).unwrap();
+        assert_eq!((s.id.as_str(), s.title.as_str(), s.artist.as_str(), s.codec.as_str()), ("42", "Low Tide", "Sena Ito & Rei", "FLAC"));
+        assert!(s.lossless && s.loved && s.bit_depth == Some(24) && s.artist_id.is_none());
+        assert!(song(&serde_json::json!({ "id": "1", "isDir": true })).is_none() && song(&serde_json::json!({ "id": "../x" })).is_none());
+        assert_eq!(album(&serde_json::json!({ "id": "a1", "title": "Old", "year": 0 })).unwrap().title, "Old");
     }
 
     #[test]
@@ -333,7 +353,7 @@ mod tests {
         let ok = serde_json::json!({"subsonic-response": {"status": "ok", "version": "1.16.1"}});
         assert!(unwrap(ok).is_ok());
         let bad = serde_json::json!({"subsonic-response": {"status": "failed", "error": {"code": 40, "message": "Wrong username or password"}}});
-        assert_eq!(unwrap(bad).unwrap_err(), "Wrong username or password");
+        assert_eq!(unwrap(bad).unwrap_err(), "Wrong user name or password.");
         assert!(unwrap(serde_json::json!({"html": 1})).is_err());
     }
 }

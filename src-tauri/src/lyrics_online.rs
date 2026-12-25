@@ -10,7 +10,8 @@ use tauri_plugin_http::reqwest;
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
-    Subsonic,
+    /// your own server, for songs played from it (servers.rs)
+    Server,
     Lrclib,
     Netease,
     Kugou,
@@ -21,7 +22,7 @@ pub enum Source {
 impl Source {
     pub fn name(self) -> &'static str {
         match self {
-            Source::Subsonic => "subsonic",
+            Source::Server => "server",
             Source::Lrclib => "lrclib",
             Source::Netease => "netease",
             Source::Kugou => "kugou",
@@ -38,7 +39,7 @@ pub struct Song {
     pub album: String,
     #[serde(default)]
     pub duration: f64, // seconds, 0 = unknown
-    /// the song's id on your Subsonic server, or a YouTube song's video id (for YT Music)
+    /// a server song's path (servers.rs), or a YouTube song's video id (for YT Music)
     pub id: Option<String>,
 }
 
@@ -59,10 +60,7 @@ pub async fn fetch(source: Source, song: &Song) -> Result<String, String> {
     }
     let ms = (song.duration * 1000.0).round() as i64;
     match source {
-        Source::Subsonic => match &song.id {
-            Some(id) => crate::subsonic::lyrics(id, &artist, &title).await,
-            None => Ok(String::new()),
-        },
+        Source::Server => Ok(String::new()), // (lib.rs asks the server itself)
         Source::Lrclib => lrclib(&title, &artist, &cap(&song.album), song.duration).await,
         Source::Netease => netease(&title, &artist, ms).await,
         Source::Kugou => kugou(&title, &artist, ms).await,

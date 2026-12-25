@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // Get Info: edit tags for one or many songs. Fields that differ show "Mixed" and stay as they are
   // unless you type in them. MusicBrainz fills album fields, per-track titles/numbers and artwork.
   import { untrack } from 'svelte'
@@ -47,7 +48,7 @@
     try {
       cover = await invoke<string>('stage_image', { path: f })
     } catch (e) {
-      errors = [String(e)]
+      errors = [why(e)]
     }
   }
 
@@ -59,7 +60,7 @@
       results = await searchReleases(values.album || files[0].album, values.albumArtist || values.artist || files[0].artist)
       looking = results.length ? '' : tx('No releases found. Edit the album or artist name and search again.')
     } catch (e) {
-      looking = String(e)
+      looking = why(e)
     }
   }
   async function pick(r: Release) {
@@ -81,7 +82,7 @@
       looking = tx('Applied “{0}”. Review, then Save.', d.title)
       tab = 'details'
     } catch (e) {
-      looking = String(e)
+      looking = why(e)
     }
   }
 
@@ -93,7 +94,7 @@
       if (cover !== null) edit.cover = cover
       return { path: t.path, edit }
     })
-    errors = await invoke<string[]>('tag_write', { edits }).catch((e) => [String(e)])
+    errors = await invoke<string[]>('tag_write', { edits }).catch((e) => [why(e)])
     busy = false
     await lib.load()
     if (!errors.length) onclose()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adaptivePalette, FAMILIES, LIGHT, OBSIDIAN, PRESETS, presetVars, RENAMED, type Palette } from './themes'
+import { adaptivePalette, BAR, FAMILIES, LIGHT, OBSIDIAN, PRESETS, presetVars, RENAMED, type Palette } from './themes'
 import { contrast, readableAccent } from './color'
 
 function readable(p: Palette) {
@@ -16,6 +16,13 @@ describe('theme presets', () => {
   it('keep every text level readable on both surfaces', () => {
     for (const p of [LIGHT, OBSIDIAN, ...PRESETS]) readable(p)
   })
+  it('keep grey text readable on bars and menus over a white or a black cover', () => {
+    for (const p of [LIGHT, OBSIDIAN, ...PRESETS]) {
+      const seen = '#' + [1, 3, 5].map((i) => Math.round(parseInt(p.bg.slice(i, i + 2), 16) * BAR + (p.dark ? 255 : 0) * (1 - BAR)).toString(16).padStart(2, '0')).join('')
+      // (a few palettes are soft by design)
+      expect(contrast(p.text2, seen), p.id).toBeGreaterThanOrEqual(p === LIGHT || p === OBSIDIAN ? 4.5 : 3.9)
+    }
+  })
   it('have unique ids, a dark flag that matches the page, and many to choose from', () => {
     const ids = PRESETS.map((p) => p.id)
     expect(new Set(ids).size).toBe(ids.length)
@@ -29,7 +36,7 @@ describe('theme presets', () => {
   it('set every surface token', () => {
     const v = presetVars(PRESETS.find((p) => p.id === 'moonbloom-main')!)
     expect(v['--bg']).toBe('#191724')
-    expect(v['--bar']).toBe('rgba(25, 23, 36, 0.72)')
+    expect(v['--bar']).toBe('rgba(25, 23, 36, 0.9)')
     expect(Object.keys(v)).toEqual(['--bg', '--bg-2', '--text', '--text-2', '--text-3', '--fill', '--fill-2', '--sep', '--bar', '--sidebar'])
   })
 })

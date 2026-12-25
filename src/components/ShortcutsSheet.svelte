@@ -50,7 +50,7 @@
               {#if s.fixed || s.group === 'Video'}
                 <kbd>{display(s.keys, mac)}</kbd>
               {:else}
-                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label={tx('Change the keys for {0}', tx(s.label))} onclick={() => { changing = changing === s ? null : s; note = '' }}>
+                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label={tx('{0}: change the keys for {1}', display(keysOf(s.keys, settings.keys), mac) || tx('None'), tx(s.label))} onclick={() => { changing = changing === s ? null : s; note = '' }}>
                   <kbd>{changing === s ? tx('Press keys…') : display(keysOf(s.keys, settings.keys), mac) || tx('None')}</kbd>
                 </button>
               {/if}
@@ -80,7 +80,7 @@
   .rec kbd { border-color: var(--accent); }
   .cols { columns: 2 340px; column-gap: 32px; }
   section { break-inside: avoid; margin-bottom: 16px; }
-  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  h3 { margin: 0 0 6px; font-size: 12px; font-weight: 650; color: var(--text-2); }
   dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 16px; margin: 0; align-items: center; }
   dt { font-size: 13px; }
   dd { margin: 0; text-align: right; }

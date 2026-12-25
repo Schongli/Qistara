@@ -1,16 +1,20 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   import { FILE_MANAGER, SYSTEM } from '../lib/os'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { revealItemInDir } from '@tauri-apps/plugin-opener'
+  import Artwork from '../components/Artwork.svelte'
   import Icon from '../components/Icon.svelte'
   import Toggle from '../components/Toggle.svelte'
   import {
-    AUDIO_Q, VIDEO_Q, add, cancel, choiceLabel, clearFinished, defaultFolder, dl, install, needsFfmpeg, probe, refreshTools,
-    retry, updateYtdlp, videoLabel, type Choice, type Probe, type VideoQ,
+    AUDIO_Q, VIDEO_Q, add, cancel, cancelAll, choiceLabel, clearFinished, defaultFolder, dl, forget, install, needsFfmpeg, probe,
+    refreshTools, retry, songInList, updateYtdlp, videoLabel, waiting, type Choice, type Probe, type VideoQ,
   } from '../lib/downloads.svelte'
+  import { lib } from '../lib/library.svelte'
+  import { playPaths, reveal } from '../lib/open'
+  import { pathKey } from '../lib/paths'
   import { settings } from '../lib/settings.svelte'
-  import { mb, time } from '../lib/format'
+  import { mb, plural, time } from '../lib/format'
 
   let text = $state('')
   // the folder, format, quality and library choice live in settings, so they stay as you left them
@@ -37,7 +41,7 @@
     const mine = ++seq
     looking = true
     const t = setTimeout(() => {
-      probe(one).then((p) => mine === seq && (info = p), (e) => mine === seq && (lookErr = String(e))).finally(() => mine === seq && (looking = false))
+      probe(one).then((p) => mine === seq && (info = p), (e) => mine === seq && (lookErr = why(e))).finally(() => mine === seq && (looking = false))
     }, 500)
     return () => clearTimeout(t)
   })
@@ -55,10 +59,15 @@
     const d = await open({ directory: true, multiple: false, title: tx('Save downloads in') })
     if (typeof d === 'string') settings.downloadFolder = d
   }
+  // a link copied while a playlist or a mix was playing: that song, or all of them
+  const inList = $derived(urls.some(songInList))
+  let all = $state(false)
   async function start() {
-    await add(urls, choice, dest, settings.downloadToLibrary)
-    if (!dl.error) text = ''
+    await add(urls, choice, dest, settings.downloadToLibrary, !inList || all)
+    if (!dl.error) (text = ''), (all = false)
   }
+  // what the library knows of the files that were saved: their covers
+  const known = $derived(new Map(lib.tracks.map((t) => [pathKey(t.path), t])))
   const pct = () => (dl.toolTotal ? Math.round((dl.toolDone / dl.toolTotal) * 100) : 0)
 </script>
 
@@ -96,6 +105,16 @@
       <p class="t-sub look">{lookErr}</p>
     {/if}
 
+    {#if inList}
+      <div class="opt">
+        <span class="lbl">{tx('Take')}</span>
+        <div class="seg" role="radiogroup" aria-label={tx('This link is a song in a playlist')}>
+          <button class="press" role="radio" aria-checked={!all} class:on={!all} onclick={() => (all = false)}>{tx('This one')}</button>
+          <button class="press" role="radio" aria-checked={all} class:on={all} onclick={() => (all = true)}>{tx('The whole playlist')}</button>
+        </div>
+      </div>
+    {/if}
+
     <div class="opt">
       <span class="lbl">{tx('Format')}</span>
       <div class="seg" role="radiogroup" aria-label={tx('Format')}>
@@ -128,13 +147,13 @@
 
     <div class="foot">
       <div class="where">
-        <span class="ellipsis" title={dest}><Icon name="FolderOpen" size={14} /> <b>{dest || '…'}</b></span>
+        <button class="dest press" title={tx('Open this folder')} onclick={() => reveal(dest)} disabled={!dest}><Icon name="FolderOpen" size={14} /><b class="ellipsis">{dest || '…'}</b></button>
         <span class="t-sub">{choiceLabel(choice, ffmpeg)}{size ? tx(' · about {0}', mb(size)) : ''}</span>
       </div>
       <div class="acts">
         {#if settings.downloadFolder}<button class="btn press" onclick={() => (settings.downloadFolder = '')} title={fallback}>{tx('Use Default')}</button>{/if}
         <button class="btn press" onclick={pick}>{tx('Change…')}</button>
-        <button class="btn primary press go" onclick={start} disabled={!urls.length || !dest || blocked}>
+        <button class="btn primary press start" onclick={start} disabled={!urls.length || !dest || blocked}>
           <Icon name="DownloadSimple" size={15} weight="bold" />{urls.length > 1 ? tx('Download {0} Links', urls.length) : tx('Download')}
         </button>
       </div>
@@ -145,28 +164,48 @@
 
   {#if dl.jobs.length}
     <div class="row-head">
-      <h2 class="t-h2">{tx('This session')}</h2>
-      <button class="btn press" onclick={clearFinished}>{tx('Clear Finished')}</button>
+      <h2 class="t-h2">{waiting() ? tx('Downloading') : tx('Not finished')}</h2>
+      {#if waiting() > 1}<button class="btn press" onclick={cancelAll}>{tx('Cancel All')}</button>
+      {:else if dl.jobs.length > waiting()}<button class="btn press" onclick={clearFinished}>{tx('Clear')}</button>{/if}
     </div>
     <ul class="jobs">
       {#each dl.jobs as j (j.id)}
         <li class="job">
           <div class="jt">
             <span class="ellipsis"><b>{j.title || j.urls[0]}</b>{#if j.urls.length > 1} {tx('and {0} more', j.urls.length - 1)}{/if}</span>
-            <span class="t-sub ellipsis">
+            <span class="t-sub" class:ellipsis={j.status !== 'failed'}>
               {#if j.status === 'queued'}{tx('Waiting')}
-              {:else if j.status === 'running'}{j.percent !== null ? `${j.percent.toFixed(0)}%` : tx('Starting')}{j.eta ? tx(' · {0} left', j.eta) : ''}{j.files.length ? tx(' · {0} saved', j.files.length) : ''}
-              {:else if j.status === 'done'}{tx('Saved {0} {1}', j.files.length || '', j.files.length === 1 ? tx('file') : tx('files'))}
-              {:else if j.status === 'cancelled'}{tx('Cancelled')}
-              {:else}{j.error}{/if}
+              {:else if j.status === 'running'}{j.nth ? tx('{0} of {1} · ', ...j.nth) : ''}{j.percent !== null ? `${j.percent.toFixed(0)}%` : tx('Starting')}{j.eta ? tx(' · {0} left', j.eta) : ''}
+              {:else}{j.files.length ? tx('{0} saved. ', plural(j.files.length, 'file')) : ''}{j.status === 'cancelled' ? tx('Cancelled') : j.error}{/if}
             </span>
-            {#if j.status === 'running'}<div class="bar"><div style:width="{j.percent ?? 0}%"></div></div>{/if}
+            {#if j.status === 'running'}<div class="bar"><div style:width="{j.nth ? ((j.nth[0] - 1 + (j.percent ?? 0) / 100) / j.nth[1]) * 100 : (j.percent ?? 0)}%"></div></div>{/if}
           </div>
-          {#if j.status === 'done'}<span class="ok"><Icon name="CheckCircle" size={18} weight="fill" /></span>{/if}
           {#if j.status === 'failed'}<span class="bad"><Icon name="WarningCircle" size={18} weight="fill" /></span>{/if}
-          {#if j.files.length}<button class="icon-btn" aria-label={tx('Show in {0}', FILE_MANAGER)} title={tx('Show in {0}', FILE_MANAGER)} onclick={() => revealItemInDir(j.files[j.files.length - 1])}><Icon name="FolderOpen" size={16} /></button>{/if}
           {#if j.status === 'failed' || j.status === 'cancelled'}<button class="icon-btn" aria-label={tx('Try again')} title={tx('Try again')} onclick={() => retry(j)}><Icon name="ArrowsClockwise" size={15} /></button>{/if}
           {#if j.status === 'queued' || j.status === 'running'}<button class="icon-btn" aria-label={tx('Cancel')} title={tx('Cancel')} onclick={() => cancel(j.id)}><Icon name="X" size={15} weight="bold" /></button>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if dl.saved.length}
+    <div class="row-head">
+      <h2 class="t-h2">{tx('Downloaded')}</h2>
+      <button class="btn press" title={tx('The files stay where they are.')} onclick={() => forget()}>{tx('Clear List')}</button>
+    </div>
+    <ul class="jobs">
+      {#each dl.saved as d (d.id)}
+        {@const t = known.get(pathKey(d.files[0]))}
+        <li class="job">
+          <button class="open press" title={tx('Play')} aria-label={tx('Play {0}', d.title)} onclick={() => playPaths(d.files)}>
+            <span class="pic"><Artwork art={t?.art ?? null} size="40px" radius="var(--r-sm)" shadow={false} /><span class="go"><Icon name="Play" size={15} weight="fill" /></span></span>
+            <span class="jt">
+              <b class="ellipsis">{d.files.length === 1 && t ? t.title : d.title}</b>
+              <span class="t-sub ellipsis">{[d.files.length > 1 ? plural(d.files.length, 'file') : t?.artist, d.files[0].replace(/[\\/][^\\/]*$/, '')].filter(Boolean).join(' · ')}</span>
+            </span>
+          </button>
+          <button class="icon-btn" aria-label={tx('Show in {0}', FILE_MANAGER)} title={tx('Show in {0}', FILE_MANAGER)} onclick={() => reveal(d.files.at(-1)!)}><Icon name="FolderOpen" size={16} /></button>
+          <button class="icon-btn" aria-label={tx('Take off this list')} title={tx('Take off this list')} onclick={() => forget(d)}><Icon name="X" size={13} weight="bold" /></button>
         </li>
       {/each}
     </ul>
@@ -210,7 +249,9 @@
     width: 100%; resize: vertical; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--sep); background: var(--bg);
     color: var(--text); font: 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; user-select: text;
   }
+  textarea::placeholder { font-family: var(--font); color: var(--text-2); }
   textarea:focus { outline: none; border-color: var(--accent); }
+  .card :global(label.row) { padding-inline: 0; }
   .info { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
   .thumb { position: relative; flex: none; width: 168px; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--fill-2); }
   .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -220,7 +261,7 @@
   .tags { display: flex; gap: 10px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .look { margin: 0; }
   .opt { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 12px; }
-  .lbl { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }
+  .lbl { font-weight: 600; color: var(--text-2); }
   .seg { display: inline-flex; justify-self: start; padding: 3px; border-radius: calc(var(--r) + 3px); background: var(--fill-2); }
   .seg button { height: 28px; padding: 0 16px; border-radius: var(--r); font-weight: 600; font-size: 12.5px; color: var(--text-2); }
   .seg button.on { background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
@@ -229,22 +270,26 @@
   .chip b { font-size: 12.5px; font-weight: 650; }
   .chip small { font-size: 10.5px; color: var(--text-2); font-variant-numeric: tabular-nums; min-height: 1.2em; }
   .chip.on { background: var(--accent); color: var(--on-accent); }
-  .chip.on small { color: inherit; opacity: 0.75; }
+  .chip.on small { color: inherit; }
   .hint { line-height: 1.45; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--sep); min-width: 0; flex-wrap: wrap; }
   .where { display: grid; gap: 2px; min-width: 0; flex: 1; }
-  .where .ellipsis { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .dest { display: flex; align-items: center; gap: 6px; font-size: 12.5px; min-width: 0; max-width: 100%; justify-self: start; text-align: left; }
+  .dest:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .go { min-width: 120px; justify-content: center; }
+  .primary.start { min-width: 120px; justify-content: center; }
   .btn:disabled { opacity: 0.5; }
   .row-head { display: flex; align-items: baseline; justify-content: space-between; max-width: 760px; margin-bottom: 8px; }
   .row-head h2 { margin: 0; }
   .jobs { list-style: none; margin: 0 0 26px; padding: 0; max-width: 760px; display: grid; gap: 6px; }
   .job { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: var(--r-lg); background: var(--fill); }
   .jt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+  .pic { position: relative; flex: none; }
+  .go { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r-sm); color: #fff; background: rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 120ms; }
+  .open:hover .go, .open:focus-visible .go { opacity: 1; }
   .bar { height: 3px; margin-top: 6px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
   .bar div { height: 100%; background: var(--accent); transition: width 300ms; }
-  .ok { color: var(--signal-sage); display: grid; }
   .bad { color: var(--signal-veil); display: grid; }
   .tools { max-width: 760px; }
   .tools h2 { margin: 0 0 8px; }

@@ -6,6 +6,7 @@ import { listen } from '@tauri-apps/api/event'
 import { settings } from './settings.svelte'
 import { kvGet, kvSet } from './persist'
 import { toast } from './nav.svelte'
+import { why } from './why'
 
 export interface Release {
   version: string
@@ -41,7 +42,7 @@ export async function checkUpdate(quiet = false) {
     if (quiet && update.found) toast(tx('Qistara {0} is available: Settings › General › Updates.', update.found.version))
   } catch (e) {
     if (String(e) === NOT_SET_UP) update.ready = false
-    else if (!quiet) update.error = String(e)
+    else if (!quiet) update.error = why(e)
   } finally {
     update.checking = false
   }
@@ -56,7 +57,7 @@ export async function installUpdate() {
   try {
     await invoke('update_install')
   } catch (e) {
-    update.error = String(e)
+    update.error = why(e)
     update.installing = false
     update.progress = null
   } finally {

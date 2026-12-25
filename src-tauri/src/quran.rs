@@ -2,7 +2,7 @@
 // - Text, word meanings and translations come from quran.com (Hafs) and the open fawazahmed0
 //   editions on GitHub (Shu'bah text, The Clear Quran). Endpoints are fixed, the chapter is
 //   checked, and requests use the HTTP/1.1 client from translate.rs.
-// - quran_pauses decodes a track (symphonia), measures its loudness every 20 ms and returns the quiet
+// - quran_pauses decodes a track (sound.rs), measures its loudness every 20 ms and returns the quiet
 //   stretches; the TypeScript side places the ayah boundaries among them (quran.ts alignAyahs).
 use crate::translate::http1_client;
 use serde::{Deserialize, Serialize};
@@ -139,66 +139,21 @@ fn round2(x: f64) -> f64 {
 
 /// Loudness in dB for every 20 ms of the track (mono mix).
 pub fn loudness(path: &Path) -> Result<Vec<f32>, String> {
-    use symphonia::core::audio::SampleBuffer;
-    use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
-    use symphonia::core::errors::Error;
-    use symphonia::core::formats::FormatOptions;
-    use symphonia::core::io::MediaSourceStream;
-    use symphonia::core::meta::MetadataOptions;
-    use symphonia::core::probe::Hint;
-
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mss = MediaSourceStream::new(Box::new(file), Default::default());
-    let mut hint = Hint::new();
-    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-        hint.with_extension(ext);
-    }
-    let probed = symphonia::default::get_probe()
-        .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
-        .map_err(|e| format!("can't read this file's audio: {e}"))?;
-    let mut format = probed.format;
-    let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
-    let (id, rate) = (track.id, track.codec_params.sample_rate.ok_or("unknown sample rate")?);
-    let mut decoder = symphonia::default::get_codecs()
-        .make(&track.codec_params, &DecoderOptions::default())
-        .map_err(|e| format!("can't decode this file's audio: {e}"))?;
-
-    let per_frame = ((rate as f64) * FRAME).round() as usize;
     let (mut sum, mut n) = (0f64, 0usize);
     let mut out = Vec::new();
-    let mut buf: Option<(SampleBuffer<f32>, usize)> = None;
-    loop {
-        let packet = match format.next_packet() {
-            Ok(p) => p,
-            Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
-            Err(Error::ResetRequired) => break,
-            Err(e) => return Err(e.to_string()),
-        };
-        if packet.track_id() != id {
-            continue;
-        }
-        let decoded = match decoder.decode(&packet) {
-            Ok(d) => d,
-            Err(Error::DecodeError(_)) => continue, // one damaged packet: skip it
-            Err(e) => return Err(e.to_string()),
-        };
-        let spec = *decoded.spec();
-        let channels = spec.channels.count().max(1);
-        if buf.as_ref().is_none_or(|(_, cap)| *cap < decoded.capacity()) {
-            buf = Some((SampleBuffer::new(decoded.capacity() as u64, spec), decoded.capacity()));
-        }
-        let (b, _) = buf.as_mut().unwrap();
-        b.copy_interleaved_ref(decoded);
-        for frame in b.samples().chunks(channels) {
+    crate::sound::decode(path, |rate, channels, samples| {
+        let per_frame = (f64::from(rate) * FRAME).round() as usize;
+        for frame in samples.chunks(channels) {
             let m = frame.iter().sum::<f32>() / channels as f32;
-            sum += (m * m) as f64;
+            sum += f64::from(m * m);
             n += 1;
             if n == per_frame {
                 out.push((10.0 * (sum / n as f64 + 1e-12).log10()) as f32);
                 (sum, n) = (0.0, 0);
             }
         }
-    }
+        true
+    })?;
     Ok(out)
 }
 

@@ -55,11 +55,11 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={onclose}></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label="Choose surah" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<div class="sheet" role="dialog" aria-modal="true" aria-label={T.pickTitle} tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onclose()}>
   <h2 class="t-h2">{T.pickTitle}</h2>
   <p class="t-sub ellipsis">{track.title}</p>
-  <input class="search" bind:value={q} placeholder={T.find} aria-label="Find a surah" spellcheck="false" />
-  <div class="list" role="listbox" aria-label="Surahs">
+  <input class="search" bind:value={q} placeholder={T.find} aria-label={T.find} spellcheck="false" />
+  <div class="list" role="listbox" aria-label={T.pickTitle}>
     {#if !q.trim()}
       {#each JUZ as j (j.key)}
         <button class="row press" class:sel={picked === j.key} role="option" aria-selected={picked === j.key} onclick={() => (picked = j.key)}>

@@ -1,4 +1,5 @@
-@import '@fontsource-variable/inter';
+/* with its optical sizes: large titles get Inter's own display cut */
+@import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/amiri-quran/arabic.css';
 
 /* One set of tokens for both themes: light-dark() follows color-scheme, which follows Windows unless
@@ -14,7 +15,7 @@
   --fill: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.06));
   --fill-2: light-dark(rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.1));
   --text: light-dark(#1d1d1f, #f1f3f9);
-  --text-2: light-dark(#6e6e73, #8e95a5);
+  --text-2: light-dark(#616166, #9aa1b0);
   --text-3: light-dark(#a1a1a6, #646b7b);
   --sep: light-dark(rgba(0, 0, 0, 0.085), rgba(170, 180, 210, 0.12));
   /* burnished brass; a custom accent is set inline, made readable for the theme in use */
@@ -26,7 +27,8 @@
   --signal-pure: light-dark(#0369a1, #38bdf8); /* bit-perfect, verified */
   --signal-sage: light-dark(#047857, #34d399); /* done, safe */
   --signal-veil: light-dark(#be123c, #f43f5e); /* altered: resampled, processed, clipped */
-  --bar: light-dark(rgba(255, 255, 255, 0.72), rgba(17, 19, 24, 0.72));
+  /* bars, menus and cards over a page: grey text on them stays readable over a white cover too (themes.test.ts) */
+  --bar: light-dark(rgba(255, 255, 255, 0.9), rgba(17, 19, 24, 0.9));
   --sidebar: light-dark(rgba(246, 246, 248, 0.42), rgba(10, 11, 14, 0.3));
   --sheet-dim: light-dark(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.5));
   --shadow-art: 0 1px 2px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.3)), 0 6px 20px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.35));
@@ -40,7 +42,9 @@
   --r-xl: calc(16px * var(--rk));
   --r-art: calc(8px * var(--rk));
   --blur: blur(30px) saturate(180%);
-  --bar-h: 48px;
+  /* bar-h: what covers a page's top (App adds the library's tabs to it); top-h: the bar itself */
+  --top-h: 48px;
+  --bar-h: var(--top-h);
   --player-h: 76px;
   --density: 1;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -95,6 +99,9 @@ option, optgroup { background-color: var(--bg-2); color: var(--text); }
   border-radius: var(--r); background: var(--fill-2); font-weight: 600;
 }
 .btn.primary { background: var(--accent); color: var(--on-accent); }
+/* what a page is for: Play, and the round buttons beside it */
+.btn.big { height: 42px; padding: 0 22px 0 18px; border-radius: 21px; font-size: 14.5px; gap: 9px; }
+.round-btn { width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 50%; }
 .icon-btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); color: var(--text-2); }
 .icon-btn:hover { background: var(--fill); color: var(--text); }
 .icon-btn.on { color: var(--accent); }
@@ -127,6 +134,8 @@ option, optgroup { background-color: var(--bg-2); color: var(--text); }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-thumb { background: var(--fill-2); border-radius: var(--r-sm); border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+/* a page's bar starts below what covers its top: it would run behind the window's buttons */
+.content::-webkit-scrollbar-track, .content.fixed :is(.scroll, .list, .detail)::-webkit-scrollbar-track { margin-top: var(--bar-h); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }

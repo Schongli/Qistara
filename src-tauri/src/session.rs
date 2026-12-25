@@ -30,6 +30,11 @@ const CHUNK: u32 = 512 * 1024;
 const MAX_GUESTS: usize = 16;
 const MAX_DATA_PER_GUEST: usize = 4;
 const HANDSHAKE: Duration = Duration::from_secs(10);
+/// How long a write may stand still. Someone who reads nothing is let go rather than waited for: what the host says
+/// goes out from its window's thread.
+const STUCK: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 10 });
+/// Connections that haven't shown the secret yet, at most.
+const KNOCKING: usize = 64;
 pub const DEFAULT_PORT: u16 = 47800;
 
 type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;
@@ -51,7 +56,7 @@ fn hex(b: &[u8]) -> String {
 // ---- invite codes ----
 
 /// `qistara://session/<host>:<port>#<secret>`: where to connect, and the key (the part after # never leaves
-/// the people it's given to; Qistara doesn't register to open these links, they're pasted).
+/// the people it's given to). Opened from outside, it's filled in and waits for you to press Join.
 pub fn invite(host: &str, port: u16, secret: &[u8; 16]) -> String {
     let host = if host.contains(':') { format!("[{host}]") } else { host.to_string() };
     format!("qistara://session/{host}:{port}#{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(secret))
@@ -164,6 +169,7 @@ impl Receiver {
 pub fn connect(addr: SocketAddr, secret: &[u8; 16], kind: u8) -> Result<(Sender, Receiver), String> {
     let s = TcpStream::connect_timeout(&addr, HANDSHAKE).map_err(|e| format!("Couldn't reach the host: {e}"))?;
     s.set_read_timeout(Some(HANDSHAKE)).ok();
+    s.set_write_timeout(Some(STUCK)).ok();
     s.set_nodelay(true).ok();
     let mine: [u8; 16] = random();
     let mut hello = MAGIC.to_vec();
@@ -182,6 +188,7 @@ pub fn connect(addr: SocketAddr, secret: &[u8; 16], kind: u8) -> Result<(Sender,
 /// The host's side: read the hello, answer with a nonce. Returns the connection kind.
 fn accept(s: TcpStream, secret: &[u8; 16]) -> Result<(u8, Sender, Receiver), String> {
     s.set_read_timeout(Some(HANDSHAKE)).ok();
+    s.set_write_timeout(Some(STUCK)).ok();
     s.set_nodelay(true).ok();
     let mut hello = [0u8; 21];
     (&s).read_exact(&mut hello).map_err(|e| e.to_string())?;
@@ -241,7 +248,8 @@ struct GuestConn {
     tx: Arc<Mutex<Sender>>,
     stream: TcpStream,
     last_chat: Instant,
-    data: Vec<TcpStream>,
+    /// the connections its songs come over, each with a number of its own
+    data: Vec<(u64, TcpStream)>,
 }
 
 pub struct Host {
@@ -254,6 +262,7 @@ pub struct Host {
     banned: Mutex<HashSet<IpAddr>>,
     stop: AtomicBool,
     next_id: AtomicU64,
+    knocking: AtomicU64,
     emit: Emit,
 }
 
@@ -273,6 +282,7 @@ impl Host {
             banned: Mutex::new(HashSet::new()),
             stop: AtomicBool::new(false),
             next_id: AtomicU64::new(1),
+            knocking: AtomicU64::new(0),
             emit,
         });
         let h = host.clone();
@@ -307,10 +317,12 @@ impl Host {
             return;
         }
         let peer = s.try_clone();
-        let secret = self.secret();
-        let Ok((kind, tx, mut rx)) = accept(s, &secret) else { return };
         // the first frame proves the guest holds the secret; anything else ends here
-        let Ok(first) = rx.recv_json() else { return };
+        let known = (self.knocking.fetch_add(1, SeqCst) < KNOCKING as u64)
+            .then(|| accept(s, &self.secret()).and_then(|(kind, tx, mut rx)| rx.recv_json().map(|first| (kind, tx, rx, first))).ok())
+            .flatten();
+        self.knocking.fetch_sub(1, SeqCst);
+        let Some((kind, tx, rx, first)) = known else { return };
         match (kind, first["t"].as_str()) {
             (CONTROL, Some("join")) => {
                 if let Ok(peer) = peer {
@@ -352,7 +364,7 @@ impl Host {
         };
         if let Some(g) = gone {
             let _ = g.stream.shutdown(Shutdown::Both);
-            g.data.iter().for_each(|d| drop(d.shutdown(Shutdown::Both)));
+            g.data.iter().for_each(|(_, d)| drop(d.shutdown(Shutdown::Both)));
             self.roster_changed();
         }
     }
@@ -407,18 +419,26 @@ impl Host {
         self.drop_guest(id);
     }
 
-    fn data(&self, mut tx: Sender, mut rx: Receiver, stream: TcpStream, ticket: &str) {
+    /// A connection a guest reads songs over, a few at a time each. It's let go when the guest closes it: every song and
+    /// every seek opens one.
+    fn data(&self, tx: Sender, rx: Receiver, stream: TcpStream, ticket: &str) {
+        let n = self.next_id.fetch_add(1, SeqCst);
         {
             let mut g = self.guests.lock().unwrap();
             let Some(guest) = g.iter_mut().find(|x| hex(&x.ticket) == ticket) else { return };
+            // the oldest makes room: mpv has moved on from it, only its end hasn't come through yet
             if guest.data.len() >= MAX_DATA_PER_GUEST {
-                guest.data.retain(|d| d.peer_addr().is_ok());
-                if guest.data.len() >= MAX_DATA_PER_GUEST {
-                    return;
-                }
+                let _ = guest.data.remove(0).1.shutdown(Shutdown::Both);
             }
-            guest.data.push(stream);
+            guest.data.push((n, stream));
         }
+        self.files(tx, rx);
+        if let Some(guest) = self.guests.lock().unwrap().iter_mut().find(|x| hex(&x.ticket) == ticket) {
+            guest.data.retain(|(m, _)| *m != n);
+        }
+    }
+
+    fn files(&self, mut tx: Sender, mut rx: Receiver) {
         rx.stream.set_read_timeout(Some(Duration::from_secs(120))).ok();
         let mut open: Option<(u64, std::fs::File, u64)> = None;
         while let Ok(req) = rx.recv() {
@@ -529,8 +549,18 @@ impl Guest {
     /// Joins: the encrypted control connection, then the loopback proxy mpv reads the host's files through.
     pub fn join(code: &str, name: &str, emit: Emit) -> Result<(Arc<Guest>, Value), String> {
         let inv = parse_invite(code)?;
-        let addr = (inv.host.as_str(), inv.port).to_socket_addrs().map_err(|_| "Couldn't find that host.".to_string())?.next().ok_or("Couldn't find that host.")?;
-        let (mut tx, mut rx) = connect(addr, &inv.secret, CONTROL)?;
+        // a name can stand for several addresses (IPv6 first, say, where the host listens on IPv4)
+        let (mut met, mut failed) = (None, "Couldn't find that host.".to_string());
+        for a in (inv.host.as_str(), inv.port).to_socket_addrs().map_err(|_| failed.clone())? {
+            match connect(a, &inv.secret, CONTROL) {
+                Ok(c) => {
+                    met = Some((a, c));
+                    break;
+                }
+                Err(e) => failed = e,
+            }
+        }
+        let Some((addr, (mut tx, mut rx))) = met else { return Err(failed) };
         tx.send_json(&json!({ "t": "join", "name": clean(name, 32).unwrap_or_default() }))?;
         let welcome = rx.recv_json().map_err(|_| "The host turned the invite down: it may be old, or the session has ended.".to_string())?;
         if welcome["t"] == "bye" {
@@ -957,6 +987,29 @@ mod tests {
         }
     }
 
+    /// A guest that keeps the connection up but reads nothing (asleep, or on purpose) is let go; the host's window, which
+    /// sends the state, never waits for it.
+    #[test]
+    fn a_guest_that_stops_reading_cant_hold_the_host_up() {
+        let host = Host::start("Ana", 0, Arc::new(|_, _| {})).unwrap();
+        let (mut tx, _rx) = connect(SocketAddr::from(([127, 0, 0, 1], host.port())), &host.secret(), CONTROL).unwrap();
+        tx.send_json(&json!({ "t": "join", "name": "Beku" })).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(host.roster().len(), 1);
+        let long = "x".repeat(900_000);
+        let (done, wait) = std::sync::mpsc::channel();
+        let h = host.clone();
+        std::thread::spawn(move || {
+            for _ in 0..12 {
+                h.set_state(json!({ "cur": long }));
+            }
+            let _ = done.send(());
+        });
+        assert!(wait.recv_timeout(Duration::from_secs(8)).is_ok(), "the host waited for a guest that doesn't read");
+        assert_eq!(host.roster().len(), 0, "and it's gone");
+        host.end();
+    }
+
     /// The whole path on loopback: host, guest, chat, the shared file through the guest's HTTP proxy.
     #[test]
     fn a_guest_joins_chats_and_streams_the_hosts_file() {
@@ -1005,6 +1058,11 @@ mod tests {
         assert_eq!(body, want);
         let (_, tail) = get("bytes=-100");
         assert_eq!(tail, want[want.len() - 100..]);
+        // a whole evening of songs and seeks: each opens a connection of its own
+        for n in 0..12 {
+            let (head, body) = get("bytes=0-");
+            assert!(head.starts_with("HTTP/1.1 206") && body == want, "connection {n}: {head}");
+        }
         // an item the host never shared, or a page that isn't ours, gets nothing
         let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
         write!(s, "GET {path}1 HTTP/1.1\r\nHost: evil.example\r\n\r\n").unwrap();

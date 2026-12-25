@@ -89,7 +89,7 @@
   .head { display: flex; align-items: baseline; gap: 10px; padding-right: 28px; }
   .word { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
   rt { font-size: 0.4em; font-weight: 600; letter-spacing: 0; color: rgba(255, 255, 255, 0.75); }
-  .pos { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(255, 255, 255, 0.55); }
+  .pos { font-size: 11px; font-weight: 650; color: rgba(255, 255, 255, 0.55); }
   .form { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 4px 0 0; font-size: 15px; color: rgba(255, 255, 255, 0.85); }
   .form i { font-style: normal; color: rgba(255, 255, 255, 0.6); }
   .label { font-size: 11px; color: rgba(255, 255, 255, 0.5); }

@@ -24,8 +24,8 @@ const fam = (id: string, label: string, rows: Row[], note?: string): Family => (
 })
 
 /** Only for the theme cards' little previews: the real values are in app.css. */
-export const LIGHT: Palette = { id: 'light', label: 'Light', family: 'qistara', dark: false, bg: '#ffffff', bg2: '#f5f5f7', text: '#1d1d1f', text2: '#6e6e73', text3: '#8a8a8f', accent: '#8f5e0e' }
-export const OBSIDIAN: Palette = { id: 'dark', label: 'Obsidian', family: 'qistara', dark: true, bg: '#111318', bg2: '#181b22', text: '#f1f3f9', text2: '#8e95a5', text3: '#6c7384', accent: '#e5a93c' }
+export const LIGHT: Palette = { id: 'light', label: 'Light', family: 'qistara', dark: false, bg: '#ffffff', bg2: '#f5f5f7', text: '#1d1d1f', text2: '#616166', text3: '#8a8a8f', accent: '#8f5e0e' }
+export const OBSIDIAN: Palette = { id: 'dark', label: 'Obsidian', family: 'qistara', dark: true, bg: '#111318', bg2: '#181b22', text: '#f1f3f9', text2: '#9aa1b0', text3: '#6c7384', accent: '#e5a93c' }
 
 export const FAMILIES: Family[] = [
   fam('wibufest', 'WibuFest', [
@@ -83,7 +83,6 @@ export const FAMILIES: Family[] = [
 export const PRESETS: Palette[] = FAMILIES.flatMap((f) => f.variants)
 export type ThemeId = 'auto' | 'light' | 'dark' | string
 export const presetOf = (id: string) => PRESETS.find((p) => p.id === id)
-export const familyOf = (id: string) => FAMILIES.find((f) => f.variants.some((v) => v.id === id))
 
 /** 0.3's theme ids, renamed in 0.4. */
 export const RENAMED: Record<string, string> = {
@@ -91,6 +90,9 @@ export const RENAMED: Record<string, string> = {
 }
 
 const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${a})`
+
+/** How much of a bar or menu is its own colour rather than what's behind it (app.css has the same for its own two). */
+export const BAR = 0.9
 
 /** The CSS tokens a palette sets on the root; app.css supplies everything else. */
 export function presetVars(p: Pick<Palette, 'bg' | 'bg2' | 'text' | 'text2' | 'text3'>): Record<string, string> {
@@ -103,7 +105,7 @@ export function presetVars(p: Pick<Palette, 'bg' | 'bg2' | 'text' | 'text2' | 't
     '--fill': rgba(p.text, 0.06),
     '--fill-2': rgba(p.text, 0.1),
     '--sep': rgba(p.text, 0.12),
-    '--bar': rgba(p.bg, 0.72),
+    '--bar': rgba(p.bg, BAR),
     '--sidebar': rgba(p.bg2, 0.4),
   }
 }

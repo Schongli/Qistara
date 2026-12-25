@@ -3,7 +3,10 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { best, words } from './find'
 import { byName, collator } from './format'
-import { youtubeSongId } from './lyricsources'
+import { tx } from './i18n.svelte'
+import { SvelteMap } from 'svelte/reactivity'
+import { serverSong, youtubeSongId } from './lyricsources'
+import { why } from './why'
 
 export interface Track {
   id: number
@@ -108,7 +111,7 @@ class Library {
       this.streamArtDir = l.streamArtDir
       this.loaded = true
     } catch (e) {
-      this.error = String(e)
+      this.error = why(e)
     }
   }
 }
@@ -130,10 +133,12 @@ export async function love(t: Track, loved = !t.loved) {
   await invoke('love', { id: t.id, loved })
 }
 
-/** What a playlist keeps of a song: nothing for a radio stream, or your server's songs (their addresses carry your sign-in). */
-export const entryOf = (t: Track): Entry | null => (t.id > 0 ? t.id : youtubeSongId(t.path) ? t.path : null)
+/** Whether a song that isn't a file can be kept by its path: YouTube's and your servers' can, a radio stream isn't one. */
+export const keeps = (path: string) => !!youtubeSongId(path) || !!serverSong(path)
+/** What a playlist keeps of a song. */
+export const entryOf = (t: Track): Entry | null => (t.id > 0 ? t.id : keeps(t.path) ? t.path : null)
 
-/** The YouTube songs among `tracks`, described for the database; the page knows them from now on. */
+/** The songs among `tracks` that aren't files, described for the database; the page knows them from now on. */
 function describe(tracks: Track[]): Stream[] {
   const songs = tracks
     .filter((t) => typeof entryOf(t) === 'string')
@@ -169,7 +174,7 @@ export async function arrangePlaylists(list: Playlist[]) {
   await invoke('playlist_arrange', { order: list.map((p) => [p.id, p.folder]) })
 }
 
-/** A YouTube song was heard: it joins the history and Your Top. */
+/** A song that isn't a file was heard: it joins the history and Your Stats. */
 export async function streamPlayed(t: Track) {
   const [song] = describe([t])
   const at = song && (await invoke<number | null>('stream_played', { song }))
@@ -191,12 +196,29 @@ listen<string>('scan-error', (e) => {
   lib.error = e.payload
 })
 
+// covers from your servers, fetched once each into streaming/art (servers.rs): "server:<server>/<cover>" → its name there
+const fetched = new SvelteMap<string, string | null>()
+const asked = new Set<string>()
+function serverArt(art: string): string | null {
+  if (!asked.has(art)) {
+    asked.add(art)
+    invoke<string | null>('server_cover', { art }).then((name) => fetched.set(art, name), () => fetched.set(art, null))
+  }
+  return fetched.get(art) ?? null
+}
+/** After Settings › Storage empties streaming/: fetch covers again instead of pointing at deleted files. */
+export function forgetCovers() {
+  asked.clear()
+  fetched.clear()
+}
+
 /**
- * A cover as the page can show it: a library cover by cache name, a streamed one ("stream:<name>", your server's
- * and YT Music's, kept in streaming/art), a remote https picture as it is, or a session host's small JPEG.
+ * A cover as the page can show it: a library cover by cache name, a server's, a streamed one ("stream:<name>", kept in
+ * streaming/art), a remote https picture as it is, or a session host's small JPEG.
  */
 export function artUrl(art: string | null | undefined): string | null {
   if (!art) return null
+  if (art.startsWith('server:')) return artUrl(serverArt(art))
   if (art.startsWith('https://') || art.startsWith('data:image/jpeg;base64,')) return art
   if (art.startsWith('stream:')) return lib.streamArtDir ? convertFileSrc(joinPath(lib.streamArtDir, art.slice(7))) : null
   return lib.artDir ? convertFileSrc(joinPath(lib.artDir, art)) : null
@@ -205,32 +227,29 @@ export function artUrl(art: string | null | undefined): string | null {
 export const addFolder = (path: string) => invoke('add_folder', { path })
 export const removeFolder = (path: string) => invoke('remove_folder', { path })
 export const rescan = () => invoke('rescan')
-export const largeCover = (path: string) =>
-  invoke<string | null>('cover', { path }).then((p) => (p ? convertFileSrc(p) : null))
+/** The biggest picture there is of a song's cover: its file's own, its server's, or YT Music's at a larger size. */
+export const largeCover = ({ path, art }: Pick<Track, 'path' | 'art'>): Promise<string | null> =>
+  art?.startsWith('https://')
+    ? Promise.resolve(art.replace(/=w\d+-h\d+/, '=w1200-h1200'))
+    : invoke<string | null>('cover', { path, art }).then((p) => (p ? convertFileSrc(p) : null))
 
 let extensions: Promise<{ audio: string[]; video: string[] }> | null = null
 /** Supported file extensions, from the scanner so the lists never drift. */
 export const mediaExtensions = () => (extensions ??= invoke('extensions'))
 
 let adHoc = -1
-/** A track for a file outside the library (opened or dropped); reuses the library entry when there is one. */
+/** A track for a file outside the library (opened, dropped, downloaded), or the library's own when it has it. Null when
+ *  it isn't there or isn't something mpv plays. */
 export async function fileTrack(path: string): Promise<Track | null> {
   const known = lib.tracks.find((t) => pathKey(t.path) === pathKey(path))
   if (known) return known
-  const ext = path.split('.').pop()?.toLowerCase() ?? ''
-  const { audio, video } = await mediaExtensions()
-  const kind = video.includes(ext) ? 'video' : audio.includes(ext) ? 'audio' : null
-  if (!kind) return null
-  const title = path.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')
-  return {
-    id: adHoc--, path, kind, title, artist: '', albumArtist: '', album: '', genre: '', composer: '', year: null,
-    track: null, disc: null, duration: 0, codec: ext.toUpperCase(), sampleRate: null, bitDepth: null, channels: null,
-    bitrate: null, lossless: false, art: null, rating: 0, loved: false, plays: 0, skips: 0, lastPlayed: null, addedAt: 0,
-  }
+  const t = await invoke<Track | null>('file_track', { path })
+  return t && { ...t, id: adHoc-- }
 }
 
-export const albumArtist = (t: Track) => t.albumArtist || t.artist || 'Unknown Artist'
-export const albumKey = (t: Track) => `${albumArtist(t).toLowerCase()}\u0000${(t.album || 'Unknown Album').toLowerCase()}`
+export const albumArtist = (t: Track) => t.albumArtist || t.artist || tx('Unknown Artist')
+/** Names an album wherever it's kept (pins): the same in every language. */
+export const albumKey = (t: Track) => `${(t.albumArtist || t.artist || 'Unknown Artist').toLowerCase()}\u0000${(t.album || 'Unknown Album').toLowerCase()}`
 
 const trackOrder = (x: Track, y: Track) =>
   (x.disc ?? 1) - (y.disc ?? 1) || (x.track ?? 999) - (y.track ?? 999) || collator.compare(x.title, y.title)
@@ -242,7 +261,7 @@ export function group(tracks: Track[]) {
     const key = albumKey(t)
     let a = albums.get(key)
     if (!a) {
-      a = { key, title: t.album || 'Unknown Album', artist: albumArtist(t), year: null, genre: '', art: null, tracks: [], addedAt: 0, duration: 0 }
+      a = { key, title: t.album || tx('Unknown Album'), artist: albumArtist(t), year: null, genre: '', art: null, tracks: [], addedAt: 0, duration: 0 }
       albums.set(key, a)
     }
     a.tracks.push(t)
@@ -264,7 +283,7 @@ export function group(tracks: Track[]) {
     if (!ar) artists.set(k, (ar = { name: a.artist, albums: [], art: null }))
     ar.albums.push(a)
     ar.art ??= a.art
-    const g = a.genre || 'Unknown Genre'
+    const g = a.genre || tx('Unknown Genre')
     const of = genres.get(g)
     if (of) of.push(a)
     else genres.set(g, [a])

@@ -11,6 +11,7 @@ import { quranLang } from './qurantext'
 import { kvGet, kvSet } from './persist'
 import { alignAyahs, detectRecitation, hasBasmala, joinTanwin, normalizeArabic, type Recitation, type Unit } from './quran'
 import type { Track } from './library.svelte'
+import { why } from './why'
 
 export type TranslationId = 'kemenag' | 'saheeh' | 'clear'
 export const TRANSLATIONS: { id: TranslationId; name: string; short: string; lang: string }[] = [
@@ -204,7 +205,7 @@ async function load(t: Track | null) {
   } catch (e) {
     if (mine !== seq) return
     quran.status = 'error'
-    quran.error = e instanceof Error ? e.message : String(e)
+    quran.error = why(e)
   }
 }
 

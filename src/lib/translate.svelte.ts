@@ -11,6 +11,7 @@ import { align, alignSegments, batches, busyFor, hash, mapBack, parseGtx, sameLa
 import type { Lyrics } from './lyrics'
 import { detect, mozCode } from './mt'
 import { MISSING, canTranslateLocally, mt, needed, translateLocal, type Pack } from './mt.svelte'
+import { why } from './why'
 
 /**
  * lines: one translation per lyric line (null = nothing to show). same: the lyrics are already in the target language.
@@ -154,7 +155,7 @@ async function run(data: Lyrics | null, on: boolean, tl: string) {
       return
     }
     console.warn('lyrics translation failed:', e) // the button tooltip shows it too, but only on hover
-    if (mine === seq) tr.error = e instanceof Error ? e.message : String(e)
+    if (mine === seq) tr.error = why(e)
     // Google was busy: try this song again once it may be asked
     if (googleRest()) setTimeout(() => mine === seq && run(data, on, tl), googleRest() + 500)
   } finally {

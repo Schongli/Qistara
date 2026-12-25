@@ -14,6 +14,7 @@ export interface MpvTrack {
   codec?: string
   selected: boolean
   external?: boolean
+  'external-filename'?: string
   'demux-channel-count'?: number
   'demux-samplerate'?: number
   image?: boolean
@@ -77,7 +78,7 @@ export const mpv = $state({
   audioOut: null as AudioParams | null,
   codec: null as string | null,
   ao: null as string | null,
-  af: [] as unknown[],
+  af: [] as { name: string; label?: string }[],
   volume: 100,
   aoVolume: null as number | null,
   mute: false,
@@ -194,8 +195,10 @@ function streamed(t: Playable | null | undefined) {
   return id && t ? { id, picture: t.kind === 'video' && SHOWS_VIDEO } : null
 }
 
-/** What mpv opens for a track: the engine's address for a YouTube song or video, else the track's own path. */
+/** What mpv opens for a track: the engine's address for a YouTube song or video, a server song's address signed for
+ *  this play (servers.rs), else the track's own path. */
 async function source(t: Playable) {
+  if (t.path.startsWith('server://')) return invoke<string>('server_stream', { path: t.path })
   const s = streamed(t)
   if (!s) return t.path
   return invoke<string>('ytstream_url', { ...s, want: engine.want }).catch((e) => (console.warn('streaming engine:', e), t.path))

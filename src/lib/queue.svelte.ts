@@ -5,15 +5,16 @@ import { untrack } from 'svelte'
 import { cmd, engine, loadTrack, lock, mpv, onMpvEvent, restart, seek, set, warm } from './player.svelte'
 import { autoplayPicks, insertAfter, nextIndex, shuffleRest, worthResuming, type Repeat } from './queue'
 import { moveRows } from './select'
-import { lib, type Track } from './library.svelte'
+import { keeps, lib, type Track } from './library.svelte'
 import { kvGet, kvLoad, kvSet } from './persist'
 import { invoke } from '@tauri-apps/api/core'
 import { toast } from './nav.svelte'
 import { youtubeSongId } from './lyricsources'
 import { streamedId } from './streamend'
 import { plural, time } from './format'
+import { why } from './why'
 
-/** A YouTube song in the saved queue: enough to make its track again. */
+/** A song in the saved queue that isn't a file (YouTube's, your server's): enough to make its track again. */
 export type Kept = Pick<Track, 'path' | 'title' | 'artist' | 'album' | 'duration' | 'art' | 'kind'>
 
 class Queue {
@@ -242,7 +243,7 @@ class Queue {
     this.repeat = s.repeat
     this.autoplay = s.autoplay ?? true
     this.#order = items.map((t) => t.id)
-    // a YouTube song waits for Play (player.svelte.ts restart): starting Qistara doesn't call YouTube
+    // one that isn't a file waits for Play (player.svelte.ts restart): starting Qistara doesn't call YouTube
     if (now.id <= 0) {
       mpv.time = restart.at = Math.max(0, from - 2)
       return void kvSet('queuePos', { id: now.id, time: from }) // its id is new
@@ -252,7 +253,7 @@ class Queue {
     await this.#syncNext()
   }
 
-  /** Makes a saved YouTube song's track again. Set by youtube.svelte.ts. */
+  /** Makes a kept song's track again. Set by youtube.svelte.ts. */
   revive: ((k: Kept) => Track | null) | null = null
 
   /** Reopens the current file where it is (pause kept), e.g. after switching exclusive mode. */
@@ -295,7 +296,12 @@ class Queue {
     await resumePoint()
     const from = at ?? leftAt(t)
     if (paused) await set('pause', true)
-    await loadTrack(t, 'replace', from)
+    try {
+      await loadTrack(t, 'replace', from)
+    } catch (e) {
+      // (a server you signed out of)
+      return toast(why(e))
+    }
     // keep-open pauses at the end of a file, and the pause carries over to the next load
     if (!paused) await set('pause', false)
     if (at === undefined && from) toast(tx('Carrying on from {0}.', time(from)), { label: tx('Start Over'), run: () => this.current === t && seek(0) })
@@ -311,15 +317,18 @@ class Queue {
     await this.#syncNext()
   }
 
-  /** Autoplay ∞ for streamed songs (YT Music radio): more songs that follow on from `t`. Set by ytmusic.svelte.ts. */
+  /** Autoplay ∞ for songs that aren't files: more that follow on from `t`, from YT Music's radio (ytmusic.svelte.ts) or
+   *  the song's server (servers.svelte.ts). */
   remoteAutoplay: ((t: Track) => Promise<Track[]>) | null = null
+  serverAutoplay: ((t: Track) => Promise<Track[]>) | null = null
   #extending = 0
 
   /** Up Next ran out on a streamed song: fetch its radio in the background, then line the next one up. */
   #extend(t: Track) {
-    if (!this.remoteAutoplay || this.#extending === t.id) return
+    const more = t.path.startsWith('server://') ? this.serverAutoplay : this.remoteAutoplay
+    if (!more || this.#extending === t.id) return
     this.#extending = t.id
-    this.remoteAutoplay(t)
+    more(t)
       .then((picks) => {
         if (this.current?.id !== t.id || this.index !== this.items.length - 1) return
         const have = new Set(this.items.map((x) => x.id))
@@ -353,7 +362,7 @@ class Queue {
     }
     if (n < 0 && this.autoplay && this.repeat === 'off' && t.id <= 0) this.#extend(t)
     this.appended = n >= 0 && this.repeat !== 'one' && !this.stopAfterCurrent ? this.items[n] : null
-    if (this.appended) await loadTrack(this.appended, 'append', leftAt(this.appended))
+    if (this.appended) await loadTrack(this.appended, 'append', leftAt(this.appended)).catch((e) => ((this.appended = null), console.warn('next song:', e)))
     // the next two songs, fetched ahead
     if (this.appended) warmSoon([this.appended, this.items[n + 1]])
   }
@@ -411,16 +420,15 @@ async function resumePoint() {
   void kvSet('ytLeft', left)
 }
 
-/** `ids`: track ids; `yt`: the YouTube songs among them. `time` was kept here up to 0.6.0-beta.2, now in queuePos. */
+/** `ids`: track ids; `yt`: the songs among them that aren't files (YouTube's, and since 0.7.1 a server's). `time` was kept here up to 0.6.0-beta.2, now in queuePos. */
 type Saved = { ids: number[]; index: number; shuffle: boolean; repeat: Repeat; autoplay?: boolean; time?: number; yt?: Record<number, Kept> }
 
 function save(items: Track[], index: number, shuffle: boolean, repeat: Repeat, autoplay: boolean) {
-  // restore() drops ids that are gone from the library (ad-hoc opened files never come back). Of the streams only
-  // YouTube's are kept: a server song's address carries your sign-in
+  // restore() drops ids that are gone from the library (ad-hoc opened files never come back); radio streams aren't kept
   const ids = items.map((t) => t.id)
   const yt: Record<number, Kept> = {}
   for (const { id, path, title, artist, album, duration, art, kind } of items) {
-    if (id <= 0 && youtubeSongId(path)) yt[id] = { path, title, artist, album, duration, art, kind }
+    if (id <= 0 && keeps(path)) yt[id] = { path, title, artist, album, duration, art, kind }
   }
   kvSet('queue', { ids, index, shuffle, repeat, autoplay, yt } satisfies Saved)
 }

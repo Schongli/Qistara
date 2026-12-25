@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import { kvSet } from './persist'
 import { importInto, type ImportResult } from './imports.svelte'
 import type { RemoteTrack } from './spotify'
+import { why } from './why'
 
 export type ServiceId = 'apple' | 'tidal'
 export interface RemotePlaylist { id: string; name: string; tracks: number; image: string | null }
@@ -24,7 +25,7 @@ function service(id: ServiceId, label: string, allLabel: string) {
   refresh()
   listen<string | null>(`${id}-changed`, async (e) => {
     s.waiting = false
-    s.error = e.payload ?? ''
+    s.error = e.payload ? why(e.payload) : ''
     await refresh()
   })
   return {
@@ -35,7 +36,7 @@ function service(id: ServiceId, label: string, allLabel: string) {
         await invoke(id === 'apple' ? 'apple_setup' : 'tidal_set_client', args)
         await refresh()
       } catch (e) {
-        s.error = String(e)
+        s.error = why(e)
       }
     },
     async connect() {
@@ -44,7 +45,7 @@ function service(id: ServiceId, label: string, allLabel: string) {
         await invoke(`${id}_begin`)
         s.waiting = true
       } catch (e) {
-        s.error = String(e)
+        s.error = why(e)
       }
     },
     /** Forgets the sign-in and the import map; imported playlists stay (they are your files). `all`: the key too. */
@@ -60,7 +61,7 @@ function service(id: ServiceId, label: string, allLabel: string) {
       try {
         s.playlists = (await invoke<{ playlists: RemotePlaylist[] }>(`${id}_playlists`)).playlists
       } catch (e) {
-        s.error = String(e)
+        s.error = why(e)
       } finally {
         s.loading = false
       }
@@ -71,7 +72,7 @@ function service(id: ServiceId, label: string, allLabel: string) {
         const songs = await invoke<RemoteTrack[]>(`${id}_tracks`, { playlist: pid === ALL ? null : pid })
         s.results = { ...s.results, [pid]: await importInto(IMPORTS, pid, name, songs) }
       } catch (e) {
-        s.results = { ...s.results, [pid]: { found: 0, total: 0, missing: [], error: String(e) } }
+        s.results = { ...s.results, [pid]: { found: 0, total: 0, missing: [], error: why(e) } }
       } finally {
         s.importing = ''
       }

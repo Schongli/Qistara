@@ -30,7 +30,8 @@ export type Route =
   | { name: 'ytmArtist'; id: string }
   | { name: 'ytmPlaylist'; id: string }
   | { name: 'providers' }
-  | { name: 'server' }
+  | { name: 'server'; id: string; tab?: string }
+  | { name: 'serverPage'; server: string; kind: 'album' | 'artist' | 'playlist'; id: string }
   | { name: 'apple' }
   | { name: 'tidal' }
 
@@ -95,8 +96,9 @@ export const ui = $state({
   // Now Playing's side pane
   queue: false,
   lyrics: false,
+  mixer: false,
   // the docked pane beside the library
-  panel: '' as '' | 'lyrics' | 'queue' | 'session',
+  panel: '' as '' | 'lyrics' | 'queue' | 'session' | 'mixer',
   drawer: false, // the sidebar slid in over a phone-width window
   // bumped to focus the search field (Ctrl+F, the sidebar's Search); Ctrl+F in Settings searches settings
   search: 0,
@@ -108,6 +110,17 @@ export const ui = $state({
   addTo: null as null | { tracks: Track[]; name: string },
   // "Move to Folder…" for this playlist
   toFolder: null as null | number,
+  // "Import from a Link…" (ImportLink), with the link it starts with
+  importLink: null as null | string,
+  // "Rename…" for this one: its page shows a field for the name
+  rename: null as null | number,
+  // what the page is about, for the bar once its header has scrolled away (PageHead)
+  headline: null as null | { title: string; play: null | (() => unknown) },
+  // the page has scrolled: a little (the bar needs a ground of its own), past its header
+  scrolled: false,
+  past: false,
+  // a cover seen full size (CoverView)
+  cover: null as null | { art: string | null; path: string; title: string },
   // "Qur'an: Choose Surah…" for this track
   quranPick: null as null | Track,
   // Quick Search (Ctrl+K)

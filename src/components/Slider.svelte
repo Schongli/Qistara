@@ -73,6 +73,7 @@
   aria-valuemin={0}
   aria-valuemax={max}
   aria-valuenow={Math.round(shown)}
+  aria-valuetext={tip ? tip(shown) : `${Math.round(pct)}%`}
   onpointerdown={down}
   onpointermove={moveTo}
   onpointerup={up}

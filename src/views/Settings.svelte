@@ -1,12 +1,14 @@
 <script lang="ts">
   import { systemLanguage, tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   import { KEY_STORE, SHOWS_VIDEO, SYSTEM } from '../lib/os'
   import { tick } from 'svelte'
   import { ask, open, save } from '@tauri-apps/plugin-dialog'
   import { dateKey } from '../lib/recap'
   import { TRAY } from '../lib/desktop.svelte'
   import { invoke } from '@tauri-apps/api/core'
-  import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener'
+  import { openUrl } from '@tauri-apps/plugin-opener'
+  import { reveal } from '../lib/open'
   import Icon from '../components/Icon.svelte'
   import { addFolder, lib, removeFolder, rescan } from '../lib/library.svelte'
   import { engine, mpv, OS, set } from '../lib/player.svelte'
@@ -25,12 +27,13 @@
   import { plural } from '../lib/format'
   import { LANGUAGES, languageName, targetFor } from '../lib/translate'
   import { installDictionary, learn } from '../lib/learn.svelte'
-  import { forgetCovers } from '../lib/subsonic.svelte'
+  import { forgetCovers } from '../lib/library.svelte'
   import { usePack } from '../lib/icons.svelte'
   import { discord } from '../lib/discord.svelte'
   import { queue } from '../lib/queue.svelte'
   import Artwork from '../components/Artwork.svelte'
   import { mb } from '../lib/format'
+  import { forget, forgetModel, mixer } from '../lib/mixer.svelte'
   import { getVersion } from '@tauri-apps/api/app'
   import { checkUpdate, installUpdate, update } from '../lib/update.svelte'
   import { installPack, loadCatalog, mt, removePack } from '../lib/mt.svelte'
@@ -41,7 +44,7 @@
 
   const TABS = [
     ['general', 'General', 'Gear'], ['appearance', 'Appearance', 'PaintBrush'], ['playback', 'Playback', 'SpeakerHigh'],
-    ['lyrics', 'Lyrics', 'Quotes'], ['providers', 'Providers', 'PlugsConnected'], ['integrations', 'Integrations', 'LinkSimple'],
+    ['lyrics', 'Lyrics', 'Quotes'], ['providers', 'Accounts', 'UserCircle'], ['integrations', 'Integrations', 'LinkSimple'],
   ] as const
   const DENSITY = [['comfortable', 'Comfortable'], ['compact', 'Compact']] as const
   const PACKS = [['phosphor', 'Phosphor'], ['lucide', 'Lucide'], ['iconoir', 'Iconoir'], ['remix', 'Remix'], ['solar', 'Solar']] as const
@@ -104,7 +107,7 @@
           settings.backdropArt = await invoke<string>('backdrop_set', { path })
           settings.backdrop = 'picture'
         } catch (e) {
-          backdropError = String(e)
+          backdropError = why(e)
         }
       }
     } else settings.backdrop = to as typeof settings.backdrop
@@ -178,9 +181,9 @@
     try {
       const [lists, songs] = await invoke<[number, number]>('backup_check', { path })
       const text = tx('This replaces your playlists, history and settings with the backup’s: {0} and {1}. Qistara then restarts. What you have now is kept beside it, as library.db.before-restore.', plural(lists, 'playlist'), plural(songs, 'file'))
-      if (await ask(text, { title: tx('Restore this backup?'), kind: 'warning', okLabel: tx('Restore') })) await invoke('backup_restore', { path })
+      if (await ask(text, { title: tx('Restore this backup?'), kind: 'warning', okLabel: tx('Restore'), cancelLabel: tx('Cancel') })) await invoke('backup_restore', { path })
     } catch (e) {
-      backupNote = String(e)
+      backupNote = why(e)
     }
   }
 
@@ -218,7 +221,7 @@
     if (shown('lyrics')) refreshDict()
   })
   async function removeDict() {
-    await invoke('japanese_remove').catch((e) => (learn.error = String(e)))
+    await invoke('japanese_remove').catch((e) => (learn.error = why(e)))
     refreshDict()
   }
 
@@ -232,7 +235,7 @@
       key = secret = ''
       await refresh()
     } catch (e) {
-      lastfm.error = String(e)
+      lastfm.error = why(e)
     }
   }
   async function logout() {
@@ -327,6 +330,18 @@
           <span class="txt"><span>{tx('Lyrics found online')}</span><span class="hint">{tx('For songs in your library; looked up again on the next play{0}', usage ? ` · ${mb(usage.lyrics)}` : '')}</span></span>
           <button class="btn press" onclick={clearLyrics}>{tx('Clear')}</button>
         </div>
+        {#if mixer.saved.length}
+          <div class="line">
+            <span class="txt"><span>{tx('Separated songs')}</span><span class="hint">{tx('The parts the Mixer plays; the songs themselves stay')} · {plural(mixer.saved.length, 'song')} · {mb(mixer.saved.reduce((n, s) => n + s.bytes, 0))}</span></span>
+            <button class="btn press" onclick={() => forget()}>{tx('Clear')}</button>
+          </div>
+        {/if}
+        {#if mixer.model}
+          <div class="line">
+            <span class="txt"><span>{tx('Separation model')}</span><span class="hint">{tx('HTDemucs, for taking songs apart in the Mixer; fetched again when needed')} · {mb(168e6)}</span></span>
+            <button class="btn press" onclick={forgetModel}>{tx('Remove')}</button>
+          </div>
+        {/if}
         <div class="line"><span class="txt"><span>{tx('Library artwork')}</span><span class="hint">{tx('Rebuilt from your files when needed{0}', usage ? ` · ${mb(usage.libraryArt)}` : '')}</span></span></div>
         <div class="line"><span class="txt"><span>{tx('Tools, dictionary and language packs')}</span><span class="hint">{tx('yt-dlp, ffmpeg, Deno; the Japanese dictionary; translation packs{0}', usage ? ` · ${mb(usage.tools + usage.dictionary + usage.languagePacks)}` : '')}</span></span></div>
       </div>
@@ -365,7 +380,7 @@
         <Toggle bind:checked={settings.autoUpdate} label={tx('Check for updates automatically')} hint={tx('Once a day, from Qistara’s releases on GitHub. Nothing is downloaded until you choose Install.')} />
         <div class="line">
           <span class="txt"><span>{tx('Log')}</span><span class="hint">{tx('What went wrong, for a bug report. It stays on this computer until you send it.')}</span></span>
-          <button class="btn press" onclick={() => invoke<string>('log_file').then(revealItemInDir).catch(() => {})}>{tx('Show Log')}</button>
+          <button class="btn press" onclick={() => invoke<string>('log_file').then(reveal)}>{tx('Show Log')}</button>
         </div>
       </div>
     </section>
@@ -502,7 +517,7 @@
     <section>
       <h2 class="t-h2">{tx('Sidebar items')}</h2>
       <div class="group checks">
-        {#each NAV.flatMap((g) => g.items) as it (it.id)}
+        {#each NAV.flatMap((g) => g.items).filter((i) => i.id !== 'providers') as it (it.id)}
           <label class="check"><input type="checkbox" checked={!settings.hiddenNav.includes(it.id)} onchange={() => toggleNav(it.id)} />{tx(it.label)}</label>
         {/each}
       </div>
@@ -547,6 +562,7 @@
       <h2 class="t-h2">{tx('Streaming')}</h2>
       <p class="t-sub">{tx('YouTube and YT Music play from Qistara’s own streaming engine: it asks YouTube for a song or video directly and fetches the next songs ahead, so they start at once. What it can’t open plays through yt-dlp instead.')}</p>
       <div class="group">
+        <Toggle bind:checked={settings.skipTalk} label={tx('Skip what isn’t music')} hint={tx('Jumps over talking, sketches and sponsors in music videos, using data from SponsorBlock (sponsor.ajay.app). It’s asked for a group of about 90 videos at a time, so it doesn’t learn which one you play.')} />
         <div class="line">
           <span class="txt"><span>{tx('Test streaming')}</span><span class="hint" aria-live="polite">{testing ? tx('Testing…') : streamTest || tx('Times how long a song takes to be found and to start sounding, and checks seeking in it')}</span></span>
           <button class="btn press" onclick={testStreaming} disabled={testing}>{tx('Test')}</button>
@@ -619,7 +635,7 @@
               <button class="btn primary press" disabled={!packPick} onclick={addPack}>{tx('Download')}</button>
             {:else}
               <span class="txt"><span>{tx('Add a language pack')}</span><span class="hint">{tx('Lists what Mozilla offers: about 100 pairs, each to or from English.')}</span></span>
-              <button class="btn press" onclick={() => loadCatalog().catch((e) => (mt.error = String(e)))}>{tx('Show Packs')}</button>
+              <button class="btn press" onclick={() => loadCatalog().catch((e) => (mt.error = why(e)))}>{tx('Show Packs')}</button>
             {/if}
           </div>
           {#if mt.error}<p class="line hint bad">{mt.error}</p>{/if}
@@ -733,7 +749,7 @@
   .find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--text); }
   .find input::-webkit-search-cancel-button { display: none; }
   .find:focus-within kbd { display: none; }
-  kbd { font: 600 10px var(--font); color: var(--text-3); border: 1px solid var(--sep); border-radius: var(--r-xs); padding: 1px 4px; }
+  kbd { font: 600 10px var(--font); color: var(--text-2); border: 1px solid var(--sep); border-radius: var(--r-xs); padding: 1px 4px; }
   .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 26px; }
   .tabs button {
     display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r);
@@ -753,7 +769,7 @@
   .hint { font-size: 12px; color: var(--text-2); }
   .btns { display: flex; gap: 8px; flex: none; }
   .hint.bad { color: var(--signal-veil); }
-  h3.sub { margin: 16px 0 8px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+  h3.sub { margin: 16px 0 8px; font-size: 12px; font-weight: 650; color: var(--text-2); }
   p.line { margin: 0; }
   .notes { max-height: 180px; overflow: auto; padding: 10px 14px; border-bottom: 1px solid var(--sep); font-size: 12.5px; line-height: 1.5; color: var(--text-2); white-space: pre-wrap; }
   .dim { width: 160px; }

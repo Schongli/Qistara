@@ -1,5 +1,5 @@
-// Qur'an mode's own words in English and Indonesian (the rest of the app is English for now). The language
-// follows the system unless Settings › Lyrics › Qur'an says otherwise.
+// Qur'an mode's own words in English and Indonesian: its language follows the interface unless Settings › Lyrics › Qur'an
+// says otherwise.
 
 import { lang } from './i18n.svelte'
 
@@ -14,6 +14,7 @@ export const QURAN_TEXT = {
     pickTitle: 'What does this recording recite?', find: 'Surah name or number', riwayah: 'Riwayah', partial: 'Only some ayahs (sync by tapping)',
     auto: 'Automatic', autoHint: 'Let Qistara work it out from the name', none: 'Not a Recitation', cancel: 'Cancel', save: 'Save',
     juzAmma: "Juz 'Amma", juzTabarak: 'Juz Tabarak',
+    word: 'Word', ayah: 'Ayah', close: 'Close', hear: 'Hear It', hearAyah: 'Hear the Ayah', keep: 'Save to Vocabulary', kept: 'Saved',
   },
   id: {
     latin: 'Latin', translit: 'Transliterasi', fix: 'Perbaiki sinkron', fixHint: 'Ketuk ayat yang sedang dibaca untuk menyelaraskannya', forget: 'Lupakan ayat yang sudah diketuk',
@@ -23,6 +24,7 @@ export const QURAN_TEXT = {
     pickTitle: 'Rekaman ini membaca surah apa?', find: 'Nama atau nomor surah', riwayah: 'Riwayat', partial: 'Hanya sebagian ayat (selaraskan dengan mengetuk)',
     auto: 'Otomatis', autoHint: 'Biarkan Qistara menebak dari judulnya', none: 'Bukan bacaan Al-Qur’an', cancel: 'Batal', save: 'Simpan',
     juzAmma: "Juz 'Amma", juzTabarak: 'Juz Tabarak',
+    word: 'Kata', ayah: 'Ayat', close: 'Tutup', hear: 'Dengarkan', hearAyah: 'Dengarkan Ayatnya', keep: 'Simpan ke Kosakata', kept: 'Tersimpan',
   },
 } satisfies Record<QLang, Record<string, string>>
 

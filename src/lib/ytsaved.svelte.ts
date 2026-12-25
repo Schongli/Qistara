@@ -3,6 +3,8 @@
 import { tx } from './i18n.svelte'
 import { kvLoad, kvSet } from './persist'
 import { lib, love, type Track } from './library.svelte'
+import { serverSong } from './lyricsources'
+import { isLoved, toggleLove } from './servers.svelte'
 import type { Kept } from './queue.svelte'
 import { toast } from './nav.svelte'
 import { whenPlayed } from './stats.svelte'
@@ -35,8 +37,11 @@ export function toggleSaved(t: Track) {
   toast(tx('Removed “{0}” from your saved songs.', t.title), { label: tx('Undo'), run: () => put(saved.songs.toSpliced(at, 0, kept(t))) })
 }
 
-/** Love for whatever is playing: a library song is loved, a YouTube song is saved. */
-export const loveAny = (t: Track) => (t.id > 0 ? love(lib.byId.get(t.id) ?? t) : toggleSaved(t))
+/** Love for any song: a library song is loved here, a server's on its server, a YouTube song is saved. */
+export const loveAny = (t: Track) => (t.id > 0 ? love(lib.byId.get(t.id) ?? t) : serverSong(t.path) ? toggleLove(t) : toggleSaved(t))
+/** Whether it is (the library's own copy knows, not the queue's), or null for what can't be: a stream, an opened file. */
+export const lovedAny = (t: Track): boolean | null =>
+  t.id > 0 ? (lib.byId.get(t.id)?.loved ?? t.loved) : videoId(t) ? isSaved(t) : serverSong(t.path) ? isLoved(t) : null
 
 const putHeard = (songs: Kept[]) => {
   saved.heard = songs.slice(0, HEARD)

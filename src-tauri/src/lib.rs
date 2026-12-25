@@ -6,7 +6,9 @@ mod db;
 mod desktop;
 mod discord;
 mod japanese;
+mod jellyfin;
 mod keys;
+mod links;
 mod lastfm;
 mod listenbrainz;
 mod lyrics;
@@ -15,8 +17,13 @@ mod media_keys;
 mod mpv;
 mod quran;
 mod scan;
+mod server_files;
+mod servers;
 mod session;
+mod sound;
+mod sponsor;
 mod spotify;
+mod stems;
 mod subsonic;
 mod tags;
 mod tidal;
@@ -96,7 +103,7 @@ fn library(lib: State<Lib>) -> Res<Library> {
   })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn add_folder(app: AppHandle, lib: State<Lib>, path: String) -> Res<()> {
   lib.db.lock().unwrap().execute("INSERT OR IGNORE INTO folders VALUES (?1)", [&path]).map_err(err)?;
   watch(&app);
@@ -104,7 +111,7 @@ fn add_folder(app: AppHandle, lib: State<Lib>, path: String) -> Res<()> {
   Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remove_folder(app: AppHandle, lib: State<Lib>, path: String) -> Res<()> {
   lib.db.lock().unwrap().execute("DELETE FROM folders WHERE path = ?1", [&path]).map_err(err)?;
   watch(&app);
@@ -123,8 +130,20 @@ fn extensions() -> Extensions {
   Extensions { audio: scan::AUDIO, video: scan::VIDEO }
 }
 
+/// A file outside the library (opened, dropped, just downloaded), described by its tags the way a scan would.
+#[tauri::command(async)]
+fn file_track(lib: State<Lib>, path: String) -> Option<db::Track> {
+  let p = Path::new(&path);
+  (scan::kind_of(p).is_some() && p.is_file()).then(|| scan::read(p, 0, 0, &lib.art))
+}
+
+/// Which of the things dropped on the window are folders.
+#[tauri::command(async)]
+fn only_folders(paths: Vec<String>) -> Vec<String> {
+  paths.into_iter().filter(|p| Path::new(p).is_dir()).collect()
+}
+
 /// Pictures\Qistara, created on first use (mpv won't create a missing screenshot folder).
-#[tauri::command]
 fn screenshot_dir(app: AppHandle) -> Res<String> {
   let d = app.path().picture_dir().map_err(err)?.join("Qistara");
   std::fs::create_dir_all(&d).map_err(|e| format!("{}: {e}", d.display()))?;
@@ -146,10 +165,10 @@ fn app_restart(app: AppHandle) {
   app.restart()
 }
 
-/// Lyrics found online for a library song stay with the library; those for a server song ("sub:<id>"), a
-/// YouTube video or a stream go to streaming/lyrics, which Settings › Storage can clear on its own.
+/// Lyrics found online for a library song stay with the library; those for a server song, a YouTube video or a stream go
+/// to streaming/lyrics, which Settings › Storage can clear on its own.
 fn lyrics_dir(lib: &Lib, key: &str) -> std::path::PathBuf {
-  if ["sub:", "session:", "ytdl://", "http://", "https://"].iter().any(|p| key.starts_with(p)) {
+  if ["server://", "session:", "ytdl://", "http://", "https://"].iter().any(|p| key.starts_with(p)) {
     lib.stream_art.dir.with_file_name("lyrics")
   } else {
     lib.art.dir.with_file_name("lyrics")
@@ -187,7 +206,10 @@ async fn lyrics_fetch(lib: State<'_, Lib>, source: lyrics_online::Source, key: S
   if let Some(text) = lyrics::cached(&key, source.name(), &dir) {
     return Ok(text);
   }
-  let text = lyrics_online::fetch(source, &song).await?;
+  let text = match (source, &song.id) {
+    (lyrics_online::Source::Server, Some(path)) => servers::lyrics(&lib, path, &song.artist, &song.title).await?,
+    _ => lyrics_online::fetch(source, &song).await?,
+  };
   if let Err(e) = lyrics::store(&key, source.name(), &dir, &text) {
     log::warn!("couldn't cache lyrics: {e}");
   }
@@ -392,10 +414,19 @@ async fn lastfm_scrobble(lib: State<'_, Lib>, lock: State<'_, ScrobbleLock>, s: 
     db::kv_get(&db, "lastfm.queue").ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
   };
   pending.push(s);
-  let mut left = Vec::new();
+  let (mut left, mut refused) = (Vec::new(), None);
   for item in pending {
-    if !left.is_empty() || lastfm::call(&c, "track.scrobble", lastfm::scrobble_params(&item)).await.is_err() {
+    if refused.is_some() {
       left.push(item); // keep order: once one fails, the rest wait too
+      continue;
+    }
+    match lastfm::call(&c, "track.scrobble", lastfm::scrobble_params(&item)).await {
+      Ok(_) => {}
+      Err(e) if lastfm::hopeless(&e) => log::warn!("{e} (a scrobble Last.fm won't take is left out)"),
+      Err(e) => {
+        left.push(item);
+        refused = Some(e);
+      }
     }
   }
   // keep the newest 2800: Last.fm ignores scrobbles older than two weeks anyway
@@ -403,7 +434,11 @@ async fn lastfm_scrobble(lib: State<'_, Lib>, lock: State<'_, ScrobbleLock>, s: 
   left.drain(..excess);
   let db = lib.db.lock().unwrap();
   db::kv_set(&db, "lastfm.queue", &serde_json::to_string(&left).map_err(err)?).map_err(err)?;
-  Ok(left.len())
+  // no connection is nothing to report: they go along with the next one
+  match refused {
+    Some(e) if e == lastfm::PRO => Err(e),
+    _ => Ok(left.len()),
+  }
 }
 
 /// Saves an exported playlist where the user chose. Only .m3u/.m3u8 files can be written this way.
@@ -416,13 +451,17 @@ fn write_playlist(path: String, text: String) -> Res<()> {
   std::fs::write(&path, text.as_bytes()).map_err(err)
 }
 
-/// Reads a text file the user picked: an Equalizer APO / AutoEQ preset, or an M3U playlist (any encoding).
-#[tauri::command]
+/// Reads a text file the user picked: an Equalizer APO / AutoEQ preset (.txt), or an M3U playlist (any encoding).
+#[tauri::command(async)]
 fn read_text(path: String, playlist: Option<bool>) -> Res<String> {
-  let (max, what) = if playlist == Some(true) { (16 << 20, "a playlist") } else { (1 << 20, "a preset") };
+  let (max, kinds) = if playlist == Some(true) { (16 << 20, &["m3u", "m3u8"][..]) } else { (1 << 20, &["txt"][..]) };
+  let ext = Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+  if !kinds.contains(&ext.as_str()) {
+    return Err(format!("Choose a .{} file.", kinds[0]));
+  }
   let m = std::fs::metadata(&path).map_err(err)?;
   if m.len() > max {
-    return Err(format!("This file is too large to be {what}."));
+    return Err("This file is too large.".into());
   }
   Ok(lyrics::decode_text(&std::fs::read(&path).map_err(err)?))
 }
@@ -531,8 +570,11 @@ pub(crate) async fn remote_art(lib: &Lib, url: &str) -> Option<String> {
   Some(name)
 }
 
-/// The cached file for a cover the page knows by its name or, for a streaming song, by its https URL.
+/// The cached file for a cover the page knows by its name or, for a streaming song, by its https URL or its server's id.
 pub(crate) async fn cover_file(lib: &Lib, art: &str) -> Option<std::path::PathBuf> {
+  if art.starts_with("server:") {
+    return servers::cover(lib, art, 400).await;
+  }
   let name = if art.starts_with("https://") { remote_art(lib, art).await? } else { art.to_string() };
   art_file(lib, &name).filter(|f| f.exists())
 }
@@ -639,9 +681,14 @@ fn vivid(img: &image::DynamicImage) -> Option<String> {
     .then(|| format!("#{:02x}{:02x}{:02x}", (sum[0] / w) as u8, (sum[1] / w) as u8, (sum[2] / w) as u8))
 }
 
-#[tauri::command(async)]
-fn cover(lib: State<Lib>, path: String) -> Option<String> {
-  lib.art.large(Path::new(&path)).map(|p| p.to_string_lossy().into_owned())
+/// The large cover for Now Playing: the file's own, or a server song's at a bigger size than lists use.
+#[tauri::command]
+async fn cover(app: AppHandle, path: String, art: Option<String>) -> Res<Option<String>> {
+  let file = match art.filter(|a| a.starts_with("server:")) {
+    Some(a) => servers::cover(&app.state::<Lib>(), &a, 1200).await,
+    None => tauri::async_runtime::spawn_blocking(move || app.state::<Lib>().art.large(Path::new(&path))).await.map_err(err)?,
+  };
+  Ok(file.map(|p| p.to_string_lossy().into_owned()))
 }
 
 /// Runs a scan on a worker thread; calls made meanwhile queue exactly one more pass.
@@ -689,8 +736,11 @@ fn rescan(app: AppHandle) {
   });
 }
 
+/// Not on the window's thread: a folder on a network drive that's away can take half a minute to say so.
 fn watch(app: &AppHandle) {
   let lib = app.state::<Lib>();
+  // one at a time, so the last one sees every folder there is
+  let mut watcher = lib.watcher.lock().unwrap();
   let folders = db::folders(&lib.db.lock().unwrap()).unwrap_or_default();
   let h = app.clone();
   match new_debouncer(Duration::from_secs(3), move |res: notify_debouncer_mini::DebounceEventResult| {
@@ -704,7 +754,7 @@ fn watch(app: &AppHandle) {
           log::warn!("cannot watch {f}: {e}");
         }
       }
-      *lib.watcher.lock().unwrap() = Some(d);
+      *watcher = Some(d);
     }
     Err(e) => log::warn!("folder watcher unavailable: {e}"),
   }
@@ -767,6 +817,7 @@ pub fn run() {
     .manage(ScrobbleLock::default())
     .manage(spotify::Token::default())
     .manage(ytdlp::Downloads::default())
+    .manage(stems::Stems::default())
     .manage(tidal::TidalToken::default())
     .manage(session::Session::default())
     .manage(discord::Discord::default())
@@ -817,18 +868,20 @@ pub fn run() {
       desktop::open(app.handle(), std::env::args().skip(1), &std::env::current_dir().unwrap_or_default());
       ytdlp::sweep_cookies(app.handle());
       ytdlp::maintain(app.handle());
-      watch(app.handle());
+      let h = app.handle().clone();
+      std::thread::spawn(move || watch(&h));
       rescan(app.handle().clone());
       let controls = app.get_webview_window("main").and_then(|w| media_keys::init(&w));
       app.manage(media_keys::Media(Mutex::new(controls)));
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
-      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, screenshot_dir, lyrics, lyrics_fetch, notch_lyrics,
+      #[cfg(desktop)] desktop::opened, #[cfg(desktop)] desktop::tray_set, #[cfg(desktop)] desktop::show_in_folder, library, add_folder, remove_folder, cover, art_color, storage_usage, log_file, app_restart, clear_streaming_cache, clear_lyrics_cache, rescan, extensions, file_track, only_folders, lyrics, lyrics_fetch, notch_lyrics,
       playlist_create, playlist_update, playlist_items, playlist_arrange, playlist_delete, rate, love, played, skipped, stream_played, top, when_played,
       tag_write, fetch_cover, stage_image, backdrop_set, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,
       listenbrainz::listenbrainz_status, listenbrainz::listenbrainz_connect, listenbrainz::listenbrainz_logout, listenbrainz::listenbrainz_now, listenbrainz::listenbrainz_listen, media_keys::media_track, media_keys::media_state,
+      stems::stems_state, stems::stems_model, stems::stems_start, stems::stems_cancel, stems::stems_forget, stems::stems_forget_model, stems::stems_save,
       spotify::spotify_status, spotify::spotify_set_client, spotify::spotify_begin, spotify::spotify_logout, spotify::spotify_playlists,
       spotify::spotify_tracks, spotify::spotify_player, spotify::spotify_control, japanese::japanese_words, japanese::japanese_install, japanese::japanese_remove,
       translate::google_translate,
@@ -838,8 +891,9 @@ pub fn run() {
       session::session_join, session::session_leave, session_art, discord::discord_set, discord::discord_ready,
       ytmusic::ytm_home, ytmusic::ytm_search, ytmusic::ytm_album, ytmusic::ytm_artist, ytmusic::ytm_playlist, ytmusic::ytm_radio, ytmusic::ytm_more, ytmusic::ytm_suggest,
       japanese::japanese_status,
-      subsonic::subsonic_status, subsonic::subsonic_connect, subsonic::subsonic_logout, subsonic::subsonic_call,
-      subsonic::subsonic_stream, subsonic::subsonic_cover, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
+      servers::server_list, servers::server_find, servers::server_connect, servers::server_quick_begin, servers::server_quick_check,
+      servers::server_rename, servers::server_forget, servers::server_call, servers::server_stream, servers::server_love,
+      servers::server_heard, servers::server_cover, links::link_tracks, sponsor::skip_parts, server_files::server_download, tidal::tidal_status, tidal::tidal_set_client, tidal::tidal_begin,
       tidal::tidal_logout, tidal::tidal_playlists, tidal::tidal_tracks, apple::apple_status, apple::apple_setup, apple::apple_begin,
       apple::apple_logout, apple::apple_playlists, apple::apple_tracks, mpv::mpv_init, mpv::mpv_command, mpv::mpv_set,
       mpv::mpv_ytdl_sign_in, mpv::mpv_level, update::update_check, update::update_install, translate_local::mt_catalog, translate_local::mt_install,
