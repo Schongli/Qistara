@@ -86,7 +86,7 @@
   {/if}
 
   {#if line.length}
-    <h3>{tx('In line')}</h3>
+    <h2 class="list">{tx('In line')}</h2>
     <ul>
       {#each line as j (j.song.path)}
         <li>
@@ -100,7 +100,7 @@
     </ul>
   {/if}
   {#if others.length}
-    <h3>{tx('Separated songs')}</h3>
+    <h2 class="list">{tx('Separated songs')}</h2>
     <ul>
       {#each others as s (s.path)}
         <li>
@@ -118,7 +118,7 @@
 <style>
   .mixer { display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 14px 16px 20px; color: #fff; overflow-y: auto; }
   h2 { margin: 6px 0 0; font-size: 20px; line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; }
-  h3 { margin: 14px 0 -6px; font-size: 13px; }
+  h2.list { margin: 14px 0 -6px; font-size: 13px; letter-spacing: 0; }
   .sub { margin: 0; font-size: 12.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.72); }
   .small { font-size: 11.5px; }
   .presets { display: flex; gap: 2px; padding: 3px; border-radius: 17px; background: rgba(0, 0, 0, 0.24); }

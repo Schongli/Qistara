@@ -47,7 +47,8 @@
 - A song's file that's gone says so instead of doing nothing. **Rename** is in a playlist's menu and beside its name.
 - One listen ListenBrainz or Last.fm refuses no longer holds up all the ones after it. Last.fm now wants the owner of an API
   key to have Last.fm Pro, and Qistara says so when that's why nothing arrives.
-- The arrows at the top no longer hide behind the search field on a narrow window with the side pane open.
+- **On a narrow or upright monitor with the side pane open,** pages use the room they have: song lists show their times and
+  hearts again, Home keeps a song's name in one piece, and the arrows at the top don't hide behind the search field.
 - The album page opens at once with thousands of albums. A music folder on a network drive that's away no longer holds up
   the start.
 - Now Playing has a coloured background for YouTube and server songs too, instead of black, and it asks about a fifth of the work

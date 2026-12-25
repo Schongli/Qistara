@@ -105,7 +105,7 @@
   kbd { font: 600 10px var(--font); color: var(--text-2); }
   .search:focus-within kbd { display: none; }
   .me img { width: 24px; height: 24px; border-radius: 50%; }
-  .tabs { display: flex; gap: 2px; height: 40px; align-items: flex-start; padding: 2px 18px 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs { display: flex; gap: 2px; height: 40px; align-items: flex-start; padding: 2px 30px 0 18px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, #000 30px); }
   .tabs button { flex: none; height: 30px; padding: 0 12px; border-radius: 15px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
   .tabs button:hover { color: var(--text); background: var(--fill); }
   .tabs .on { color: var(--text); background: var(--fill-2); }

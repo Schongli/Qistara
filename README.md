@@ -83,6 +83,8 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
 | Now Playing | Your own music server (Navidrome, Jellyfin, Subsonic) |
 | ![The Signal Path, showing a 24-bit/96 kHz FLAC reaching the DAC untouched](docs/screenshots/signal-path.png) | ![The parametric equalizer with five bands](docs/screenshots/equalizer.png) |
 | The Signal Path: every step from file to DAC | Parametric EQ, with AutoEQ import |
+| ![The Mixer: a song's vocals, drums, bass and the rest, each on a fader of its own](docs/screenshots/mixer.png) | ![Quick Search finding songs, albums and artists from the keyboard](docs/screenshots/quick-search.png) |
+| The Mixer: a song's vocals and instruments, apart | Quick Search (Ctrl+K) |
 | ![Appearance settings: themes, accent colours, corners and icon packs](docs/screenshots/settings.png) | ![The album library in the light theme](docs/screenshots/albums-light.png) |
 | Settings, with tabs and search | The light theme |
 

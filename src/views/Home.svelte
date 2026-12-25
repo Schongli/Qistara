@@ -82,37 +82,39 @@
 
 {#if t}
   <Field art={t.art} height={480} />
-  <section class="deck" class:alone={!next.length} aria-label={on ? tx('Now Playing') : tx('Played last')}>
-    <button class="cover press" aria-label={tx('Open Now Playing')} disabled={!on} onclick={() => (ui.nowPlaying = true)}><Artwork art={t.art} /></button>
-    <div class="now">
-      <h1>{(live && mpv.metadata?.['icy-title']) || t.title}</h1>
-      <p class="by">{live ? t.title : t.artist}{#if t.album && !live}<span>{t.album}</span>{/if}</p>
-      <div class="acts">
-        <button class="btn primary big press ring" class:loading={on && mpv.loading} onclick={play}>
-          <Icon name={on && playing() ? 'Pause' : 'Play'} size={16} weight="fill" />{on ? (playing() ? tx('Pause') : tx('Continue')) : tx('Play')}
-        </button>
-        {#if on}<button class="btn round-btn press" class:lit={queue.shuffle} aria-label={tx('Shuffle')} title={tx('Shuffle')} aria-pressed={queue.shuffle} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={17} weight="bold" /></button>{/if}
-        {#if loved !== null}<button class="btn round-btn press" class:lit={loved} aria-label={loved ? tx('Unlove') : tx('Love')} title={loved ? tx('Unlove') : tx('Love')} aria-pressed={loved} onclick={() => loveAny(t)}><Icon name="Heart" size={17} weight={loved ? 'fill' : 'regular'} /></button>{/if}
-        <button class="btn round-btn press" aria-label={tx('More for {0}', t.title)} onclick={(e) => openMenu(e, trackMenu([t]))}><Icon name="DotsThree" size={20} weight="bold" /></button>
-        <!-- (a server song kept from last time: its format is known once the server is asked again) -->
-        <span class="q">{t.sampleRate || t.bitrate || !t.path.startsWith('server://') ? quality(t).detail : ''}{#if on && signal.verdict.bitPerfect}<b>{tx('Bit-perfect')}</b>{/if}</span>
+  <div class="room">
+    <section class="deck" class:alone={!next.length} aria-label={on ? tx('Now Playing') : tx('Played last')}>
+      <button class="cover press" aria-label={tx('Open Now Playing')} disabled={!on} onclick={() => (ui.nowPlaying = true)}><Artwork art={t.art} /></button>
+      <div class="now">
+        <h1>{(live && mpv.metadata?.['icy-title']) || t.title}</h1>
+        <p class="by">{live ? t.title : t.artist}{#if t.album && !live}<span>{t.album}</span>{/if}</p>
+        <div class="acts">
+          <button class="btn primary big press ring" class:loading={on && mpv.loading} onclick={play}>
+            <Icon name={on && playing() ? 'Pause' : 'Play'} size={16} weight="fill" />{on ? (playing() ? tx('Pause') : tx('Continue')) : tx('Play')}
+          </button>
+          {#if on}<button class="btn round-btn press" class:lit={queue.shuffle} aria-label={tx('Shuffle')} title={tx('Shuffle')} aria-pressed={queue.shuffle} onclick={() => queue.toggleShuffle()}><Icon name="Shuffle" size={17} weight="bold" /></button>{/if}
+          {#if loved !== null}<button class="btn round-btn press" class:lit={loved} aria-label={loved ? tx('Unlove') : tx('Love')} title={loved ? tx('Unlove') : tx('Love')} aria-pressed={loved} onclick={() => loveAny(t)}><Icon name="Heart" size={17} weight={loved ? 'fill' : 'regular'} /></button>{/if}
+          <button class="btn round-btn press" aria-label={tx('More for {0}', t.title)} onclick={(e) => openMenu(e, trackMenu([t]))}><Icon name="DotsThree" size={20} weight="bold" /></button>
+          <!-- (a server song kept from last time: its format is known once the server is asked again) -->
+          <span class="q">{t.sampleRate || t.bitrate || !t.path.startsWith('server://') ? quality(t).detail : ''}{#if on && signal.verdict.bitPerfect}<b>{tx('Bit-perfect')}</b>{/if}</span>
+        </div>
       </div>
-    </div>
-    {#if next.length}
-      <ol class="next" aria-label={tx('Up Next')}>
-        {#each next as n, i (`${i} ${n.id}`)}
-          <li>
-            <button class="press" onclick={() => queue.jump(queue.index + 1 + i)} oncontextmenu={(e) => openMenu(e, trackMenu([n]))}>
-              <Artwork art={n.art} size="38px" radius="var(--r-sm)" shadow={false} />
-              <span class="two"><b class="ellipsis">{n.title}</b><span class="ellipsis">{n.artist}</span></span>
-              <em>{time(n.duration)}</em>
-            </button>
-          </li>
-        {/each}
-      </ol>
-    {/if}
-    {#if on && length && !live}<div class="line"><Beam at={mpv.time} max={length} onseek={seek} /></div>{/if}
-  </section>
+      {#if next.length}
+        <ol class="next" aria-label={tx('Up Next')}>
+          {#each next as n, i (`${i} ${n.id}`)}
+            <li>
+              <button class="press" onclick={() => queue.jump(queue.index + 1 + i)} oncontextmenu={(e) => openMenu(e, trackMenu([n]))}>
+                <Artwork art={n.art} size="38px" radius="var(--r-sm)" shadow={false} />
+                <span class="two"><b class="ellipsis">{n.title}</b><span class="ellipsis">{n.artist}</span></span>
+                <em>{time(n.duration)}</em>
+              </button>
+            </li>
+          {/each}
+        </ol>
+      {/if}
+      {#if on && length && !live}<div class="line"><Beam at={mpv.time} max={length} onseek={seek} /></div>{/if}
+    </section>
+  </div>
 {:else}
   <h1 class="t-title">{greeting}</h1>
   <p class="t-sub">{tx('Play something and it shows up here.')}</p>
@@ -173,12 +175,14 @@
 
 <style>
   /* on the cover's own light, greys are the text's colour thinned out: they stay readable over any hue */
+  /* (how wide the page is, not the window: the side pane takes its share) */
+  .room { container-type: inline-size; }
   .deck { display: grid; grid-template-columns: clamp(200px, 24%, 256px) minmax(0, 1fr) minmax(230px, 300px); gap: 0 32px; align-items: end; margin-bottom: 30px; --text-2: color-mix(in srgb, var(--text) 76%, transparent); --fill-2: color-mix(in srgb, var(--text) 12%, transparent); }
   .deck.alone { grid-template-columns: clamp(200px, 24%, 256px) minmax(0, 1fr); }
   .cover { display: block; width: 100%; border-radius: var(--r-art); }
   .now { min-width: 0; }
   h1 { margin: 0; }
-  .deck h1 { font-size: clamp(32px, 4.6vw, 62px); font-weight: 760; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; unicode-bidi: plaintext; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: 0.08em; }
+  .deck h1 { font-size: clamp(28px, 6cqi, 62px); font-weight: 760; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; unicode-bidi: plaintext; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: 0.08em; }
   .by { margin: 8px 0 0; font-size: 16px; font-weight: 650; }
   .by span { margin-left: 10px; font-weight: 400; color: var(--text-2); }
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
@@ -206,8 +210,8 @@
   .see { font-size: 12px; font-weight: 600; color: var(--text-2); }
   .see:hover { color: var(--text); }
   .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 16px; margin: 0 -5px; }
-  @media (max-width: 1240px) {
-    .deck { grid-template-columns: clamp(160px, 26%, 232px) minmax(0, 1fr); }
+  @container (max-width: 936px) {
+    .deck, .deck.alone { grid-template-columns: clamp(160px, 26%, 232px) minmax(0, 1fr); }
     .next { display: none; }
   }
   @media (max-width: 600px) {

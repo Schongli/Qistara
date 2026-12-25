@@ -160,7 +160,8 @@ Phases and status: `ROADMAP.md`.
 - Look: album, artist and playlist pages start with `PageHead` (cover, its light behind it: `Field`, name, one brass Play);
   no small capitals, no label above a heading; brass means "where you are" or "what Play does". Text over a cover's light uses
   the text colour thinned out, not `--text-2`'s grey. Check a new page with axe in both themes.
-- Layout: ≤900 px icon rail, ≤600 px drawer + sheet; rows play via `activate()` (`touch.ts`), not `ondblclick`.
+- Layout: ≤900 px icon rail, ≤600 px drawer + sheet; what's inside a page follows the page's width (`@container`), since the
+  side pane takes 340 px of the window; rows play via `activate()` (`touch.ts`), not `ondblclick`.
 - Keys live in `shortcuts.ts` (one table: App dispatches it, the Ctrl+/ sheet lists it, the user guide copies it).
   What each does is `KEYS` in `keys.svelte.ts` (Quick Search lists them too); show keys with `shown()`/`withKeys()`, since
   users can change them (`settings.keys`).

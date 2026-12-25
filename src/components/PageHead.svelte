@@ -71,6 +71,7 @@
   h1 { margin: 0; font-size: clamp(30px, 4.4vw, 56px); font-weight: 750; line-height: 1.04; letter-spacing: -0.033em; text-wrap: balance; overflow-wrap: anywhere; unicode-bidi: plaintext; }
   .by { margin-top: 10px; font-size: 15px; font-weight: 650; }
   .meta, .note { margin: 6px 0 0; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .meta span { display: inline-block; }
   .meta span + span::before { content: '·'; margin: 0 7px; }
   .note { max-width: 65ch; line-height: 1.5; }
   .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }

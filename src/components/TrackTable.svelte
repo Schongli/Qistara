@@ -74,11 +74,11 @@
 </div>
 
 <style>
-  .table { border-top: 1px solid var(--sep); }
+  .table { border-top: 1px solid var(--sep); container-type: inline-size; }
   .table.counts { --plays: 72px; }
   .table.removable { --rm: 22px; }
   .row {
-    display: grid; grid-template-columns: 28px 34px minmax(160px, 2fr) minmax(100px, 1.4fr) var(--plays,) 78px 26px 48px var(--rm,);
+    display: grid; grid-template-columns: 28px 34px minmax(140px, 2fr) minmax(90px, 1.4fr) var(--plays,) 78px 26px 48px var(--rm,);
     align-items: center; gap: 12px; height: 100%; padding: 0 8px; border-radius: var(--r);
   }
   /* an album's own songs: one cover and one name for all of them are above */
@@ -103,6 +103,16 @@
   .rm:hover { background: var(--fill-2); }
   .empty { padding: 16px 8px; }
   @media (hover: none) { .rate, .heart, .rm { opacity: 1; } }
+  /* how wide the list is, not the window: the side pane takes its share */
+  @container (max-width: 620px) {
+    .row { grid-template-columns: 28px 34px minmax(0, 2fr) minmax(0, 1.2fr) var(--plays,) 26px 48px var(--rm,); }
+    .numbered .row { grid-template-columns: 28px minmax(0, 1fr) 26px 48px; }
+    .rate { display: none; }
+  }
+  @container (max-width: 500px) {
+    .row { grid-template-columns: 28px 34px minmax(0, 1fr) 26px 48px var(--rm,); }
+    .album, .plays { display: none; }
+  }
   @media (max-width: 600px) {
     .row { grid-template-columns: 22px 34px minmax(0, 1fr) auto auto; gap: 10px; padding: 0 4px; }
     .numbered .row { grid-template-columns: 22px minmax(0, 1fr) auto auto; }

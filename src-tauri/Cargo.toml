@@ -56,6 +56,7 @@ opus-decoder = "0.1"
 rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
 rten-tensor = "0.28"
 realfft = "3.5"
+# (its heapless 0.8 is listed in RUSTSEC-2026-0574 to 0582: flacenc uses only its Vec, of numbers, which none of them is about)
 flacenc = { version = "0.5", default-features = false }
 
 # Desktop only: libmpv playback, media keys, the OS secret store and the updater. Phones (Tauri mobile) build without them and
