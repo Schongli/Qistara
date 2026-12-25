@@ -5,7 +5,7 @@ import { albumKey, albumArtist, arrangePlaylists, createPlaylist, deletePlaylist
 import { playlistTracks } from './entries.svelte'
 import { queue } from './queue.svelte'
 import { isPinned, togglePin } from './pins.svelte'
-import { quickDownload } from './downloads.svelte'
+import { downloadSongs, quickDownload } from './downloads.svelte'
 import { itemTracks, linkOf, playItem, songTrack, startRadio, type Item } from './ytmusic.svelte'
 import { serverSong } from './lyricsources'
 import { cardTracks, openPage, placeOf } from './servers.svelte'
@@ -74,6 +74,7 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
   const video = one && SHOWS_VIDEO // os.ts: no video in the window on macOS and Linux yet
   const yt = tracks.filter((x) => x.path.startsWith(YT))
   const editable = tracks.filter((x) => x.id > 0 && x.kind === 'audio')
+  const theirs = tracks.filter((x) => serverSong(x.path))
   const on = one ? serverSong(t.path)?.server : undefined
   const place = on ? placeOf(t) : undefined
   return tidy([
@@ -102,6 +103,7 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
       { label: isSaved(t) ? tx('Remove from Saved Songs') : tx('Save'), action: () => toggleSaved(t) },
       { label: tx('Copy Link'), action: () => copyLink(t.path.slice(YT.length)) },
     ] : []),
+    ...(theirs.length ? [{ label: theirs.length > 1 ? tx('Download {0} Songs', theirs.length) : tx('Download'), action: () => downloadSongs(theirs) }] : []),
     ...(yt.length ? [{ label: yt.length > 1 ? tx('Download {0} Songs', yt.length) : tx('Download'), action: () => quickDownload(yt.map((x) => x.path.slice(YT.length))) }] : []),
   ])
 }
@@ -166,6 +168,7 @@ export function serverMenu(server: string, i: Item): MenuItem[] {
     { label: tx('Open'), action: () => openPage(server, i.kind as 'album', i.id) },
     ...(i.artists[0]?.id ? [{ label: tx('Go to Artist'), action: () => openPage(server, 'artist', i.artists[0].id!) }] : []),
     { label: tx('Add to Playlist…'), action: withSongs((tracks) => (ui.addTo = { tracks, name: i.title })) },
+    { label: tx('Download'), action: withSongs(downloadSongs) },
   ]
 }
 

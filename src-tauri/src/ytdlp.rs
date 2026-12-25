@@ -709,6 +709,25 @@ impl Downloads {
     pub fn busy(&self) -> bool {
         !self.jobs.lock().unwrap().is_empty()
     }
+    /// A new job, waiting its turn: its number.
+    pub fn enter(&self, app: &AppHandle) -> u64 {
+        let id = self.next.fetch_add(1, SeqCst) + 1;
+        self.jobs.lock().unwrap().insert(id, None);
+        let _ = app.emit("download-progress", Progress { id, status: "queued", ..Default::default() });
+        id
+    }
+    /// Held while a job runs.
+    pub fn turn(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.slot.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    /// Not cancelled.
+    pub fn has(&self, id: u64) -> bool {
+        self.jobs.lock().unwrap().contains_key(&id)
+    }
+    /// The job is over: false when it was cancelled (which has been told).
+    pub fn leave(&self, id: u64) -> bool {
+        self.jobs.lock().unwrap().remove(&id).is_some()
+    }
 }
 
 #[tauri::command]
@@ -740,14 +759,12 @@ pub fn download_add(app: AppHandle, dl: State<Downloads>, urls: Vec<String>, cho
     let at = Places { dest: &dest, tmp: &tmp, cache: &cache, ffmpeg: ff.as_deref().and_then(Path::parent), js: js.as_deref() };
     argv.extend(args(choice, whole, &at, &urls));
 
-    let id = dl.next.fetch_add(1, SeqCst) + 1;
-    dl.jobs.lock().unwrap().insert(id, None);
-    let _ = app.emit("download-progress", Progress { id, status: "queued", ..Default::default() });
+    let id = dl.enter(&app);
     std::thread::spawn(move || {
         let _copy = copy;
         let dl = app.state::<Downloads>();
-        let _slot = dl.slot.lock().unwrap_or_else(|e| e.into_inner());
-        if !dl.jobs.lock().unwrap().contains_key(&id) {
+        let _slot = dl.turn();
+        if !dl.has(id) {
             return; // cancelled while queued
         }
         let end = run(&app, &dl, id, &exe, &argv);

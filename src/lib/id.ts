@@ -1240,5 +1240,10 @@ const id: Record<string, string> = {
   'Skipped {0} that isn’t music.': '{0} yang bukan musik dilewati.',
   'Skip what isn’t music': 'Lewati yang bukan musik',
   'Jumps over talking, sketches and sponsors in music videos, using data from SponsorBlock (sponsor.ajay.app). It’s asked for a group of about 90 videos at a time, so it doesn’t learn which one you play.': 'Melompati obrolan, sketsa, dan sponsor di video musik, memakai data SponsorBlock (sponsor.ajay.app). Qistara meminta data untuk sekitar 90 video sekaligus, jadi layanan itu tidak tahu mana yang kamu putar.',
+  "{0} of {1} songs couldn't be saved. {2}": '{0} dari {1} lagu tidak bisa disimpan. {2}',
+  "The server sent something that isn't a song.": 'Server mengirim sesuatu yang bukan lagu.',
+  'The connection broke off.': 'Koneksinya terputus.',
+  "Those songs aren't on your servers.": 'Lagu-lagu itu tidak ada di servermu.',
+  'Added {0} to your library.': '{0} ditambahkan ke koleksimu.',
 }
 export default id

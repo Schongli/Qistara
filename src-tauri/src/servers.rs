@@ -435,11 +435,16 @@ pub async fn server_call(lib: State<'_, Lib>, id: String, mut call: Call) -> Res
     }
 }
 
-/// Where mpv gets a song: the file as the server stores it, so a FLAC stays bit-perfect.
+/// Where mpv gets a song.
 #[tauri::command(async)]
 pub fn server_stream(lib: State<Lib>, path: String) -> Result<String, String> {
-    let (server, song) = parse_path(&path).ok_or("not a server song")?;
-    let l = login(&lib, server)?;
+    address(&lib, &path)
+}
+
+/// The signed address of a song's file, as the server stores it: a FLAC stays bit-perfect.
+pub fn address(lib: &Lib, path: &str) -> Result<String, String> {
+    let (server, song) = parse_path(path).ok_or("not a server song")?;
+    let l = login(lib, server)?;
     match l.server.kind {
         Kind::Subsonic => subsonic::stream(&l, song),
         Kind::Jellyfin => jellyfin::stream(&l, song),

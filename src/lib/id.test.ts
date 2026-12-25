@@ -55,7 +55,7 @@ const SAME = new Set([
 ])
 
 /** What Rust says, read from its string literals. */
-const said = new Set(Object.values(rust).flatMap((code) => [...code.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\"/g, '"'))))
+const said = new Set(Object.values(rust).flatMap((code) => [...code.replace(/r#+"[\s\S]*?"#+/g, '').matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\"/g, '"'))))
 
 describe('the Indonesian interface', () => {
   const keys = used()

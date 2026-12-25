@@ -4,7 +4,7 @@ import { isUnder } from './paths'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { audioDir, join } from '@tauri-apps/api/path'
-import { addFolder, lib } from './library.svelte'
+import { addFolder, lib, type Track } from './library.svelte'
 import { toast } from './nav.svelte'
 import { kvLoad, kvSet } from './persist'
 import { settings } from './settings.svelte'
@@ -47,9 +47,14 @@ export interface Probe {
 }
 export const probe = (url: string) => invoke<Probe>('download_probe', { url, cookies: ytCookies() })
 
+/** A server's song to keep as a file (server_files.rs). */
+interface Wanted { path: string; artist: string; album: string; title: string; disc: number | null; track: number | null }
+
 export interface Job {
   id: number
   urls: string[]
+  /** songs from your server instead of links */
+  songs?: Wanted[]
   choice: Choice
   /** a link to a song in a playlist takes the whole playlist */
   whole: boolean
@@ -94,7 +99,7 @@ function progress(p: Progress) {
   if (p.title) j.title = p.title
   if (p.nth) j.nth = p.nth
   if (p.file) j.files.push(p.file)
-  if (p.error) j.error = p.error
+  if (p.error) j.error = why(p.error)
   if (p.status !== 'running' && p.status !== 'queued') keep(j)
   // what failed or was stopped stays in the list, to try again
   if (p.status === 'done') dl.jobs = dl.jobs.filter((x) => x !== j)
@@ -179,10 +184,15 @@ export const songInList = (url: string) => /[?&]list=/.test(url) && (/[?&]v=/.te
 /** Queues one job for all the links. The folder joins the library once the job is in (download_add
  *  creates it); its rescan picks up whatever is already saved, the watcher the rest. */
 export async function add(urls: string[], choice: Choice, dest: string, addToLibrary: boolean, whole = !urls.some(songInList)) {
+  await enter({ urls, choice, whole, dest }, addToLibrary, () => invoke<number>('download_add', { urls, choice, whole, dest, cookies: ytCookies() }))
+}
+
+async function enter(job: Pick<Job, 'urls' | 'songs' | 'choice' | 'whole' | 'dest'>, addToLibrary: boolean, start: () => Promise<number>) {
+  const { dest } = job
   dl.error = ''
   try {
-    const id = await invoke<number>('download_add', { urls, choice, whole, dest, cookies: ytCookies() })
-    dl.jobs = [{ id, urls, choice, whole, dest, status: 'queued', percent: null, nth: null, eta: '', title: '', files: [], error: '' }, ...dl.jobs]
+    const id = await start()
+    dl.jobs = [{ id, ...job, status: 'queued', percent: null, nth: null, eta: '', title: '', files: [], error: '' }, ...dl.jobs]
     const said = early.get(id)
     early.clear()
     if (said) progress(said)
@@ -195,6 +205,7 @@ export async function add(urls: string[], choice: Choice, dest: string, addToLib
 /** Downloads a failed or cancelled job's links again, as they were chosen. */
 export async function retry(j: Job) {
   dl.jobs = dl.jobs.filter((x) => x.id !== j.id)
+  if (j.songs) return keepSongs($state.snapshot(j.songs), j.dest, false)
   await add($state.snapshot(j.urls), $state.snapshot(j.choice), j.dest, false, j.whole)
 }
 
@@ -206,6 +217,16 @@ export const clearFinished = () => (dl.jobs = dl.jobs.filter((j) => j.status ===
 export async function quickDownload(urls: string[]) {
   await add(urls, savedChoice(), await downloadFolder(), settings.downloadToLibrary)
   toast(dl.error || (urls.length > 1 ? tx('Downloading {0} songs…', urls.length) : tx('Downloading…')))
+}
+
+const keepSongs = (songs: Wanted[], dest: string, addToLibrary: boolean) =>
+  enter({ urls: [], songs, choice: savedChoice(), whole: false, dest }, addToLibrary, () => invoke<number>('server_download', { songs, dest }))
+
+/** "Download" for songs of your server: their files as the server has them, into the downloads folder. */
+export async function downloadSongs(tracks: Track[]) {
+  const songs = tracks.map(({ path, albumArtist, artist, album, title, disc, track }) => ({ path, artist: albumArtist || artist, album, title, disc, track }))
+  await keepSongs(songs, await downloadFolder(), settings.downloadToLibrary)
+  toast(dl.error || (songs.length > 1 ? tx('Downloading {0} songs…', songs.length) : tx('Downloading…')))
 }
 
 /** Settings › YouTube sign-in, as ytdlp.rs takes it. */

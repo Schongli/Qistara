@@ -28,7 +28,7 @@
   }
 </script>
 
-<div class="q" class:dark {@attach dropzone({ takes: (d) => d.tracks.length > 0 && d.list !== LIST, drop: (d) => queue.playLater(d.tracks) })}>
+<div class="q" class:dark data-drop-files {@attach dropzone({ takes: (d) => d.tracks.length > 0 && d.list !== LIST, drop: (d) => queue.playLater(d.tracks) })}>
   {#if queue.current}
     <div class="label">{tx('Now Playing')}</div>
     <div class="item cur">
