@@ -42,7 +42,7 @@
 </script>
 
 <header class="bar" class:caps class:ground={solid || ui.scrolled} class:tabbed={tabs}>
-  <div class="line" data-tauri-drag-region>
+  <div class="line" class:titled={ui.past && ui.headline} data-tauri-drag-region>
     <div class="hist" data-tauri-drag-region>
       <button class="icon-btn press menu" aria-label={tx('Menu')} aria-expanded={ui.drawer} onclick={() => (ui.drawer = !ui.drawer)}><Icon name="ListBullets" size={18} weight="bold" /></button>
       <button class="icon-btn press" aria-label={tx('Back')} disabled={!nav.canBack} onclick={() => nav.back()}><Icon name="CaretLeft" size={17} weight="bold" /></button>
@@ -85,7 +85,9 @@
 <style>
   .bar { position: absolute; z-index: 10; inset: 0 0 auto 0; border-bottom: 1px solid transparent; transition: background-color 160ms, border-color 160ms; }
   .ground { background: var(--bar); backdrop-filter: var(--blur); border-color: var(--sep); }
-  .line { height: var(--top-h); display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 400px) auto; align-items: center; gap: 10px; padding: 0 14px; }
+  /* beside a docked pane there may be little room: the arrows keep theirs, and a page's name takes some of the search's */
+  .line { --hist: 66px; height: var(--top-h); display: grid; grid-template-columns: minmax(var(--hist), 1fr) minmax(min(180px, 35%), 400px) auto; align-items: center; gap: 10px; padding: 0 14px; }
+  .line.titled { --hist: min(230px, 43%); }
   .caps .line { padding-right: 146px; }
   :global(.os-macos) .caps .line { padding-right: 14px; }
   .hist { display: flex; align-items: center; gap: 2px; min-width: 0; }

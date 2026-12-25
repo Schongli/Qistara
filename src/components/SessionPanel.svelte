@@ -32,7 +32,7 @@
 
 <div class="sess">
   {#if !session.role}
-    <h3>{tx('Listen together')}</h3>
+    <h2>{tx('Listen together')}</h2>
     <p class="sub">{tx('Everyone hears the same song at the same moment, with a chat beside it. Your PC is the host: guests on your network, your VPN (Tailscale, ZeroTier) or through a forwarded port join with the invite. Your own files play for them too.')}</p>
     <label class="field"><span>{tx('Your name')}</span><input bind:value={name} maxlength="32" placeholder={tx('Shown to everyone')} /></label>
 
@@ -52,7 +52,7 @@
   {:else}
     <div class="top">
       <div>
-        <h3>{session.role === 'host' ? tx('Your session') : tx("{0}'s session", session.host)}</h3>
+        <h2>{session.role === 'host' ? tx('Your session') : tx("{0}'s session", session.host)}</h2>
         <span class="sub">{session.guests.length} {session.guests.length === 1 ? tx('guest') : tx('guests')}{session.role === 'guest' ? tx(' · you follow the host') : ''}</span>
       </div>
       <button class="leave press" onclick={leave}>{session.role === 'host' ? tx('End') : tx('Leave')}</button>
@@ -95,7 +95,7 @@
 
 <style>
   .sess { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 12px 14px 14px; color: #fff; overflow-y: auto; }
-  h3 { margin: 0; font-size: 16px; }
+  h2 { margin: 0; font-size: 16px; }
   .sub { margin: 0; font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.66); }
   .small { font-size: 11.5px; }
   .field { display: grid; gap: 4px; font-size: 12px; color: rgba(255, 255, 255, 0.66); }
