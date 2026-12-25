@@ -1,6 +1,7 @@
 <script lang="ts">
   // One part of the Mixer: its level against a ruler, up and down. The beam of Home stood on end, so it reads the same: a
-  // line with marks, and a blade where it is. Double-click puts it back up; the wheel and the arrow keys move it a little.
+  // line with marks, and a blade where it is. Double-click puts it back up. Once it has the focus the arrow keys and the
+  // wheel move it a little (not before: scrolling the pane past it would change the mix).
   let { value, label, dim = false, onchange }: { value: number; label: string; dim?: boolean; onchange: (v: number) => void } = $props()
   let el: HTMLDivElement
   let held = $state(false)
@@ -16,6 +17,11 @@
     held = true
     take(e)
   }
+  function wheel(e: WheelEvent) {
+    if (document.activeElement !== el) return
+    e.preventDefault()
+    onchange(clamp(value - (e.deltaY / 100) * 0.05))
+  }
   function key(e: KeyboardEvent) {
     const by = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1, Home: -1, End: 1 }[e.key]
     if (!by) return
@@ -29,7 +35,7 @@
   bind:this={el} class="fader" class:held class:dim style:--at="{value * 100}%"
   role="slider" tabindex="0" aria-orientation="vertical" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} aria-valuetext="{Math.round(value * 100)}%"
   onpointerdown={down} onpointermove={(e) => held && take(e)} onpointerup={() => (held = false)} onpointercancel={() => (held = false)}
-  ondblclick={() => onchange(1)} onkeydown={key} onwheel={(e) => (e.preventDefault(), onchange(clamp(value - (e.deltaY / 100) * 0.05)))}
+  ondblclick={() => onchange(1)} onkeydown={key} onwheel={wheel}
 >
   <svg viewBox="0 0 12 100" preserveAspectRatio="none" aria-hidden="true"><path d={Array.from({ length: 21 }, (_, i) => `M12 ${i * 5}H${i % 10 === 0 ? 0 : i % 5 === 0 ? 4 : 8}`).join('')} vector-effect="non-scaling-stroke" /></svg>
   <span class="line"><i></i></span>

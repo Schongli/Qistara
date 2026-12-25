@@ -72,9 +72,9 @@
       <p class="sub">{tx('Only songs of up to 20 minutes can be separated.')}</p>
     {:else if job}
       {@const done = mixer.getting !== null ? mixer.getting * 100 : job.percent}
-      <div class="work" role="status">
-        <div class="now"><b>{doing(job)}</b><span>{done ? `${Math.floor(done)}%` : ''}{job.left ? tx(' · {0} left', time(job.left)) : ''}</span></div>
-        <div class="bar"><div style:width="{done}%"></div></div>
+      <div class="work">
+        <div class="now"><b role="status">{doing(job)}</b><span>{done ? `${Math.floor(done)}%` : ''}{job.left ? tx(' · {0} left', time(job.left)) : ''}</span></div>
+        <div class="bar" role="progressbar" aria-label={doing(job)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(done)}><div style:width="{done}%"></div></div>
         <p class="sub">{tx('You can go on listening meanwhile.')}</p>
         <button class="quiet press" onclick={() => cancel(t.path)}>{tx('Cancel')}</button>
       </div>

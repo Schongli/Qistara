@@ -151,7 +151,8 @@ is worked out on your computer; the song isn't sent anywhere.
 - To separate several, select them and choose **Separate … Songs** from the menu. They're done one after the other.
 - **Save as Files…** writes the instrumental, the vocals, the mix you hear or all four parts as FLAC files, into the folder
   your downloads go to.
-- On a fader: drag, scroll, or use the arrow keys; double-click puts it back up. The speaker under it silences a part.
+- Drag a fader, or click it and use the arrow keys or the mouse wheel; double-click puts it back up. The speaker under it
+  silences a part.
 - It works for your files, YouTube songs and songs on your music server, up to 20 minutes long. Live streams and a friend's
   songs in a listening session can't be separated.
 - The parts of a song take about 14 MB a minute. **Remove the Parts** deletes a song's, and **Settings › General › Storage**

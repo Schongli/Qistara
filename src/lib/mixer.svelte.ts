@@ -228,6 +228,7 @@ export async function forget(path: string | null = null) {
 export const forgetModel = () => invoke('stems_forget_model').then(reload, (e) => toast(why(e)))
 /** Saves parts of a song as a file, at these levels, into the downloads folder. */
 export async function saveMix(s: Saved, levels: Levels, kind: string) {
+  toast(tx('Saving…'))
   try {
     const file = await invoke<string>('stems_save', { path: s.path, levels: gains(levels), kind, dest: await downloadFolder() })
     remember([file], `${s.title} (${kind})`)
