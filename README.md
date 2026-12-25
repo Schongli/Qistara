@@ -5,7 +5,7 @@ balance: what reaches your DAC is what is in the file. Your files, your music se
 friends listening along.
 Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [libmpv](https://mpv.io).
 
-![Qistara's album library, with a hi-res song playing bit-perfect](docs/screenshots/albums.png)
+![Qistara's Home, open on the song that plays: its cover, its length as a beam, what's next, and your playlists](docs/screenshots/home.png)
 
 ## Features
 
@@ -74,8 +74,10 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
 
 | | |
 |---|---|
-| ![An album with its synced lyrics beside it, highlighted word by word](docs/screenshots/album-lyrics.png) | ![Now Playing with synced lyrics](docs/screenshots/now-playing.png) |
-| An album, with lyrics highlighted word by word | Now Playing |
+| ![The album library, with its pages as tabs](docs/screenshots/albums.png) | ![An album with its synced lyrics beside it, highlighted word by word](docs/screenshots/album-lyrics.png) |
+| The library | An album, with lyrics highlighted word by word |
+| ![Now Playing with synced lyrics](docs/screenshots/now-playing.png) | ![The albums of a Navidrome server you're signed in to](docs/screenshots/server.png) |
+| Now Playing | Your own music server (Navidrome, Jellyfin, Subsonic) |
 | ![The Signal Path, showing a 24-bit/96 kHz FLAC reaching the DAC untouched](docs/screenshots/signal-path.png) | ![The parametric equalizer with five bands](docs/screenshots/equalizer.png) |
 | The Signal Path: every step from file to DAC | Parametric EQ, with AutoEQ import |
 | ![Appearance settings: themes, accent colours, corners and icon packs](docs/screenshots/settings.png) | ![The album library in the light theme](docs/screenshots/albums-light.png) |
