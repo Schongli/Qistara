@@ -85,8 +85,8 @@ fn unpack(weights: &[u8], to: &Path) -> Result<(), String> {
     let from = weights.first_chunk::<8>().and_then(|n| usize::try_from(u64::from_le_bytes(*n)).ok()).and_then(|n| n.checked_add(8)).filter(|n| *n <= weights.len()).ok_or("a damaged download")?;
     let part = to.with_extension("part");
     let mut f = BufWriter::new(std::fs::File::create(&part).map_err(|e| e.to_string())?);
-    for c in weights[from..].chunks_exact(2) {
-        f.write_all(&half(u16::from_le_bytes([c[0], c[1]])).to_le_bytes()).map_err(|e| e.to_string())?;
+    for c in weights[from..].as_chunks::<2>().0 {
+        f.write_all(&half(u16::from_le_bytes(*c)).to_le_bytes()).map_err(|e| e.to_string())?;
     }
     f.into_inner().map_err(|e| e.to_string())?.sync_all().map_err(|e| e.to_string())?;
     std::fs::rename(&part, to).map_err(|e| e.to_string())
@@ -439,7 +439,7 @@ fn listen(file: &Path, ffmpeg: Option<PathBuf>) -> Result<[Vec<f32>; 2], String>
             .args(["-map", "0:a:0", "-ac", "2", "-ar", "44100", "-t", "1201", "-f", "f32le", "pipe:1"])
             .output()
             .map_err(|e| e.to_string())?;
-        let samples: Vec<f32> = out.stdout.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        let samples: Vec<f32> = out.stdout.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
         if samples.is_empty() {
             return Err("This file's sound can't be read.".into());
         }
