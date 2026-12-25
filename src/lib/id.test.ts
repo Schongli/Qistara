@@ -51,7 +51,7 @@ const SAME = new Set([
   'ListenBrainz user token', '{0} playlist', 'Hi-Res', '{0} video', 'Radio', 'M4A', 'MP3 320', 'MP3 192',
   'MP3 128', 'brew.sh', 'Ubuntu, Debian, Mint', 'Fedora', 'Arch, Manjaro', 'openSUSE', 'LRCLIB',
   'NetEase Cloud Music', 'Kugou', 'Sample Rate (Hz)', 'Bit Depth', 'Bitrate (kbps)', 'Lossless', 'Peak',
-  'YouTube: {0}', 'Low Shelf', 'High Shelf', 'Low Cut', 'High Cut', 'Loudness',
+  'YouTube: {0}', 'Mixer', 'Karaoke', 'Bass', 'Low Shelf', 'High Shelf', 'Low Cut', 'High Cut', 'Loudness',
 ])
 
 /** What Rust says, read from its string literals. */

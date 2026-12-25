@@ -32,6 +32,9 @@ Built with [Tauri 2](https://tauri.app), [Svelte 5](https://svelte.dev) and [lib
     word meanings, transliteration and the Kemenag, Saheeh International and Clear Quran translations, the ayah
     being recited kept in view, and words saved to Vocabulary. In English or Indonesian, with Kemenag surah names
     and Indonesian titles (`QS`, `murotal`) recognised.
+- **Vocals and instruments, apart.** Take a song apart into vocals, drums, bass and the rest, on your own computer, and mix
+  them while it plays: karaoke with the synced lyrics, or one instrument to play along to. Works for your files, YouTube
+  songs and your server's; save the instrumental, the vocals or your mix as files.
 - **Organise.** Playlists that mix your files with YouTube songs and your server's, in folders, by drag and drop. Paste a
   link to a public Spotify, Apple Music, Tidal or Deezer playlist to bring it over, no account needed. Smart playlists, ratings,
   favorites, M3U8 import and export, and a backup of it all in one file.
@@ -143,6 +146,7 @@ Qistara has no account, no telemetry and no servers of its own. It only contacts
 | MusicBrainz, Cover Art Archive | you look up tags or artwork | album and artist |
 | Google Translate | you turn on translation or Learn mode (unless you translate on this PC only) | the lyric lines, or the one word you tap |
 | Mozilla (storage.googleapis.com) | you add a language pack for translating on this PC | nothing but the download |
+| Hugging Face (huggingface.co) | the first time you separate a song's vocals and instruments | nothing but the download of the model |
 | Radio Browser | you search for stations | your search text |
 | quran.com, GitHub (fawazahmed0 quran-api) | a Qur'an recitation plays | the surah number |
 | YouTube (Qistara's streaming engine) | a YouTube or YT Music song plays, is next, or your pointer rests on it | the video id; no cookies, no account |
@@ -179,6 +183,9 @@ folders are left as they were, and the old app can be uninstalled.
 - Japanese analysis by [Lindera](https://github.com/lindera/lindera) with the IPADIC dictionary.
 - Offline translation by [Bergamot](https://browser.mt) (Firefox Translations, MPL-2.0) with Mozilla's
   [translation models](https://github.com/mozilla/translations); language detection by [franc](https://github.com/wooorm/franc).
+- Vocals and instruments taken apart by [HTDemucs](https://github.com/adefossez/demucs) (Alexandre Défossez and Meta; MIT),
+  run by [RTen](https://github.com/robertknight/rten). What the network learned isn't part of Qistara: it's fetched from
+  [its author's page](https://huggingface.co/adefossez/HTDemucs), which names no licence for it, so keep it to personal use.
 - Downloads and YouTube by [yt-dlp](https://github.com/yt-dlp/yt-dlp), with [Deno](https://deno.com) as its JavaScript runtime; Qur'an text from [quran.com](https://quran.com)
   and [fawazahmed0/quran-api](https://github.com/fawazahmed0/quran-api); Arabic font: [Amiri Quran](https://www.amirifont.org).
 - Parts to skip in music videos from [SponsorBlock](https://sponsor.ajay.app) (data: CC BY-NC-SA 4.0).

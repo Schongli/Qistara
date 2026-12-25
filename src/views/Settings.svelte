@@ -33,6 +33,7 @@
   import { queue } from '../lib/queue.svelte'
   import Artwork from '../components/Artwork.svelte'
   import { mb } from '../lib/format'
+  import { forget, forgetModel, mixer } from '../lib/mixer.svelte'
   import { getVersion } from '@tauri-apps/api/app'
   import { checkUpdate, installUpdate, update } from '../lib/update.svelte'
   import { installPack, loadCatalog, mt, removePack } from '../lib/mt.svelte'
@@ -180,7 +181,7 @@
     try {
       const [lists, songs] = await invoke<[number, number]>('backup_check', { path })
       const text = tx('This replaces your playlists, history and settings with the backup’s: {0} and {1}. Qistara then restarts. What you have now is kept beside it, as library.db.before-restore.', plural(lists, 'playlist'), plural(songs, 'file'))
-      if (await ask(text, { title: tx('Restore this backup?'), kind: 'warning', okLabel: tx('Restore') })) await invoke('backup_restore', { path })
+      if (await ask(text, { title: tx('Restore this backup?'), kind: 'warning', okLabel: tx('Restore'), cancelLabel: tx('Cancel') })) await invoke('backup_restore', { path })
     } catch (e) {
       backupNote = why(e)
     }
@@ -329,6 +330,18 @@
           <span class="txt"><span>{tx('Lyrics found online')}</span><span class="hint">{tx('For songs in your library; looked up again on the next play{0}', usage ? ` · ${mb(usage.lyrics)}` : '')}</span></span>
           <button class="btn press" onclick={clearLyrics}>{tx('Clear')}</button>
         </div>
+        {#if mixer.saved.length}
+          <div class="line">
+            <span class="txt"><span>{tx('Separated songs')}</span><span class="hint">{tx('The parts the Mixer plays; the songs themselves stay')} · {plural(mixer.saved.length, 'song')} · {mb(mixer.saved.reduce((n, s) => n + s.bytes, 0))}</span></span>
+            <button class="btn press" onclick={() => forget()}>{tx('Clear')}</button>
+          </div>
+        {/if}
+        {#if mixer.model}
+          <div class="line">
+            <span class="txt"><span>{tx('Separation model')}</span><span class="hint">{tx('HTDemucs, for taking songs apart in the Mixer; fetched again when needed')} · {mb(168e6)}</span></span>
+            <button class="btn press" onclick={forgetModel}>{tx('Remove')}</button>
+          </div>
+        {/if}
         <div class="line"><span class="txt"><span>{tx('Library artwork')}</span><span class="hint">{tx('Rebuilt from your files when needed{0}', usage ? ` · ${mb(usage.libraryArt)}` : '')}</span></span></div>
         <div class="line"><span class="txt"><span>{tx('Tools, dictionary and language packs')}</span><span class="hint">{tx('yt-dlp, ffmpeg, Deno; the Japanese dictionary; translation packs{0}', usage ? ` · ${mb(usage.tools + usage.dictionary + usage.languagePacks)}` : '')}</span></span></div>
       </div>

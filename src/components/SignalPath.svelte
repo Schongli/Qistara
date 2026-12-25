@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
   import Icon from './Icon.svelte'
+  import { mixing } from '../lib/mixer.svelte'
   import { mpv } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { settings } from '../lib/settings.svelte'
@@ -20,7 +21,7 @@
   // 24-bit FLAC decodes into a 32-bit container; say so rather than imply 32-bit audio
   const carried = (f?: string) => {
     const n = f ? bitsOf(f) : 0
-    return t?.bitDepth && n > t.bitDepth && !f!.startsWith('float') ? tx('{0}-bit in {1}-bit int', t.bitDepth, n) : fmt(f)
+    return t?.bitDepth && !mixing() && n > t.bitDepth && !f!.startsWith('float') ? tx('{0}-bit in {1}-bit int', t.bitDepth, n) : fmt(f)
   }
 
   // below its button, or above it when the button sits low (the player bar)
@@ -51,7 +52,7 @@
     <ol class="path">
       <li>
         <span class="k">{tx('Source')}</span>
-        <span class="val">{quality(t).detail || t.codec}{t.channels ? ` · ${ch(t.channels)}` : ''}</span>
+        <span class="val">{#if mixing()}{tx('The song’s parts, separated on this computer: vocals, drums, bass and the rest')}{:else}{quality(t).detail || t.codec}{t.channels ? ` · ${ch(t.channels)}` : ''}{/if}</span>
       </li>
       <li class="arrow"><Icon name="ArrowDown" size={12} /></li>
       <li>
@@ -61,7 +62,7 @@
       <li class="arrow"><Icon name="ArrowDown" size={12} /></li>
       <li>
         <span class="k">{tx('Processing')}</span>
-        <span class="val">{[mpv.af.length && tx('Equalizer'), !settings.bitPerfect && settings.soundCheck && tx('Sound Check'), Math.round(mpv.volume) !== 100 && tx('Volume {0}%', Math.round(mpv.volume)), mpv.speed !== 1 && tx('Speed {0}×', mpv.speed)].filter(Boolean).join(', ') || tx('None')}</span>
+        <span class="val">{[mixing() && tx('Mixer'), mpv.af.some((f) => f.label !== 'stems') && tx('Equalizer'), !settings.bitPerfect && settings.soundCheck && tx('Sound Check'), Math.round(mpv.volume) !== 100 && tx('Volume {0}%', Math.round(mpv.volume)), mpv.speed !== 1 && tx('Speed {0}×', mpv.speed)].filter(Boolean).join(', ') || tx('None')}</span>
       </li>
       <li class="arrow"><Icon name="ArrowDown" size={12} /></li>
       <li>

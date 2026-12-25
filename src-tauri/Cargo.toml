@@ -6,7 +6,7 @@ authors = []
 license = "MIT"
 repository = "https://github.com/Schongli/Qistara"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.94"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -48,8 +48,15 @@ ring = "0.17"
 # Japanese lyrics for learners: word splitting, readings and dictionary forms. The IPADIC dictionary is
 # optional: Learn mode downloads and builds it on first use (japanese.rs), so the app doesn't carry ~46 MB.
 lindera = "6.2"
-# decoding recitations to find the pauses between ayahs (pure Rust)
-symphonia = { version = "0.5", default-features = false, features = ["aac", "alac", "flac", "isomp4", "mp3", "wav", "pcm", "ogg", "vorbis"] }
+# decoding a recitation to find the pauses between its ayahs, and a song to take it apart (sound.rs; pure Rust)
+symphonia = { version = "0.5", default-features = false, features = ["aac", "aiff", "alac", "flac", "isomp4", "mkv", "mp3", "wav", "pcm", "ogg", "vorbis"] }
+opus-decoder = "0.1"
+# vocals and instruments apart (stems.rs), all in Rust: running the network, the Fourier transforms around it, and
+# writing what comes out as FLAC
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
+realfft = "3.5"
+flacenc = { version = "0.5", default-features = false }
 
 # Desktop only: libmpv playback, media keys, the OS secret store and the updater. Phones (Tauri mobile) build without them and
 # say what isn't ready yet (docs/mobile.md).
@@ -72,7 +79,7 @@ qistara-tray = { path = "tray" }
 [dev-dependencies]
 tempfile = "3.27.0"
 
-# decoding a two-hour recitation is slow unoptimised; build the decoders optimised in dev too
+# decoding a two-hour recitation and taking a song apart are slow unoptimised; build what does it optimised in dev too
 [profile.dev.package.symphonia-core]
 opt-level = 3
 [profile.dev.package.symphonia-bundle-flac]
@@ -84,4 +91,22 @@ opt-level = 3
 [profile.dev.package.symphonia-bundle-mp3]
 opt-level = 3
 [profile.dev.package.symphonia-format-isomp4]
+opt-level = 3
+[profile.dev.package.rten]
+opt-level = 3
+[profile.dev.package.rten-base]
+opt-level = 3
+[profile.dev.package.rten-gemm]
+opt-level = 3
+[profile.dev.package.rten-simd]
+opt-level = 3
+[profile.dev.package.rten-tensor]
+opt-level = 3
+[profile.dev.package.rten-vecmath]
+opt-level = 3
+[profile.dev.package.rustfft]
+opt-level = 3
+[profile.dev.package.flacenc]
+opt-level = 3
+[profile.dev.package.opus-decoder]
 opt-level = 3

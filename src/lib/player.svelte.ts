@@ -14,6 +14,7 @@ export interface MpvTrack {
   codec?: string
   selected: boolean
   external?: boolean
+  'external-filename'?: string
   'demux-channel-count'?: number
   'demux-samplerate'?: number
   image?: boolean
@@ -77,7 +78,7 @@ export const mpv = $state({
   audioOut: null as AudioParams | null,
   codec: null as string | null,
   ao: null as string | null,
-  af: [] as unknown[],
+  af: [] as { name: string; label?: string }[],
   volume: 100,
   aoVolume: null as number | null,
   mute: false,

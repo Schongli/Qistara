@@ -10,6 +10,7 @@ Phases and status: `ROADMAP.md`.
 - `npx vitest run` (TS logic) and `cargo test --lib --manifest-path src-tauri/Cargo.toml` (Rust).
   While `tauri dev` runs, add `--target-dir src-tauri/target-test`: the build step re-copies the libmpv DLL the app holds open.
   A Cargo.toml change rebuilds while the app runs and fails the same way: close the app, then restart `tauri dev`.
+- Needs Rust 1.94 (rten): `rustup update` when Cargo asks for it.
 - IPADIC isn't embedded: `japanese_install` downloads it at runtime (fixed URL, md5 + size checked) and builds `dict/ipadic/`.
 - Releases: tag `vX.Y.Z` → `.github/workflows/release.yml` (Windows + SignPath, macOS, Linux, updater signatures, smoke
   tests); `vX.Y.Z-beta.N` publishes a pre-release, its Windows installer unsigned. Setup in `docs/code-signing.md`.
@@ -54,8 +55,14 @@ Phases and status: `ROADMAP.md`.
   player.svelte.ts `loadTrack`, the one way the queue loads files); Rust alone adds the engine's sound and chapters to a
   YouTube picture (`with_parts`). loadfile is sent with mpv 0.38's index argument and again without it for older mpv
   (Debian 12, Ubuntu 24.04). `video-add` only takes a local path or `http://127.0.0.1:<port>` (the engine, a session);
-  `sub-add` only the engine's own caption addresses. A music video never replaces the song: the song stays the
+  `sub-add` only the engine's own caption addresses, `audio-add` only `stems/<16 hex digits>.flac`. A music video never replaces the song: the song stays the
   main file (bit-perfect, stats, lyrics) and the video is a picture-only track (`musicvideo.svelte.ts`).
+- Separation (`stems.rs`, `sound.rs`; `mixer.svelte.ts`, `mix.ts`): HTDemucs run by RTen. `src-tauri/models/htdemucs.onnx.gz`
+  is the network without its weights (`scripts/export-htdemucs.py`). The weights have no clear licence: never bundle them, they
+  come from one fixed address, SHA-256 checked, and the page says "personal use". The parts are one eight-channel FLAC, quieter
+  by `ROOM` (undone in mix.ts), played as a second sound track behind the one filter `MIX` (same text in mpv.rs and mix.ts,
+  tested), set with `file-local-options/af` so the next song starts without it. The EQ is in the same chain: only `eq.svelte.ts`
+  sets `af`. mpv answers `af-command stems weights` with an error although it works.
 - Tag writes: copy → write → re-read → atomic rename. Never write tags in place.
 - SQL: column names from fixed enums, values always bound.
 - No personal data in HTTP requests (User-Agent is `UA` in lib.rs / `ua.ts`: `Qistara/<version>`). Lyrics translation sends only the lyric lines;

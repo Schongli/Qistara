@@ -1,4 +1,5 @@
-// The live EQ: persisted, pushed into mpv, and retuned in place while a node is dragged.
+// The live EQ: persisted, pushed into mpv, and retuned in place while a node is dragged. It owns mpv's filter chain, so the
+// Mixer's filter goes through here too.
 import { untrack } from 'svelte'
 import { cmd, mpv, set } from './player.svelte'
 import { afString, clampBand, FLAT, hasGain, preampOf, type Band, type Eq } from './eq'
@@ -24,6 +25,16 @@ const shape = (e: Eq) => JSON.stringify([e.enabled, e.bands.map((b) => [b.type, 
 let applied = ''
 let frame = 0
 
+/** The Mixer's filter while a song's separated parts play (mixer.svelte.ts): it comes before the EQ. The chain is then set
+ *  for this file only, because the next song must not go through it. */
+export const before = { mix: '' }
+const chain = (e: Eq, fs: number) => set(before.mix ? 'file-local-options/af' : 'af', [before.mix, afString(e, fs)].filter(Boolean).join(','))
+/** Sets the whole chain anew: the Mixer's filter came or went. */
+export async function refilter() {
+  applied = ''
+  await push()
+}
+
 /** The sample rate the EQ works at: what reaches the output, else the file's own. */
 export const eqRate = () => mpv.audioOut?.samplerate || mpv.audioIn?.samplerate || 48000
 
@@ -39,7 +50,7 @@ async function push() {
   const s = shape(e)
   if (s !== applied || !e.enabled) {
     applied = s
-    return set('af', afString(e, fs))
+    return chain(e, fs)
   }
   // same chain: send only the new numbers to the labelled filters, no audio reinit
   try {
@@ -51,7 +62,7 @@ async function push() {
       if (hasGain(b.type)) await cmd('af-command', `eq${i}`, 'g', String(b.g))
     }
   } catch {
-    await set('af', afString(e, fs)) // a filter that can't retune live is simply rebuilt
+    await chain(e, fs) // a filter that can't retune live is simply rebuilt
   }
 }
 

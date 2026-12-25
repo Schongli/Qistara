@@ -6,6 +6,7 @@ import { playlistTracks } from './entries.svelte'
 import { queue } from './queue.svelte'
 import { isPinned, togglePin } from './pins.svelte'
 import { downloadSongs, quickDownload } from './downloads.svelte'
+import { canTake, openParts, partsOf, takeApart } from './mixer.svelte'
 import { itemTracks, linkOf, playItem, songTrack, startRadio, type Item } from './ytmusic.svelte'
 import { serverSong } from './lyricsources'
 import { cardTracks, openPage, placeOf } from './servers.svelte'
@@ -77,6 +78,8 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
   const theirs = tracks.filter((x) => serverSong(x.path))
   const on = one ? serverSong(t.path)?.server : undefined
   const place = on ? placeOf(t) : undefined
+  const whole = tracks.filter(canTake)
+  const parts = one ? partsOf(t) : undefined
   return tidy([
     ...(play ?? playItems(tracks, from)),
     'sep',
@@ -86,6 +89,8 @@ export function trackMenu(tracks: Track[], { album, from, play }: { album?: Albu
       ? { label: tx('Listen Without Video'), action: () => playVersion(t, listenTrack(t)) }
       : { label: tx('Watch Video'), action: () => playVersion(t, watchTrack(t)), keys: queue.current === t ? 'Ctrl+Shift+V' : undefined }] : []),
     ...(local && video ? [{ label: linkFor(t) ? tx('Music Video…') : tx('Add Music Video…'), action: () => (ui.musicVideo = t) }] : []),
+    ...(parts ? [{ label: tx('Open in the Mixer'), action: () => openParts(parts) }] : []),
+    ...(whole.length ? [{ label: whole.length > 1 ? tx('Separate {0} Songs', whole.length) : tx('Separate Vocals and Instruments'), action: () => void takeApart(whole) }] : []),
     ...(album ? [{ label: isPinned(album.key) ? tx('Unpin from Sidebar') : tx('Pin to Sidebar'), action: () => togglePin({ key: album.key, title: album.title, art: album.art }) }] : []),
     ...(album ? [{ label: tx('Go to Artist'), action: () => nav.go({ name: 'artists', artist: album.artist }) }] : []),
     ...(on && place?.album ? [{ label: tx('Go to Album'), action: () => openPage(on, 'album', place.album!) }] : []),
@@ -147,7 +152,7 @@ export function folderMenu(folder: string): MenuItem[] {
 
 /** Deletes a playlist once you say so. */
 export async function removePlaylist(p: Playlist) {
-  if (!(await ask(tx('Delete “{0}”? Its songs stay in your library.', p.name), { title: tx('Delete Playlist'), kind: 'warning', okLabel: tx('Delete') }))) return
+  if (!(await ask(tx('Delete “{0}”? Its songs stay in your library.', p.name), { title: tx('Delete Playlist'), kind: 'warning', okLabel: tx('Delete'), cancelLabel: tx('Cancel') }))) return
   await deletePlaylist(p.id)
   if (nav.route.name === 'playlist' && nav.route.id === p.id) nav.root({ name: 'albums' })
 }

@@ -7,7 +7,7 @@ export const PARTS = [
   "Can't reach the server: {0}", 'The server answered {0}.', 'The service answered {0}. Try again later.', "Port {0} can't be used ({1}). Pick another one.",
   'Apple Music error {0}.', 'Spotify is limiting requests. Try again in {0} seconds.', 'Tidal refused ({0}). Check the scopes of your developer app.',
   'Spotify refused ({0}). Check that your Spotify account is listed under User Management in your developer app.', 'Port {0} is in use by another program; close it and try again.',
-  "{0} of {1} songs couldn't be saved. {2}", 'YT Music refused the request ({0}).', 'Choose a .{0} file.', 'Backups are saved as .{0} files.',
+  "{0} of {1} songs couldn't be saved. {2}", 'YT Music refused the request ({0}).', "Couldn't fetch the model: {0}", 'Choose a .{0} file.', 'Backups are saved as .{0} files.',
 ]
 const shapes = PARTS.map((p) => [p, new RegExp(`^${p.split(/\{\d\}/).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]*?)')}$`)] as const)
 

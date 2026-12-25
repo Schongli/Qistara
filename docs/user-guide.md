@@ -5,6 +5,7 @@
 - [Playing music](#playing-music)
 - [Bit-perfect audio and the Signal Path](#bit-perfect-audio-and-the-signal-path)
 - [Equalizer](#equalizer)
+- [Mixer: vocals and instruments](#mixer-vocals-and-instruments)
 - [Lyrics](#lyrics)
 - [Video](#video)
 - [Playlists](#playlists)
@@ -133,6 +134,33 @@ Open it from **Settings › Playback › Open Equalizer** or the EQ button.
 - **Import AutoEQ…** reads an Equalizer APO / AutoEQ `ParametricEQ.txt` file. Save your own presets by name.
 
 The EQ changes the sound, so with it on, playback is no longer bit-perfect.
+
+## Mixer: vocals and instruments
+
+Qistara can take a song apart into **vocals, drums, bass and the rest**, and play them at the levels you choose. All of it
+is worked out on your computer; the song isn't sent anywhere.
+
+1. Play a song and open the **Mixer**: the microphone in the player bar, or **Ctrl+Shift+X**.
+2. Choose **Separate This Song**. The first time, the model that does it is fetched from its author (HTDemucs, 84 MB). Then it
+   takes a third to half of the song's length with four processor cores, less with more, and about 1 GB of memory while it
+   works. You can go on listening; the ring around the microphone shows how far it is.
+3. Move the faders, or pick **Karaoke** (no vocals) or **Vocals only**. **Original** is the song's own file again.
+
+- **Karaoke** is also the microphone over the lyrics, and **Ctrl+Shift+K**: the vocals off, and once more to bring them back.
+- While the Mixer is on, the next song that has been separated plays in its parts too; the others play as they are.
+- To separate several, select them and choose **Separate … Songs** from the menu. They're done one after the other.
+- **Save as Files…** writes the instrumental, the vocals, the mix you hear or all four parts as FLAC files, into the folder
+  your downloads go to.
+- On a fader: drag, scroll, or use the arrow keys; double-click puts it back up. The speaker under it silences a part.
+- It works for your files, YouTube songs and songs on your music server, up to 20 minutes long. Live streams and a friend's
+  songs in a listening session can't be separated.
+- The parts of a song take about 14 MB a minute. **Remove the Parts** deletes a song's, and **Settings › General › Storage**
+  all of them, or the model. The songs themselves are never touched.
+
+How cleanly a song comes apart depends on the song: a trace of the voice can stay in the instruments, mostly echoes and
+choirs. The parts are 16-bit/44.1 kHz, and a mix of them isn't bit-perfect; the Signal Path says so.
+
+The model's author names no licence for it. Use it for yourself, and share what you make only where you have the right to.
 
 ## Lyrics
 
@@ -455,6 +483,7 @@ those for while a video plays) are Windows-only for now.
 | Ctrl+R | Repeat: off, all, one |
 | Ctrl+L | Love the playing song (YouTube: save it) |
 | Ctrl+Shift+V | Show the playing song’s video |
+| Ctrl+Shift+K | Karaoke: the vocals off / on |
 | Ctrl+K | Quick Search: songs, pages and actions |
 | Ctrl+F | Search (in Settings: search settings) |
 | Ctrl+N | New playlist |
@@ -465,6 +494,7 @@ those for while a video plays) are Windows-only for now.
 | Alt+→ | Forward |
 | Ctrl+Shift+L | Lyrics pane |
 | Ctrl+Shift+Q | Up Next pane |
+| Ctrl+Shift+X | Mixer pane |
 | Ctrl+B | Fold the sidebar to icons |
 | Ctrl+Shift+M | MiniPlayer |
 | Ctrl+, | Settings |
@@ -505,6 +535,7 @@ Everything Qistara keeps is in its app data folder: `%LOCALAPPDATA%\com.qistara.
 | `resume\` | Where each video was stopped |
 | `bin\` | yt-dlp, ffmpeg and Deno, if you installed them from Qistara |
 | `dict\` | The Japanese dictionary, if you installed it |
+| `stems\` | Songs taken apart by the Mixer (one FLAC of eight channels each), and in `model\` what does it: Settings › General › Storage clears them |
 | `streaming\` | Covers and lyrics for your server and YT Music, yt-dlp's cache and download scratch space: Settings › General › Storage clears them. Also your YouTube sign-in, encrypted (`account.bin`; Sign Out deletes it) |
 
 Qistara's log (what went wrong, for a bug report) is in `%LOCALAPPDATA%\com.qistara.app\logs` on Windows,

@@ -18,6 +18,7 @@
   import { videoId } from '../lib/youtube.svelte'
   import { quality, time } from '../lib/format'
   import { setVolume, volume } from '../lib/settings.svelte'
+  import { mixer, mixing } from '../lib/mixer.svelte'
   import { hasVideo, toggleVideo, videoShowing } from '../lib/musicvideo.svelte'
 
   const t = $derived(queue.current)
@@ -34,9 +35,12 @@
   // the speaker silences and brings back what it was
   let before = 60
   const mute = () => (vol > 0 ? ((before = vol), setVolume(0)) : setVolume(before))
-  const toggle = (p: 'lyrics' | 'queue' | 'session') => (ui.panel = ui.panel === p ? '' : p)
+  const toggle = (p: 'lyrics' | 'queue' | 'session' | 'mixer') => (ui.panel = ui.panel === p ? '' : p)
   let signalOpen = $state(false)
-  const badgeText = $derived(q?.badge ?? (t?.codec || tx('Info')))
+  // how far the song being taken apart is (or the model on its way), as a ring around the Mixer's button
+  const jobs = $derived(Object.values(mixer.jobs))
+  const apart = $derived(jobs.length ? (mixer.getting !== null ? mixer.getting * 100 : (jobs.find((j) => j.status === 'running')?.percent ?? 0)) : null)
+  const badgeText = $derived(mixing() ? tx('Mixer') : q?.badge ?? (t?.codec || tx('Info')))
   let badge = $state<HTMLButtonElement | null>(null)
 </script>
 
@@ -89,6 +93,7 @@
     <button class="icon-btn press sess" class:on={ui.panel === 'session' || !!session.role} aria-label={session.role ? tx('Listening together, {0} {1}', session.guests.length, session.guests.length === 1 ? tx('guest') : tx('guests')) : tx('Listen together')} aria-pressed={ui.panel === 'session'} title={tx('Listen together')} onclick={() => toggle('session')}>
       <Icon name="Users" size={18} weight={session.role ? 'fill' : 'regular'} />{#if session.role && session.guests.length}<span class="count">{session.guests.length}</span>{/if}
     </button>
+    <button class="icon-btn press mixb" class:on={ui.panel === 'mixer' || mixing()} aria-label={tx('Mixer')} title={withKeys('Mixer: vocals and instruments apart', 'Ctrl+Shift+X')} aria-pressed={ui.panel === 'mixer'} onclick={() => toggle('mixer')}><Icon name="MicrophoneStage" size={18} />{#if apart !== null}<i class="apart" style:--p="{apart}%"></i>{/if}</button>
     <button class="icon-btn press eqb" class:on={eq.enabled} aria-label={tx('Equalizer')} title={tx('Equalizer')} onclick={() => nav.root({ name: 'eq' })}><Icon name="SlidersHorizontal" size={17} weight="bold" /></button>
     <div class="vol">
       <button class="icon-btn press" aria-label={vol === 0 ? tx('Unmute') : tx('Mute')} title={vol === 0 ? tx('Unmute') : tx('Mute')} aria-pressed={vol === 0} onclick={mute}><Icon name={vol === 0 ? 'SpeakerX' : 'SpeakerHigh'} size={16} /></button>
@@ -101,6 +106,8 @@
 <SignalPath bind:open={signalOpen} anchor={badge} />
 
 <style>
+  .mixb { position: relative; }
+  .apart { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; translate: -50% -50%; border-radius: 50%; background: conic-gradient(var(--accent) var(--p), var(--fill-2) 0); mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px)); }
   .player {
     flex: none; height: var(--player-h); display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, min(42%, 600px)) minmax(max-content, 1fr);
     align-items: center; gap: 16px; padding: 0 14px; background: var(--bar); backdrop-filter: var(--blur);
@@ -143,7 +150,7 @@
   /* narrower windows keep what's needed most; tap the cover for Now Playing and everything else */
   @media (max-width: 900px) {
     .player { grid-template-columns: minmax(140px, 1fr) minmax(220px, 420px) auto; gap: 10px; }
-    .minib, .eqb, .vol { display: none; }
+    .minib, .eqb, .mixb, .vol { display: none; }
   }
   @media (max-width: 600px) {
     .player { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; padding: 0 8px; }

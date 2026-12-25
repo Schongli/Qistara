@@ -123,7 +123,7 @@ const PROPS: &[(&str, Kind)] = &[
     ("pause", Flag), ("mute", Flag), ("volume", Num), ("volume-max", Num), ("ao-volume", Num), ("speed", Num),
     ("loop-file", One(&["inf", "no"])), ("aid", Track), ("sid", Track), ("chapter", Track),
     ("sub-delay", Num), ("sub-scale", Num), ("sub-margin-y", Num), ("video-aspect-override", Aspect),
-    ("panscan", Num), ("audio-device", Device), ("af", Af), ("audio-exclusive", Flag),
+    ("panscan", Num), ("audio-device", Device), ("af", Af), ("file-local-options/af", Af), ("audio-exclusive", Flag),
     ("replaygain", One(&["no", "track", "album"])), ("audio-spdif", One(&["", "ac3,eac3,dts,dts-hd,truehd"])),
     ("hwdec", One(&["auto-safe", "no"])),
     // a music video over a local song (musicvideo.svelte.ts): its sync, and hiding it again
@@ -162,10 +162,29 @@ fn eq_label(l: &str) -> bool {
     l.strip_prefix("eq").is_some_and(|n| n.len() <= 2 && index(n))
 }
 
-/// The chain eq.ts afString builds: `@pre:lavfi=[volume=-2dB],@eq0:lavfi=[equalizer=f=100:t=q:w=1:g=3],…`
+/// The Mixer's filter (mix.ts has the same): the four parts of a separated song, two channels each, added up at their
+/// levels. A song with only two channels goes through it as the first part.
+pub const MIX: &str = "asplit=4[a][b][c][d];[a]pan=stereo|c0=c0|c1=c1[v];[b]pan=stereo|c0=c2|c1=c3[r];[c]pan=stereo|c0=c4|c1=c5[s];[d]pan=stereo|c0=c6|c1=c7[o];[v][r][s][o]amix=inputs=4:normalize=0:weights=";
+
+/// Four levels: `1.4142 0 1.4142 0.7`.
+fn levels(s: &str) -> bool {
+    s.split(' ').count() == 4 && s.split(' ').all(|l| num(l) && l.parse::<f64>().is_ok_and(|l| (0.0..=4.0).contains(&l)))
+}
+
+/// A separated song: `…/stems/<16 hex digits>.flac` (stems.rs), and nothing else.
+fn parts_on(os: Os, p: &str) -> bool {
+    let mut names = p.rsplit(['/', '\\']);
+    let file = names.next().and_then(|f| f.strip_suffix(".flac")).is_some_and(|f| f.len() == 16 && f.bytes().all(|b| b.is_ascii_hexdigit()));
+    file && names.next() == Some("stems") && local_on(os, p)
+}
+
+/// The chain eq.svelte.ts builds: `@stems:lavfi=[…],@pre:lavfi=[volume=-2dB],@eq0:lavfi=[equalizer=f=100:t=q:w=1:g=3],…`
 fn af(s: &str) -> bool {
     s.is_empty()
         || s.split(',').all(|f| {
+            if let Some(mix) = f.strip_prefix("@stems:lavfi=[") {
+                return mix.strip_suffix(']').and_then(|m| m.strip_prefix(MIX)).is_some_and(levels);
+            }
             let Some((label, filter)) = f.strip_prefix('@').and_then(|f| f.split_once(":lavfi=[")) else { return false };
             let Some((name, params)) = filter.strip_suffix(']').and_then(|f| f.split_once('=')) else { return false };
             match (label, name) {
@@ -298,6 +317,10 @@ pub fn check_command_on(os: Os, name: &str, args: &[Value]) -> Result<(), String
         ("sub-add", [p, "auto", name, lang]) => captions(p, name, lang),
         ("af-command", ["pre", "volume", v]) => v.strip_suffix("dB").is_some_and(num),
         ("af-command", [l, "f" | "w" | "g", v]) => eq_label(l) && num(v),
+        // a separated song in place of the song itself, and how loud each part is (mixer.svelte.ts)
+        ("audio-add", [p, "select"]) => parts_on(os, p),
+        ("audio-remove", [i]) => index(i),
+        ("af-command", ["stems", "weights", v]) => levels(v),
         ("playlist-remove", [i]) => index(i),
         ("cycle", ["sub" | "audio"]) | ("screenshot", ["video"]) => true,
         (
@@ -591,9 +614,15 @@ mod tests {
             ("screenshot", json!(["video"])), ("cycle", json!(["audio"])), ("af-command", json!(["pre", "volume", "-3.50dB"])),
             ("af-command", json!(["eq3", "g", "4.5"])), ("playlist-remove", json!([0])), ("playlist-clear", json!([])),
             ("stop", json!([])), ("delete-watch-later-config", json!([])),
+            ("audio-add", json!([r"C:\Users\a\AppData\Local\com.qistara.app\stems\0f1e2d3c4b5a6978.flac", "select"])),
+            ("audio-remove", json!([2])), ("af-command", json!(["stems", "weights", "0 1.4142 1.4142 0.35"])),
         ] {
             assert_eq!(cmd(name, args.clone()), Ok(()), "{name} {args}");
         }
+        let mix = json!(format!("@stems:lavfi=[{MIX}0 1.4142 1.4142 1.4142],@pre:lavfi=[volume=-2dB],@eq0:lavfi=[equalizer=f=100:t=q:w=0.7:g=3]"));
+        assert_eq!(check_prop("file-local-options/af", &mix), Ok(()));
+        assert_eq!(check_prop("file-local-options/af", &json!("")), Ok(()));
+        assert!(check_command_on(Os::Linux, "audio-add", &[json!("/home/a/.local/share/com.qistara.app/stems/0f1e2d3c4b5a6978.flac"), json!("select")]).is_ok());
     }
 
     #[test]
@@ -643,11 +672,17 @@ mod tests {
             ("loadfile", json!(["ytdl://file:///C:/x", "replace"])), ("loadfile", json!(["edl://C:\\x", "replace"])),
             ("sub-add", json!(["https://evil.example/x.srt", "select"])), ("cycle", json!(["ytdl"])),
             ("af-command", json!(["pre", "volume", "1dB;x"])), ("af-command", json!(["eq0", "file", "x"])),
+            // only a separated song can take the song's place
+            ("audio-add", json!([r"C:\Users\a\Music\x.flac", "select"])), ("audio-add", json!(["http://127.0.0.1:1/stems/0f1e2d3c4b5a6978.flac", "select"])),
+            ("audio-add", json!([r"C:\x\stems\0f1e2d3c4b5a6978.flac", "auto"])), ("audio-add", json!([r"\\.\pipe\stems\0f1e2d3c4b5a6978.flac", "select"])),
+            ("audio-add", json!([r"C:\x\stems\..\0f1e2d3c4b5a6978.flac", "select"])), ("audio-remove", json!(["1;2"])),
+            ("af-command", json!(["stems", "weights", "1 1 1"])), ("af-command", json!(["stems", "weights", "1 1 1 9"])), ("af-command", json!(["stems", "weights", "1 1 1 1|x"])),
         ] {
             assert!(cmd(name, args.clone()).is_err(), "{name} {args}");
         }
         for (name, value) in [
             ("af", json!("lavfi=[amovie=C\\:/x.wav]")), ("af", json!("@eq0:lavfi=[ametadata=mode=print:file=C\\:/x.bat]")),
+            ("af", json!("@stems:lavfi=[amovie=C\\:/x.wav]")), ("file-local-options/af", json!(format!("@stems:lavfi=[{MIX}1 1 1 1;[x]amovie=y]"))), ("file-local-options/vo", json!("image")),
             ("af", json!("@pre:lavfi=[volume=1dB:eval=frame]")), ("audio-device", json!("pcm/x")), ("ao", json!("pcm")),
             ("vo", json!("image")), ("log-file", json!(r"C:\x.bat")), ("watch-later-dir", json!(r"C:\x")),
             ("screenshot-template", json!(r"..\..\x")), ("wid", json!(1)), ("scripts", json!(r"C:\x.lua")),

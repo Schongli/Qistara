@@ -50,6 +50,7 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
 | `update.rs` | Signed updates from GitHub releases (tauri-plugin-updater), check and install only |
 | `servers.rs`, `subsonic.rs`, `jellyfin.rs` | Your music servers: the list of them, what a server is, signing in, and one shape of page, song and card for both kinds |
 | `server_files.rs` | Songs of a server saved as files: a job in Downloads beside yt-dlp's |
+| `stems.rs`, `sound.rs` | A song taken apart into vocals, drums, bass and the rest (see Playback); any song file as plain samples |
 | `links.rs` | Playlists and albums behind a shared link, read from Spotify's, Apple Music's, Tidal's and Deezer's public pages |
 | `sponsor.rs` | The parts of a music video that aren't music (SponsorBlock), asked for by hash prefix |
 | `spotify.rs`, `apple.rs`, `tidal.rs` | Importing all of an account's playlists |
@@ -75,6 +76,16 @@ Playback is [libmpv](https://mpv.io), and everything that touches files, the net
   bit-perfect.
 - **The EQ** is a chain of labelled FFmpeg biquad filters (`eq.ts`). Moving a band retunes its filter with
   `af-command`, so playback doesn't restart.
+- **A song in parts.** `stems.rs` runs HTDemucs in Rust ([RTen](https://github.com/robertknight/rten)): the sound goes in
+  pieces of 7.8 seconds that overlap by a quarter, and each comes back as a spectrum and a waveform per part. How the
+  network computes is `src-tauri/models/htdemucs.onnx.gz` (200 KB, no weights), made by `scripts/export-htdemucs.py`; what it
+  learned is fetched from its author once and checked by its SHA-256. The result is one FLAC of eight channels in `stems/`, and
+  it's identical to PyTorch's to 77 dB or better.
+  The Mixer (`mixer.svelte.ts`) adds that file to the playing song as a second sound track (`audio-add`), behind one filter
+  that adds the parts up (`mix.ts` `MIX`), set only for this file (`file-local-options/af`): the queue, lyrics, position and
+  plays stay the song's, and the next song starts without it. Levels change live through `af-command`; mpv answers that with
+  an error, because the last filter in the graph doesn't know the command, after the mixer has taken it. The EQ comes after it in
+  the same chain, so `eq.svelte.ts` sets both. Off means the song's own track again, untouched.
 - **Video in the window** is drawn by mpv under the transparent page, through the window's handle. That works on
   Windows only: on macOS and Linux (`SHOWS_VIDEO` in `os.ts`) mpv starts with `vid=no`, video files play their
   sound, and the video features are hidden.
@@ -143,6 +154,7 @@ from it.
   The playing position is a key of its own (`queuePos`), so the queue isn't written again every few seconds.
 - **Backup** (`backup.rs`) is the database in one file (`VACUUM INTO`). A restore is checked, copied beside `library.db`, and
   put in its place at the next start, before anything opens it.
+- `stems/` has the songs taken apart (named by a hash of the song's path; the list is `stems` in `kv`) and the model.
 - Artwork, lyrics found online and video resume points sit in folders next to it. `bin/` holds yt-dlp, ffmpeg and
   Deno, and `dict/ipadic/` the optional Japanese dictionary.
 - **Streaming is kept apart** in `streaming/`: covers from your server and YT Music (`art/`, shown as `stream:` names),

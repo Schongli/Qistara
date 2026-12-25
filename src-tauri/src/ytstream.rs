@@ -969,6 +969,16 @@ pub fn ytstream_url(app: AppHandle, engine: State<'_, Engine>, id: String, pictu
     engine.url(if picture { "ytv" } else { "yt" }, &id).ok_or("The stream server isn't running.".into())
 }
 
+/// Where a YouTube song's sound can be read from start to end, on this computer (stems.rs).
+pub fn sound_url(app: &AppHandle, id: &str) -> Result<String, String> {
+    let engine = app.state::<Engine>();
+    if !valid_id(id) {
+        return Err("Not a YouTube video.".into());
+    }
+    start_server(app, &engine)?;
+    engine.url("yt", id).ok_or("The stream server isn't running.".into())
+}
+
 /// A video by its id, for a pasted link (ytdlp.rs youtube_list): its name comes with its streams, so it's also ready
 /// to play.
 pub async fn video(app: &AppHandle, id: &str) -> Result<crate::ytdlp::Video, String> {

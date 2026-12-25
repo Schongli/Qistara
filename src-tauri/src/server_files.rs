@@ -22,7 +22,7 @@ pub struct Wanted {
 }
 
 /// A server's text as a file or folder name every system takes, and that stays where it's put.
-fn safe(name: &str, or: &str) -> String {
+pub fn safe(name: &str, or: &str) -> String {
     let mut s: String = name.chars().map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).collect();
     while s.len() > 100 {
         s.pop();

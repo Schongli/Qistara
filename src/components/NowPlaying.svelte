@@ -43,6 +43,9 @@
     art.target = playing() ? 1 : 0.84
   })
 
+  /** Shows one thing beside the cover, or none. */
+  const side = (p: 'lyrics' | 'queue' | 'mixer') => Object.assign(ui, { lyrics: false, queue: false, mixer: false, [p]: !ui[p] })
+
   const t = $derived(queue.current)
   const q = $derived(t ? quality(t) : null)
   const duration = $derived(mpv.duration || t?.duration || 0)
@@ -99,7 +102,7 @@
     </div>
     <button class="close icon-btn press" class:mac={OS === 'macos'} aria-label={tx('Close Now Playing')} onclick={() => (ui.nowPlaying = false)}><Icon name="CaretDown" size={20} weight="bold" /></button>
 
-    <div class="stage" class:with-side={ui.lyrics || ui.queue}>
+    <div class="stage" class:with-side={ui.lyrics || ui.queue || ui.mixer}>
       <div class="player">
         <div class="art" style:transform="scale({art.current})">
           <Artwork art={t.art} src={cover} size="100%" radius="12px" />
@@ -140,12 +143,13 @@
               ...[15, 30, 45, 60, 90].map((m) => ({ label: tx('{0} Minutes', m), action: () => setSleep(m) })),
             ])}
           ><Icon name="Moon" size={17} weight={sleep.until || sleep.endOfSong ? 'fill' : 'regular'} />{#if sleepLabel()}<span class="sl">{sleepLabel()}</span>{/if}</button>
-          <button class="icon-btn press" class:on={ui.lyrics} aria-label={tx('Lyrics')} onclick={() => { ui.lyrics = !ui.lyrics; ui.queue = false }}><Icon name="Quotes" size={18} weight="fill" /></button>
-          <button class="icon-btn press" class:on={ui.queue} aria-label={tx('Up Next')} onclick={() => { ui.queue = !ui.queue; ui.lyrics = false }}><Icon name="ListBullets" size={19} weight="bold" /></button>
+          <button class="icon-btn press" class:on={ui.lyrics} aria-label={tx('Lyrics')} onclick={() => side('lyrics')}><Icon name="Quotes" size={18} weight="fill" /></button>
+          <button class="icon-btn press" class:on={ui.queue} aria-label={tx('Up Next')} onclick={() => side('queue')}><Icon name="ListBullets" size={19} weight="bold" /></button>
+          <button class="icon-btn press" class:on={ui.mixer} aria-label={tx('Mixer')} title={tx('Mixer')} onclick={() => side('mixer')}><Icon name="MicrophoneStage" size={18} /></button>
         </div>
       </div>
-      {#if ui.queue || ui.lyrics}
-        <div class="side-pane" class:lyrics={!ui.queue}><PanelContent mode={ui.queue ? 'queue' : 'lyrics'} /></div>
+      {#if ui.queue || ui.lyrics || ui.mixer}
+        <div class="side-pane" class:lyrics={!ui.queue}><PanelContent mode={ui.queue ? 'queue' : ui.mixer ? 'mixer' : 'lyrics'} /></div>
       {/if}
     </div>
   </div>
@@ -153,7 +157,8 @@
 
 <style>
   .sheet {
-    position: fixed; inset: 0; z-index: 50; overflow: hidden; color: #fff; background: #111;
+    /* clip: the backdrop is larger than the window, and `hidden` could still be scrolled there by moving the focus */
+    position: fixed; inset: 0; z-index: 50; overflow: hidden; overflow: clip; color: #fff; background: #111;
     touch-action: none; will-change: transform;
   }
   .backdrop { position: absolute; inset: -10%; }

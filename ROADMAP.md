@@ -164,13 +164,15 @@ hand:
 - [x] Playlists from a link (Spotify, Apple Music, Tidal, Deezer) without a developer app; one Accounts page
 - [x] Home on the beam, headers in the cover's light, the library as one place with tabs, a sidebar that folds
 - [x] Downloads that find their files whatever they're called, and stay listed; SponsorBlock; files dropped on Up Next
+- [x] Vocals and instruments apart, on the PC (HTDemucs in Rust), with a live mixer, karaoke over the lyrics and saving as files
 - [x] Audit: sessions past the fourth song, screen readers and the keyboard, contrast, errors in Indonesian, scrobbles that
   can't block the rest, crates with known problems
 
 Checked with real Jellyfin 12.4, Navidrome 0.66 (also under a path) and Gonic servers, the services' real pages, the
 official yt-dlp build, unit tests, the page in a browser, and the Linux package driven from the first start to a restart.
 Not yet by hand:
-- [ ] The new look on Windows (Mica) and macOS
+- [ ] The new look on Windows (Mica) and macOS; the Mixer through WASAPI exclusive
+- [ ] Separation on the graphics card: would be several times faster, but needs a second runtime per system
 - [ ] Plex, Emby; Spotify's own playback through its official player (needs Premium and a key of yours): ideas for later
 
 Not planned: fake-lossless checker, native DSD/DoP (mpv converts DSD to PCM), playing or downloading DRM streams.

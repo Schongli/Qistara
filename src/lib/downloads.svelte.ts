@@ -120,10 +120,10 @@ const parts = (path: string) => path.split(/[\\/]/)
 export const savedName = (files: string[], title: string) =>
   (files.length > 1 ? parts(files[0]).at(-2) : '') || title || parts(files[0]).at(-1)!.replace(/\.[^.]+$/, '')
 
-function keep(j: Job) {
-  if (!j.files.length) return
-  const files = $state.snapshot(j.files)
-  dl.saved = [{ id: Date.now(), title: savedName(files, j.title), files }, ...dl.saved.filter((s) => s.files.join() !== files.join())].slice(0, KEPT)
+const keep = (j: Job) => j.files.length && remember($state.snapshot(j.files), j.title)
+/** Puts files at the top of what was saved. */
+export function remember(files: string[], title: string) {
+  dl.saved = [{ id: Date.now(), title: savedName(files, title), files }, ...dl.saved.filter((s) => s.files.join() !== files.join())].slice(0, KEPT)
   saveSaved()
 }
 /** Takes one out of the list of what was downloaded, or all: the files stay. */

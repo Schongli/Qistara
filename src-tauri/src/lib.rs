@@ -20,8 +20,10 @@ mod scan;
 mod server_files;
 mod servers;
 mod session;
+mod sound;
 mod sponsor;
 mod spotify;
+mod stems;
 mod subsonic;
 mod tags;
 mod tidal;
@@ -815,6 +817,7 @@ pub fn run() {
     .manage(ScrobbleLock::default())
     .manage(spotify::Token::default())
     .manage(ytdlp::Downloads::default())
+    .manage(stems::Stems::default())
     .manage(tidal::TidalToken::default())
     .manage(session::Session::default())
     .manage(discord::Discord::default())
@@ -878,6 +881,7 @@ pub fn run() {
       tag_write, fetch_cover, stage_image, backdrop_set, backup::backup_save, backup::backup_check, backup::backup_restore, read_text, write_playlist, kv_get, kv_set,
       lastfm_status, lastfm_set_keys, lastfm_begin, lastfm_finish, lastfm_logout, lastfm_now_playing, lastfm_scrobble,
       listenbrainz::listenbrainz_status, listenbrainz::listenbrainz_connect, listenbrainz::listenbrainz_logout, listenbrainz::listenbrainz_now, listenbrainz::listenbrainz_listen, media_keys::media_track, media_keys::media_state,
+      stems::stems_state, stems::stems_model, stems::stems_start, stems::stems_cancel, stems::stems_forget, stems::stems_forget_model, stems::stems_save,
       spotify::spotify_status, spotify::spotify_set_client, spotify::spotify_begin, spotify::spotify_logout, spotify::spotify_playlists,
       spotify::spotify_tracks, spotify::spotify_player, spotify::spotify_control, japanese::japanese_words, japanese::japanese_install, japanese::japanese_remove,
       translate::google_translate,

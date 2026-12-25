@@ -2,6 +2,14 @@
 
 ## 0.7.1 (2026-12-25)
 
+- **Vocals and instruments, apart.** Qistara can take a song apart into vocals, drums, bass and the rest, on your own
+  computer, and play them at the levels you like: sing along without the singer, or hear what the bass is doing.
+  - Open the **Mixer** (the microphone in the player bar, or **Ctrl+Shift+X**) and choose **Separate This Song**. Your files,
+    YouTube songs and your server's all work, one or a whole selection, while you go on listening.
+  - **Ctrl+Shift+K**, or the microphone over the lyrics, is karaoke: the vocals off, and on again.
+  - Save the instrumental, the vocals, your own mix or all four parts as FLAC files.
+  - With the Mixer off a song plays from its own file, bit for bit, as before.
+  - The first time, the model that does it (HTDemucs, 84 MB) is fetched from its author. Your songs aren't sent anywhere.
 - **Sign in to your own music server with your name and password:** Navidrome, Jellyfin, and anything else that speaks
   Subsonic. Jellyfin also takes a Quick Connect code.
   - Type the address and Qistara finds out what's there, trying the encrypted one first. Several servers can be signed in
@@ -39,6 +47,7 @@
 - A song's file that's gone says so instead of doing nothing. **Rename** is in a playlist's menu and beside its name.
 - One listen ListenBrainz or Last.fm refuses no longer holds up all the ones after it. Last.fm now wants the owner of an API
   key to have Last.fm Pro, and Qistara says so when that's why nothing arrives.
+- The arrows at the top no longer hide behind the search field on a narrow window with the side pane open.
 - The album page opens at once with thousands of albums. A music folder on a network drive that's away no longer holds up
   the start.
 - Now Playing has a coloured background for YouTube and server songs too, instead of black, and it asks about a fifth of the work

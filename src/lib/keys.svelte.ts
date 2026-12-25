@@ -3,6 +3,7 @@
 import { tx } from './i18n.svelte'
 import { enterMini, exitMini } from './mini'
 import { newPlaylist } from './menu.svelte'
+import { karaoke } from './mixer.svelte'
 import { toggleVideo } from './musicvideo.svelte'
 import { nav, ui } from './nav.svelte'
 import { openFiles } from './open'
@@ -18,7 +19,7 @@ import { loveAny } from './ytsaved.svelte'
 export const showingVideo = () =>
   SHOWS_VIDEO && !mpv.idle && !!queue.current && (queue.current.kind === 'video' || mpv.tracks.some((x) => x.type === 'video' && !x.image && x.selected))
 
-const panel = (p: 'lyrics' | 'queue') => (ui.panel = ui.panel === p ? '' : p)
+const panel = (p: 'lyrics' | 'queue' | 'mixer') => (ui.panel = ui.panel === p ? '' : p)
 
 /** `any`: also while typing in a field. A handler returning false leaves the key alone (VideoView handles the arrows,
  *  Shift+arrows and Ctrl+S while a video plays). */
@@ -45,6 +46,8 @@ export const KEYS: Record<string, { any?: boolean; run: () => unknown }> = {
   'Ctrl+L': { run: () => (queue.current ? loveAny(queue.current) : false) },
   'Ctrl+Shift+L': { run: () => panel('lyrics') },
   'Ctrl+Shift+Q': { run: () => panel('queue') },
+  'Ctrl+Shift+X': { run: () => panel('mixer') },
+  'Ctrl+Shift+K': { run: karaoke },
   'Ctrl+Shift+V': { run: () => toggleVideo() },
   Esc: {
     run: () => {
