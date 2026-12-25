@@ -1308,5 +1308,6 @@ const id: Record<string, string> = {
   "A song is being separated. Try again when it's done.": 'Ada lagu yang sedang dipisahkan. Coba lagi setelah selesai.',
   "This song isn't separated any more.": 'Lagu ini sudah tidak punya bagian terpisah.',
   'Vocals only': 'Vokal saja',
+  'Hugging Face, where the model is, gets too many requests from your network. Try again in a few minutes.': 'Hugging Face, tempat model itu disimpan, menerima terlalu banyak permintaan dari jaringanmu. Coba lagi beberapa menit lagi.',
 }
 export default id

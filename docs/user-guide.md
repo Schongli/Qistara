@@ -141,9 +141,10 @@ Qistara can take a song apart into **vocals, drums, bass and the rest**, and pla
 is worked out on your computer; the song isn't sent anywhere.
 
 1. Play a song and open the **Mixer**: the microphone in the player bar, or **Ctrl+Shift+X**.
-2. Choose **Separate This Song**. The first time, the model that does it is fetched from its author (HTDemucs, 84 MB). Then it
-   takes a third to half of the song's length with four processor cores, less with more, and about 1 GB of memory while it
-   works. You can go on listening; the ring around the microphone shows how far it is.
+2. Choose **Separate This Song**. The first time, the model that does it is fetched from its author (HTDemucs, 84 MB; a
+   download that breaks off goes on where it stopped). Then it takes a third to half of the song's length with four processor
+   cores, less with more, and about 1 GB of memory while it works. You can go on listening; the ring around the microphone
+   shows how far it is.
 3. Move the faders, or pick **Karaoke** (no vocals) or **Vocals only**. **Original** is the song's own file again.
 
 - **Karaoke** is also the microphone over the lyrics, and **Ctrl+Shift+K**: the vocals off, and once more to bring them back.

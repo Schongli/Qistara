@@ -596,6 +596,26 @@ pub fn stems_state(app: AppHandle, lib: State<Lib>, stems: State<Stems>) -> Resu
     Ok(Overview { model: ready(&app), saved, line: line.now.iter().chain(&line.waiting).cloned().collect() })
 }
 
+/// Fetches a file, going on after what `bytes` has of it already.
+async fn fetch(client: &reqwest::Client, url: &str, size: u64, bytes: &mut Vec<u8>, told: impl Fn(u64)) -> Result<(), reqwest::Error> {
+    let mut r = client.get(url).header("Range", format!("bytes={}-", bytes.len())).send().await?.error_for_status()?;
+    if r.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+        bytes.clear(); // (all of it again)
+    }
+    let mut last = bytes.len();
+    while let Some(c) = r.chunk().await? {
+        bytes.extend_from_slice(&c);
+        if bytes.len() as u64 > size {
+            break;
+        }
+        if bytes.len() - last > 1 << 20 {
+            last = bytes.len();
+            told(last as u64);
+        }
+    }
+    Ok(())
+}
+
 /// Fetches what the network learned (84 MB), once.
 #[tauri::command]
 pub async fn stems_model(app: AppHandle) -> Result<(), String> {
@@ -607,17 +627,16 @@ pub async fn stems_model(app: AppHandle) -> Result<(), String> {
         .redirect(reqwest::redirect::Policy::custom(|a| if a.url().scheme() == "https" && a.previous().len() < 5 { a.follow() } else { a.stop() }))
         .build()
         .map_err(|e| e.to_string())?;
-    let mut r = client.get(WEIGHTS).send().await.and_then(|r| r.error_for_status()).map_err(|e| format!("Couldn't fetch the model: {}", e.without_url()))?;
-    let (mut bytes, mut last) = (Vec::with_capacity(WEIGHTS_SIZE as usize), 0);
-    while let Some(c) = r.chunk().await.map_err(|e| format!("Couldn't fetch the model: {}", e.without_url()))? {
-        bytes.extend_from_slice(&c);
-        if bytes.len() as u64 > WEIGHTS_SIZE {
-            break;
+    let mut bytes = Vec::with_capacity(WEIGHTS_SIZE as usize);
+    for wait in [2, 5, 15, 0] {
+        let Err(e) = fetch(&client, WEIGHTS, WEIGHTS_SIZE, &mut bytes, |had| { let _ = app.emit("stems-model", (had, WEIGHTS_SIZE)); }).await else { break };
+        let e = e.without_url();
+        if wait == 0 {
+            let busy = e.status() == Some(reqwest::StatusCode::TOO_MANY_REQUESTS);
+            return Err(if busy { "Hugging Face, where the model is, gets too many requests from your network. Try again in a few minutes.".into() } else { format!("Couldn't fetch the model: {e}") });
         }
-        if bytes.len() - last > 1 << 20 {
-            last = bytes.len();
-            let _ = app.emit("stems-model", (last as u64, WEIGHTS_SIZE));
-        }
+        log::warn!("the separation model stopped at {} bytes: {e}", bytes.len());
+        let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(std::time::Duration::from_secs(wait))).await;
     }
     let dir = model_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -780,6 +799,29 @@ mod tests {
     }
 
     #[test]
+    fn a_broken_download_goes_on_where_it_stopped() {
+        use std::io::{BufRead, BufReader};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/m", server.local_addr().unwrap());
+        // breaks off after four bytes, is busy, sends the rest; and one that knows no ranges sends everything
+        let said = std::thread::spawn(move || {
+            ["200 OK\r\nContent-Length: 10\r\n\r\n0123", "429 Too Many Requests\r\nContent-Length: 0\r\n\r\n", "206 Partial Content\r\nContent-Length: 6\r\n\r\n456789", "200 OK\r\nContent-Length: 3\r\n\r\nabc"].map(|reply| {
+                let (mut s, _) = server.accept().unwrap();
+                let range = BufReader::new(&s).lines().map(|l| l.unwrap().to_lowercase()).take_while(|l| !l.is_empty()).find(|l| l.starts_with("range")).unwrap();
+                s.write_all(format!("HTTP/1.1 {}", reply.replacen("\r\n", "\r\nConnection: close\r\n", 1)).as_bytes()).unwrap();
+                range
+            })
+        });
+        let (client, mut bytes) = (reqwest::Client::builder().no_proxy().build().unwrap(), vec![]);
+        let mut next = || tauri::async_runtime::block_on(fetch(&client, &url, 10, &mut bytes, |_| ())).map(|()| bytes.clone());
+        assert!(next().is_err());
+        assert_eq!(next().unwrap_err().status().unwrap(), 429);
+        assert_eq!(next().unwrap(), b"0123456789");
+        assert_eq!(next().unwrap(), b"abc");
+        assert_eq!(said.join().unwrap(), ["range: bytes=0-", "range: bytes=4-", "range: bytes=4-", "range: bytes=10-"]);
+    }
+
+    #[test]
     fn parts_are_as_loud_as_their_song() {
         let dir = tempfile::tempdir().unwrap();
         let [song, parts] = ["song.flac", "parts.part"].map(|n| dir.path().join(n));
@@ -850,6 +892,22 @@ mod tests {
         for bad in [&b"abc"[..], &u64::MAX.to_le_bytes()[..], &99u64.to_le_bytes()[..]] {
             assert!(unpack(bad, &to).is_err());
         }
+    }
+
+    /// The model is still where Qistara looks for it: `cargo test the_model_is_there -- --ignored`
+    #[test]
+    #[ignore = "fetches 84 MB"]
+    fn the_model_is_there() {
+        // (the last megabyte first, as after a connection that broke; then the whole)
+        let mut bytes = vec![0; WEIGHTS_SIZE as usize - (1 << 20)];
+        let client = reqwest::Client::new();
+        tauri::async_runtime::block_on(fetch(&client, WEIGHTS, WEIGHTS_SIZE, &mut bytes, |_| ())).unwrap();
+        assert_eq!(bytes.len() as u64, WEIGHTS_SIZE);
+        let end = bytes.split_off(bytes.len() - (1 << 20));
+        bytes.clear();
+        tauri::async_runtime::block_on(fetch(&client, WEIGHTS, WEIGHTS_SIZE, &mut bytes, |_| ())).unwrap();
+        assert!(bytes.ends_with(&end));
+        assert_eq!(format!("{:x}", Sha256::digest(&bytes)), WEIGHTS_SHA);
     }
 
     /// The real network on a real song: `QISTARA_STEMS=<folder with htdemucs.data> QISTARA_SONG=<file> cargo test --release real_song -- --ignored --nocapture`
