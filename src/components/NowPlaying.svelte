@@ -157,12 +157,14 @@
     touch-action: none; will-change: transform;
   }
   .backdrop { position: absolute; inset: -10%; }
+  /* a quarter-size copy is blurred and scaled up, and it drifts ten times a second: blurring the whole screen anew for every
+     frame kept a graphics chip busy for as long as this was open */
   .backdrop img {
-    width: 100%; height: 100%; object-fit: cover; filter: blur(70px) saturate(1.6) brightness(0.62);
-    transform: scale(1.3); animation: drift 48s ease-in-out infinite alternate;
+    position: absolute; left: 37.5%; top: 37.5%; width: 25%; height: 25%; object-fit: cover; filter: blur(17px) saturate(1.6) brightness(0.62);
+    transform: scale(5.2); animation: drift 48s steps(480) infinite alternate;
   }
   .backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.45)); }
-  @keyframes drift { from { transform: scale(1.3) rotate(0deg) translate(0, 0); } to { transform: scale(1.45) rotate(8deg) translate(-3%, 2%); } }
+  @keyframes drift { from { transform: scale(5.2) rotate(0deg) translate(0, 0); } to { transform: scale(5.8) rotate(8deg) translate(-3%, 2%); } }
 
   .close { position: absolute; top: 14px; left: 16px; z-index: 2; color: rgba(255, 255, 255, 0.85); }
   /* macOS draws its window buttons in this corner: sit below them */

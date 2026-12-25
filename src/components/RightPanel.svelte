@@ -46,7 +46,8 @@
     color: #fff; background: #17191a; border-left: 1px solid var(--sep);
   }
   .backdrop { position: absolute; inset: -20%; pointer-events: none; }
-  .backdrop img { width: 100%; height: 100%; object-fit: cover; filter: blur(60px) saturate(1.5) brightness(0.5); transform: scale(1.2); }
+  /* (a quarter-size copy, blurred and scaled up: see Field.svelte) */
+  .backdrop img { position: absolute; left: 37.5%; top: 37.5%; width: 25%; height: 25%; object-fit: cover; filter: blur(15px) saturate(1.5) brightness(0.5); transform: scale(4.8); }
   .backdrop::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.28); }
   header { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 4px; }
   /* the window's caption buttons (Caps.svelte) take the top right: the tabs go on a row below them */

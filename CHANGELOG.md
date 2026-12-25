@@ -19,6 +19,8 @@
   - Albums, artists and playlists open in the light of their cover, and the bar at the top names them once you scroll.
   - A calmer sidebar: the library is one place with its pages as tabs, playlists show their covers, and **Ctrl+B** folds it
     to icons. The first start offers your files, your server, YT Music or a playlist link.
+  - The quality badge stays in the player bar on a monitor turned on its side, and menus are easier to read over bright
+    covers.
 - **Downloads: the folder button always opens.** Songs whose name had letters outside the system's old code page (Japanese,
   Korean, an emoji) were saved, but Qistara had their name wrong, so the button did nothing. A folder that has moved opens
   the nearest one that's left.
@@ -39,7 +41,8 @@
   key to have Last.fm Pro, and Qistara says so when that's why nothing arrives.
 - The album page opens at once with thousands of albums. A music folder on a network drive that's away no longer holds up
   the start.
-- Now Playing has a coloured background for YouTube and server songs too, instead of black.
+- Now Playing has a coloured background for YouTube and server songs too, instead of black, and it asks about a fifth of the work
+  it did from your computer while it's open.
 
 ## 0.7.0 (2026-12-23)
 

@@ -99,5 +99,6 @@
   .empty { padding: 4px 8px; margin: 0; line-height: 1.5; }
   /* (the accent is made to be read on the theme's own background) */
   .dark .clear { color: rgba(255, 255, 255, 0.85); }
+  .dark .cur { --accent: #fff; }
   .dark { --fill: rgba(255, 255, 255, 0.08); --fill-2: rgba(255, 255, 255, 0.14); --text: #fff; --text-2: rgba(255, 255, 255, 0.62); --text-3: rgba(255, 255, 255, 0.4); color: #fff; }
 </style>

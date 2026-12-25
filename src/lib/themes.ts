@@ -91,6 +91,9 @@ export const RENAMED: Record<string, string> = {
 
 const rgba = (hex: string, a: number) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${a})`
 
+/** How much of a bar or menu is its own colour rather than what's behind it (app.css has the same for its own two). */
+export const BAR = 0.9
+
 /** The CSS tokens a palette sets on the root; app.css supplies everything else. */
 export function presetVars(p: Pick<Palette, 'bg' | 'bg2' | 'text' | 'text2' | 'text3'>): Record<string, string> {
   return {
@@ -102,7 +105,7 @@ export function presetVars(p: Pick<Palette, 'bg' | 'bg2' | 'text' | 'text2' | 't
     '--fill': rgba(p.text, 0.06),
     '--fill-2': rgba(p.text, 0.1),
     '--sep': rgba(p.text, 0.12),
-    '--bar': rgba(p.bg, 0.72),
+    '--bar': rgba(p.bg, BAR),
     '--sidebar': rgba(p.bg2, 0.4),
   }
 }

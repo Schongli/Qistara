@@ -167,9 +167,9 @@ hand:
 - [x] Audit: sessions past the fourth song, screen readers and the keyboard, contrast, errors in Indonesian, scrobbles that
   can't block the rest, crates with known problems
 
-Checked against real Jellyfin 12.4 and Gonic servers, the services' real pages, the official yt-dlp build, unit tests, and
-the page in a browser. Not yet by hand:
-- [ ] Navidrome itself, and servers behind a reverse proxy with a path
+Checked with real Jellyfin 12.4, Navidrome 0.66 (also under a path) and Gonic servers, the services' real pages, the
+official yt-dlp build, unit tests, the page in a browser, and the Linux package driven from the first start to a restart.
+Not yet by hand:
 - [ ] The new look on Windows (Mica) and macOS
 - [ ] Plex, Emby; Spotify's own playback through its official player (needs Premium and a key of yours): ideas for later
 

@@ -148,7 +148,8 @@ Phases and status: `ROADMAP.md`.
   A custom or artwork accent always goes through `readableAccent` (`color.ts`). Lyrics/Qur'an views are white on the
   dark blurred-cover backdrop in both Now Playing and the docked pane (`PanelContent.svelte`).
 - Theme palettes (`themes.ts`) carry Qistara's own names (upstream schemes credited in the README) and must pass
-  `themes.test.ts` contrast checks; `RENAMED` maps old ids. Adaptive theme = `adaptivePalette`, tested over all hues.
+  `themes.test.ts` contrast checks, also on `--bar` (90 % its own colour: `BAR`, and app.css) over a white cover;
+  `RENAMED` maps old ids. Adaptive theme = `adaptivePalette`, tested over all hues.
 - Look: album, artist and playlist pages start with `PageHead` (cover, its light behind it: `Field`, name, one brass Play);
   no small capitals, no label above a heading; brass means "where you are" or "what Play does". Text over a cover's light uses
   the text colour thinned out, not `--text-2`'s grey. Check a new page with axe in both themes.

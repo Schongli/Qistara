@@ -1249,5 +1249,6 @@ const id: Record<string, string> = {
   'Signed in to {0} until you close Qistara: this system has no keyring to keep it in.': 'Masuk ke {0} sampai Qistara ditutup: sistem ini tidak punya keyring untuk menyimpannya.',
   'Unknown Artist': 'Artis Tidak Diketahui',
   'Unknown Genre': 'Genre Tidak Diketahui',
+  'music.example.com · 192.168.1.5:4533': 'musik.contoh.id · 192.168.1.5:4533',
 }
 export default id

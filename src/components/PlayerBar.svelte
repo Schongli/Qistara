@@ -131,7 +131,13 @@
   .sig.pure { color: var(--signal-pure); border-color: color-mix(in srgb, var(--signal-pure) 45%, transparent); }
   .vol { display: flex; align-items: center; gap: 4px; flex: 0 1 138px; min-width: 92px; margin: 0 6px 0 0; }
   .vol :global(.slider) { flex: 1; }
-  @media (max-width: 1100px) { .sig { display: none; } }
+  /* a monitor on its side: the badge stays, as it says whether playback is bit-perfect, and that the equalizer is on */
+  @media (max-width: 1100px) {
+    .player { grid-template-columns: minmax(0, 1fr) minmax(240px, 38%) max-content; }
+    .eqb { display: none; }
+    .vol { flex-basis: 92px; }
+  }
+  @media (max-width: 1000px) { .sig { display: none; } }
   @media (prefers-reduced-transparency: reduce) { .player { backdrop-filter: none; } }
   .sess { position: relative; }
   /* narrower windows keep what's needed most; tap the cover for Now Playing and everything else */

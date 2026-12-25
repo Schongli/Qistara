@@ -27,7 +27,8 @@
   --signal-pure: light-dark(#0369a1, #38bdf8); /* bit-perfect, verified */
   --signal-sage: light-dark(#047857, #34d399); /* done, safe */
   --signal-veil: light-dark(#be123c, #f43f5e); /* altered: resampled, processed, clipped */
-  --bar: light-dark(rgba(255, 255, 255, 0.72), rgba(17, 19, 24, 0.72));
+  /* bars, menus and cards over a page: grey text on them stays readable over a white cover too (themes.test.ts) */
+  --bar: light-dark(rgba(255, 255, 255, 0.9), rgba(17, 19, 24, 0.9));
   --sidebar: light-dark(rgba(246, 246, 248, 0.42), rgba(10, 11, 14, 0.3));
   --sheet-dim: light-dark(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.5));
   --shadow-art: 0 1px 2px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.3)), 0 6px 20px light-dark(rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.35));

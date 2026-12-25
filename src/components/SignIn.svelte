@@ -90,7 +90,7 @@
     <label>
       <span>{tx('Server address')}</span>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={address} {@attach (el) => { if (!again) first(el) }} onblur={look} required placeholder="musik.contoh.id · 192.168.1.5:4533" autocomplete="url" spellcheck="false" autocapitalize="off" />
+      <input bind:value={address} {@attach (el) => { if (!again) first(el) }} onblur={look} required placeholder={tx('music.example.com · 192.168.1.5:4533')} autocomplete="url" spellcheck="false" autocapitalize="off" />
       <small class:ok={!!found}>
         {#if looking}{tx('Looking for the server…')}
         {:else if found}<Icon name="CheckCircle" size={14} weight="fill" />{tx('{0} found', found.kind === 'jellyfin' ? `${KIND.jellyfin}${found.name ? ` (${found.name})` : ''}` : found.name || KIND.subsonic)}
