@@ -13,6 +13,7 @@ import { linkFor, mv, sessionLinks } from './musicvideo.svelte'
 import { parseVideoId } from './videolink'
 import { plan, type HostItem, type HostState } from './session'
 import type { Track } from './library.svelte'
+import { why } from './why'
 
 export interface Msg { from: string; text: string; at: number; me?: boolean }
 
@@ -83,7 +84,7 @@ async function publish(force = false) {
     const state: HostState = { cur: ci, next: ni, pos: mpv.time, paused: mpv.pause }
     await invoke('session_state', { state })
   } catch (e) {
-    session.error = String(e)
+    session.error = why(e)
   }
 }
 
@@ -114,7 +115,7 @@ export async function host(name: string, port: number | null) {
     beat = setInterval(() => void publish(true), 5000)
     await publish(true)
   } catch (e) {
-    session.error = String(e)
+    session.error = why(e)
   } finally {
     session.busy = false
   }
@@ -125,7 +126,7 @@ export async function kick(id: number) {
     session.invites = await invoke<string[]>('session_kick', { id })
     toast(tx('Removed. The invite changed: share the new one with anyone joining later.'))
   } catch (e) {
-    toast(String(e))
+    toast(why(e))
   }
 }
 
@@ -205,7 +206,7 @@ export async function join(code: string, name: string) {
       await follow()
     }
   } catch (e) {
-    session.error = String(e)
+    session.error = why(e)
   } finally {
     session.busy = false
   }
@@ -213,7 +214,7 @@ export async function join(code: string, name: string) {
 
 // ---- both ----
 
-export const chat = (text: string) => invoke('session_chat', { text }).catch((e) => toast(String(e)))
+export const chat = (text: string) => invoke('session_chat', { text }).catch((e) => toast(why(e)))
 
 async function ended() {
   const was = session.role

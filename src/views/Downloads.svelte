@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   import { FILE_MANAGER, SYSTEM } from '../lib/os'
   import { open } from '@tauri-apps/plugin-dialog'
   import Artwork from '../components/Artwork.svelte'
@@ -40,7 +41,7 @@
     const mine = ++seq
     looking = true
     const t = setTimeout(() => {
-      probe(one).then((p) => mine === seq && (info = p), (e) => mine === seq && (lookErr = String(e))).finally(() => mine === seq && (looking = false))
+      probe(one).then((p) => mine === seq && (info = p), (e) => mine === seq && (lookErr = why(e))).finally(() => mine === seq && (looking = false))
     }, 500)
     return () => clearTimeout(t)
   })

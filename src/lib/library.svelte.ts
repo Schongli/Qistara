@@ -5,6 +5,7 @@ import { best, words } from './find'
 import { byName, collator } from './format'
 import { SvelteMap } from 'svelte/reactivity'
 import { serverSong, youtubeSongId } from './lyricsources'
+import { why } from './why'
 
 export interface Track {
   id: number
@@ -109,7 +110,7 @@ class Library {
       this.streamArtDir = l.streamArtDir
       this.loaded = true
     } catch (e) {
-      this.error = String(e)
+      this.error = why(e)
     }
   }
 }

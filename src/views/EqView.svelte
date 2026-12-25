@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   import { SYSTEM } from '../lib/os'
   import { open } from '@tauri-apps/plugin-dialog'
   import { invoke } from '@tauri-apps/api/core'
@@ -105,7 +106,7 @@
     err = ''
     const f = await open({ multiple: false, filters: [{ name: tx('Equalizer APO / AutoEQ'), extensions: ['txt'] }] })
     if (typeof f !== 'string') return
-    const parsed = parseApo(await invoke<string>('read_text', { path: f }).catch((e) => ((err = String(e)), '')))
+    const parsed = parseApo(await invoke<string>('read_text', { path: f }).catch((e) => ((err = why(e)), '')))
     if (!parsed) return void (err ||= tx('No “Filter: ON PK Fc … Hz Gain … dB Q …” lines in that file.'))
     Object.assign(eq, parsed)
     sel = 0

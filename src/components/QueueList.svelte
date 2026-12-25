@@ -6,7 +6,7 @@
   import { queue } from '../lib/queue.svelte'
   import { mpv } from '../lib/player.svelte'
   import { dropzone } from '../lib/dnd.svelte'
-  import { Selection, songRow } from '../lib/rows.svelte'
+  import { Selection, songGrid, songRow } from '../lib/rows.svelte'
   import VirtualList from './VirtualList.svelte'
   import { entryOf, type Track } from '../lib/library.svelte'
   import { newPlaylistOf } from '../lib/entries.svelte'
@@ -48,7 +48,7 @@
       {#if queue.upNext.length}<button class="clear" onclick={() => queue.clearUpNext()}>{tx('Clear')}</button>{/if}
     </span>
   </div>
-  <div data-rows>
+  <div {...songGrid(queue.upNext.length, tx('Up Next'))}>
   <VirtualList items={queue.upNext} rowHeight={ROW} page overscan={6}>
     {#snippet empty()}<p class="sub empty">{queue.current ? tx('Nothing up next. Use Play Next or Play Later on any song or album.') : tx('Play something to fill Up Next.')}</p>{/snippet}
     {#snippet row(t: Track, i: number)}
@@ -56,7 +56,6 @@
     <div
       class="item drop-line"
       class:sel={sel.has(i, queue.upNext)}
-      role="listitem"
       {...songRow(sel, queue.upNext, i, {
         list: LIST,
         onplay: (n) => queue.jump(base + n),
@@ -70,8 +69,8 @@
     >
       <span class="grip"><Icon name="DotsSixVertical" size={14} weight="bold" /></span>
       <Artwork art={t.art} size="40px" radius="4px" shadow={false} />
-      <span class="txt"><span class="ellipsis">{t.title}</span><span class="sub ellipsis">{t.artist}</span></span>
-      <button class="rm" aria-label={tx('Remove {0}', t.title)} onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button>
+      <span role="gridcell" class="txt"><span class="ellipsis">{t.title}</span><span class="sub ellipsis">{t.artist}</span></span>
+      <span role="gridcell"><button class="rm" aria-label={tx('Remove {0}', t.title)} onclick={() => queue.remove([at])}><Icon name="X" size={12} weight="bold" /></button></span>
     </div>
     {/snippet}
   </VirtualList>

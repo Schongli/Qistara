@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 import glueUrl from '@browsermt/bergamot-translator/worker/bergamot-translator-worker.js?url'
 import wasmUrl from '@browsermt/bergamot-translator/worker/bergamot-translator-worker.wasm?url'
 import { route, type Pair } from './mt'
+import { why } from './why'
 
 export interface Pack extends Pair { bytes: number }
 /** Thrown by translateLocal when a pack is missing (translate_local.rs uses the same words). */
@@ -46,7 +47,7 @@ export async function installPack(p: Pair) {
     await invoke('mt_install', { from: p.from, to: p.to })
     await refreshPacks()
   } catch (e) {
-    mt.error = String(e)
+    mt.error = why(e)
     throw e
   } finally {
     off()

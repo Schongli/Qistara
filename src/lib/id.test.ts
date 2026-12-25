@@ -6,8 +6,10 @@ import id from './id'
 import { SOURCES } from './lyricsources'
 import { SHORTCUTS } from './shortcuts'
 import { FIELDS, OPS } from './smart'
+import { PARTS, why } from './why'
 
 const files: Record<string, string> = import.meta.glob(['../**/*.{svelte,ts}', '!../**/*.test.ts', '!./id.ts', '!./i18n.svelte.ts', '!./icon-*'], { query: '?raw', import: 'default', eager: true })
+const rust: Record<string, string> = import.meta.glob('../../src-tauri/src/*.rs', { query: '?raw', import: 'default', eager: true })
 const LITERAL = String.raw`'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|` + '`([^`$]*)`'
 const literals = (code: string) => [...code.matchAll(new RegExp(LITERAL, 'g'))].map((m) => (m[1] ?? m[2] ?? m[3]).replace(/\\(['"\\])/g, '$1'))
 
@@ -22,6 +24,7 @@ function used(): Set<string> {
     if (/Sidebar\.svelte|playbackhelp|downloads\.svelte\.ts/.test(f)) for (const m of code.matchAll(new RegExp(`(?:label|group|title|text|hint): (${LITERAL})`, 'g'))) literals(m[1]).filter(Boolean).forEach((k) => keys.add(k))
   }
   keys.add('Library Songs').add('My Tracks') // services.svelte.ts
+  for (const s of PARTS) keys.add(s)
   for (const s of SHORTCUTS) keys.add(s.label)
   for (const s of Object.values(SOURCES)) keys.add(s.label).add(s.hint)
   for (const f of Object.values(FIELDS)) keys.add(f.label)
@@ -51,6 +54,9 @@ const SAME = new Set([
   'YouTube: {0}', 'Low Shelf', 'High Shelf', 'Low Cut', 'High Cut', 'Loudness',
 ])
 
+/** What Rust says, read from its string literals. */
+const said = new Set(Object.values(rust).flatMap((code) => [...code.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].replace(/\\"/g, '"'))))
+
 describe('the Indonesian interface', () => {
   const keys = used()
   it('has a translation for every text', () => {
@@ -58,7 +64,14 @@ describe('the Indonesian interface', () => {
     expect(missing).toEqual([])
   })
   it('has none left over', () => {
-    expect([...Object.keys(id), ...SAME].filter((k) => !keys.has(k))).toEqual([])
+    expect([...Object.keys(id), ...SAME].filter((k) => !keys.has(k) && !said.has(k))).toEqual([])
+  })
+  it('knows the sentences of the Rust side as it says them', () => {
+    const shape = (s: string) => s.replace(/\{[^}]*\}/g, '{}')
+    const shapes = new Set([...said].map(shape))
+    expect(PARTS.filter((p) => !shapes.has(shape(p)))).toEqual([])
+    expect(why('The server answered 500.')).toBe('The server answered 500.')
+    expect(why(new Error('made up'))).toBe('made up')
   })
   it('keeps the parts that are filled in', () => {
     const parts = (s: string) => [...new Set(s.match(/\{\d\}/g) ?? [])].sort().join()

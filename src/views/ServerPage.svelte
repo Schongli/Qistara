@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // An album, artist or playlist on one of your servers.
   import Icon from '../components/Icon.svelte'
   import PageHead from '../components/PageHead.svelte'
@@ -19,14 +20,14 @@
   function load() {
     p = null
     err = ''
-    ask(server, { call: kind, id }).then((r) => (p = r), (e) => (err = String(e)))
+    ask(server, { call: kind, id }).then((r) => (p = r), (e) => (err = why(e)))
   }
   $effect(load)
 
   const a = $derived(p?.about)
   const tracks = $derived(p?.tracks ?? [])
   const best = $derived(tracks.length ? quality(tracks.reduce((b, t) => ((t.sampleRate ?? 0) > (b.sampleRate ?? 0) ? t : b))).badge : null)
-  const all = (then: (t: typeof tracks) => unknown) => () => a && cardTracks(server, a).then(then, (e) => toast(String(e)))
+  const all = (then: (t: typeof tracks) => unknown) => () => a && cardTracks(server, a).then(then, (e) => toast(why(e)))
   const some = $derived(tracks.length || p?.items.length)
 </script>
 
@@ -49,7 +50,7 @@
   </PageHead>
   {#if tracks.length}<section>{#if kind === 'artist'}<h2 class="t-h2">{tx('Most played songs')}</h2>{/if}<TrackTable {tracks} numbered={kind === 'album'} /></section>{/if}
   {#if p.items.length}
-    <section>{#if tracks.length}<h2 class="t-h2">{tx('Albums')}</h2>{/if}<RemoteGrid items={p.items} onopen={(i: Item) => openPage(server, i.kind as 'album', i.id)} onplay={(i) => void cardTracks(server, i).then((t) => queue.play(t), (e) => toast(String(e)))} menu={(i) => serverMenu(server, i)} /></section>
+    <section>{#if tracks.length}<h2 class="t-h2">{tx('Albums')}</h2>{/if}<RemoteGrid items={p.items} onopen={(i: Item) => openPage(server, i.kind as 'album', i.id)} onplay={(i) => void cardTracks(server, i).then((t) => queue.play(t), (e) => toast(why(e)))} menu={(i) => serverMenu(server, i)} /></section>
   {/if}
 {:else}
   <p class="t-sub">{tx('That isn’t on the server any more.')}</p>

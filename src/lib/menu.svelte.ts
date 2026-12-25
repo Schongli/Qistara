@@ -17,6 +17,7 @@ import { reveal } from './open'
 import { listenTrack, watchTrack } from './youtube.svelte'
 import { FILE_MANAGER, SHOWS_VIDEO } from './os'
 import { plural } from './format'
+import { why } from './why'
 
 const YT = 'ytdl://' // YouTube tracks (youtube.svelte.ts)
 
@@ -155,7 +156,7 @@ export const groupMenu = (tracks: Track[], open: () => void, name: string): Menu
 
 /** A card on one of your servers: an album, artist or playlist. */
 export function serverMenu(server: string, i: Item): MenuItem[] {
-  const withSongs = (then: (t: Track[]) => unknown) => () => cardTracks(server, i).then(then).catch((e) => toast(String(e)))
+  const withSongs = (then: (t: Track[]) => unknown) => () => cardTracks(server, i).then(then).catch((e) => toast(why(e)))
   return [
     { label: tx('Play'), action: withSongs((t) => queue.play(t)) },
     { label: tx('Shuffle'), action: withSongs(shuffle) },
@@ -171,7 +172,7 @@ export function serverMenu(server: string, i: Item): MenuItem[] {
 /** A YT Music card: a song, album, playlist or artist. */
 export function ytmMenu(i: Item, open: (i: Item) => void): MenuItem[] {
   if (i.kind === 'song') return trackMenu([songTrack(i)])
-  const withSongs = (then: (t: Track[]) => unknown) => () => itemTracks(i).then(then).catch((e) => toast(String(e)))
+  const withSongs = (then: (t: Track[]) => unknown) => () => itemTracks(i).then(then).catch((e) => toast(why(e)))
   return [
     { label: i.kind === 'artist' ? tx('Play Top Songs') : tx('Play'), action: () => playItem(i) },
     { label: tx('Shuffle'), action: () => playItem(i, true) },

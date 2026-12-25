@@ -12,6 +12,7 @@ import { toast } from './nav.svelte'
 import { youtubeSongId } from './lyricsources'
 import { streamedId } from './streamend'
 import { plural, time } from './format'
+import { why } from './why'
 
 /** A song in the saved queue that isn't a file (YouTube's, your server's): enough to make its track again. */
 export type Kept = Pick<Track, 'path' | 'title' | 'artist' | 'album' | 'duration' | 'art' | 'kind'>
@@ -299,7 +300,7 @@ class Queue {
       await loadTrack(t, 'replace', from)
     } catch (e) {
       // (a server you signed out of)
-      return toast(String(e))
+      return toast(why(e))
     }
     // keep-open pauses at the end of a file, and the pause carries over to the next load
     if (!paused) await set('pause', false)

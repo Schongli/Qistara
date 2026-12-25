@@ -8,7 +8,7 @@
   import { queue } from '../lib/queue.svelte'
   import { mpv } from '../lib/player.svelte'
   import { openMenu, shuffle, trackMenu } from '../lib/menu.svelte'
-  import { Selection, songRow } from '../lib/rows.svelte'
+  import { Selection, songGrid, songRow } from '../lib/rows.svelte'
   import { plural, quality, time, totalTime } from '../lib/format'
 
   let { key }: { key: string } = $props()
@@ -30,7 +30,7 @@
     {#snippet actions()}<button class="icon-btn press" aria-label={tx('More for {0}', a.title)} onclick={(e) => openMenu(e, trackMenu(a.tracks, { album: a }))}><Icon name="DotsThree" size={20} weight="bold" /></button>{/snippet}
   </PageHead>
 
-  <div class="list" role="list" data-rows>
+  <div class="list" {...songGrid(a.tracks.length)}>
     {#each a.tracks as t, i (t.id)}
       {#if discs && (i === 0 || t.disc !== a.tracks[i - 1].disc)}<div class="disc t-sub">{tx('Disc {0}', t.disc ?? 1)}</div>{/if}
       {@const on = queue.current?.id === t.id}
@@ -38,13 +38,13 @@
         class="row"
         class:on
         class:sel={sel.has(i, a.tracks)}
-        role="listitem"
+        aria-current={on || undefined}
         {...songRow(sel, a.tracks, i)}
       >
-        <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{t.track ?? ''}{/if}</span>
-        <span class="ttl ellipsis">{t.title}{#if mixed && t.artist !== a.artist}<span class="t-sub">{' — '}{t.artist}</span>{/if}</span>
-        <span class="tm">{time(t.duration)}</span>
-        <button class="more icon-btn" aria-label={tx('More for {0}', t.title)} onclick={(e) => openMenu(e, trackMenu([t], { from: { list: a.tracks, index: i } }))}><Icon name="DotsThree" size={18} weight="bold" /></button>
+        <span role="gridcell" class="num">{#if on}<Playing paused={mpv.pause} />{:else}{t.track ?? ''}{/if}</span>
+        <span role="gridcell" class="ttl ellipsis">{t.title}{#if mixed && t.artist !== a.artist}<span class="t-sub">{' — '}{t.artist}</span>{/if}</span>
+        <span role="gridcell" class="tm">{time(t.duration)}</span>
+        <span role="gridcell"><button class="more icon-btn" aria-label={tx('More for {0}', t.title)} onclick={(e) => openMenu(e, trackMenu([t], { from: { list: a.tracks, index: i } }))}><Icon name="DotsThree" size={18} weight="bold" /></button></span>
       </div>
     {/each}
   </div>

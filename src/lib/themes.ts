@@ -24,8 +24,8 @@ const fam = (id: string, label: string, rows: Row[], note?: string): Family => (
 })
 
 /** Only for the theme cards' little previews: the real values are in app.css. */
-export const LIGHT: Palette = { id: 'light', label: 'Light', family: 'qistara', dark: false, bg: '#ffffff', bg2: '#f5f5f7', text: '#1d1d1f', text2: '#6e6e73', text3: '#8a8a8f', accent: '#8f5e0e' }
-export const OBSIDIAN: Palette = { id: 'dark', label: 'Obsidian', family: 'qistara', dark: true, bg: '#111318', bg2: '#181b22', text: '#f1f3f9', text2: '#8e95a5', text3: '#6c7384', accent: '#e5a93c' }
+export const LIGHT: Palette = { id: 'light', label: 'Light', family: 'qistara', dark: false, bg: '#ffffff', bg2: '#f5f5f7', text: '#1d1d1f', text2: '#616166', text3: '#8a8a8f', accent: '#8f5e0e' }
+export const OBSIDIAN: Palette = { id: 'dark', label: 'Obsidian', family: 'qistara', dark: true, bg: '#111318', bg2: '#181b22', text: '#f1f3f9', text2: '#9aa1b0', text3: '#6c7384', accent: '#e5a93c' }
 
 export const FAMILIES: Family[] = [
   fam('wibufest', 'WibuFest', [

@@ -20,6 +20,7 @@ import { gloss, isJapanese, lineRomaji, posName, withGaps, type JpWord, type Pie
 import { parseLookup, type Lookup } from './lookup'
 import { review, vocabId, type VocabItem } from './vocab'
 import type { Lyrics } from './lyrics'
+import { why } from './why'
 
 /** pieces: each line split into words and gaps. romaji: one line each, Japanese only. */
 export const learn = $state({
@@ -49,7 +50,7 @@ async function analyze(data: Lyrics | null, on: boolean) {
   } catch (e) {
     if (mine !== seq) return
     if (String(e).includes('japanese-dictionary-missing')) learn.dict = 'missing'
-    else learn.error = String(e)
+    else learn.error = why(e)
   }
 }
 
@@ -69,7 +70,7 @@ export async function installDictionary() {
     analyze(lyr.data, settings.learnLyrics)
   } catch (e) {
     learn.dict = 'missing'
-    toast(String(e))
+    toast(why(e))
   } finally {
     off()
   }
@@ -164,7 +165,7 @@ export async function openWord(line: number, piece: number) {
       if (!card.romaji && l.romaji && l.romaji.toLowerCase() !== word) card.romaji = l.romaji
     }
   } catch (e) {
-    if (mine === cardSeq) card.error = e instanceof Error ? e.message : String(e)
+    if (mine === cardSeq) card.error = why(e)
   } finally {
     if (mine === cardSeq) card.busy = false
   }

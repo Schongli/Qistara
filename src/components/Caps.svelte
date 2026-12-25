@@ -27,7 +27,7 @@
 
 <style>
   .caps { position: absolute; top: 0; right: 0; display: flex; z-index: 30; }
-  button { display: grid; place-items: center; width: 46px; height: 32px; color: var(--text); }
+  button { display: grid; place-items: center; width: 46px; height: var(--top-h); color: var(--text); }
   svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
   .close svg { shape-rendering: auto; }
   button:hover { background: var(--fill-2); }

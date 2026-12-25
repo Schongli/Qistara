@@ -6,12 +6,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { SvelteMap } from 'svelte/reactivity'
 import { plural } from './format'
 import { serverSong } from './lyricsources'
-import type { Track } from './library.svelte'
-import { nav, toast } from './nav.svelte'
+import { albumKey, type Track } from './library.svelte'
+import { nav, toast, type Route } from './nav.svelte'
 import { queue, type Kept } from './queue.svelte'
 import { remoteTrack } from './radio.svelte'
 import { whenPlayed } from './stats.svelte'
 import type { Item } from './ytmusic.svelte'
+import { why } from './why'
 
 export interface Server { id: string; kind: 'subsonic' | 'jellyfin'; address: string; user: string; name: string; ready: boolean }
 interface Song {
@@ -92,6 +93,14 @@ export const forgetPages = () => pages.clear()
 /** Where a song is on its server, as far as pages have shown it. */
 const places = new Map<string, { album: string | null; artist: string | null }>()
 export const placeOf = (t: Track) => places.get(t.path)
+/** Where a song's album is: in the library, on its server, or nowhere Qistara knows. */
+export function albumRoute(t: Track): Route | null {
+  if (t.id > 0) return { name: 'album', key: albumKey(t) }
+  const s = serverSong(t.path)
+  if (!s || !t.album) return null
+  const id = placeOf(t)?.album
+  return id ? { name: 'serverPage', server: s.server, kind: 'album', id } : { name: 'server', id: s.server, tab: `?${t.album}` }
+}
 export const openPage = (server: string, kind: 'album' | 'artist' | 'playlist', id: string) => nav.go({ name: 'serverPage', server, kind, id })
 
 /** The songs behind a card: an artist's are those of all their albums. */
@@ -111,7 +120,7 @@ export async function toggleLove(t: Track) {
   loves.set(t.path, on)
   await invoke('server_love', { path: t.path, on }).then(forgetPages, (e) => {
     loves.set(t.path, !on)
-    toast(String(e))
+    toast(why(e))
   })
 }
 whenPlayed((t) => {
@@ -149,4 +158,4 @@ export async function quickDone(on: () => boolean): Promise<Server | null> {
   return null
 }
 export const rename = (id: string, name: string) => invoke('server_rename', { id, name }).then(reload)
-export const forget = (id: string) => invoke('server_forget', { id }).then(reload, (e) => toast(String(e)))
+export const forget = (id: string) => invoke('server_forget', { id }).then(reload, (e) => toast(why(e)))

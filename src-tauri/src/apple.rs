@@ -216,8 +216,8 @@ async fn get(path: &str) -> Result<Value, String> {
     if !path.starts_with("/v1/me/library/") {
         return Err("bad path".into());
     }
-    let c = load().ok_or("Sign in to Apple Music in Providers first.")?;
-    let user = c.user_token.clone().ok_or("Sign in to Apple Music in Providers first.")?;
+    let c = load().ok_or("Sign in to Apple Music in Accounts first.")?;
+    let user = c.user_token.clone().ok_or("Sign in to Apple Music in Accounts first.")?;
     let r = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
@@ -231,7 +231,7 @@ async fn get(path: &str) -> Result<Value, String> {
         .map_err(|e| format!("network: {e}"))?;
     match r.status().as_u16() {
         200..=299 => serde_json::from_str(&r.text().await.map_err(|e| e.to_string())?).map_err(|_| "Unexpected reply from Apple Music.".into()),
-        401 | 403 => Err("Apple Music refused the sign-in. Sign in again in Providers (and check your key is a MusicKit key).".into()),
+        401 | 403 => Err("Apple Music refused the sign-in. Sign in again in Accounts (and check your key is a MusicKit key).".into()),
         429 => Err("Apple Music is limiting requests. Try again in a minute.".into()),
         s => Err(format!("Apple Music error {s}.")),
     }

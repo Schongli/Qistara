@@ -12,7 +12,7 @@
 </script>
 
 {#if title}<h1 class="t-title">{title}</h1>{/if}
-<div class="grid" class:row data-scroll={row || undefined}>
+<div class="grid" class:row data-scroll={row || undefined} role="list">
   {#each albums as a (a.key)}
     <div class="tile" data-key={a.key} oncontextmenu={(e) => openMenu(e, trackMenu(a.tracks, { album: a }))} role="listitem">
       <div class="cover">

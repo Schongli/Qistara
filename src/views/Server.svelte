@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // One of your music servers: its newest, most played and all its albums, its artists, playlists and the songs you love
   // there, and a search of it.
   import Icon from '../components/Icon.svelte'
@@ -29,7 +30,7 @@
     const mine = ++turn
     page = null
     err = ''
-    ask(id, what(tab)).then((p) => mine === turn && (page = p), (e) => mine === turn && (err = String(e)))
+    ask(id, what(tab)).then((p) => mine === turn && (page = p), (e) => mine === turn && (err = why(e)))
   }
   $effect(() => {
     if (tab.startsWith('?')) query = tab.slice(1)
@@ -40,12 +41,12 @@
   async function more() {
     const was = page
     if (!was) return
-    const next = await ask(id, what(tab, was.items.length)).catch((e) => (toast(String(e)), { ...was, items: [], more: false }))
+    const next = await ask(id, what(tab, was.items.length)).catch((e) => (toast(why(e)), { ...was, items: [], more: false }))
     if (page === was) page = { ...was, items: [...was.items, ...next.items], more: next.more }
   }
-  const songs = (get: () => Promise<Page>) => get().then((p) => (p.tracks.length ? shuffle(p.tracks) : toast(tx('Nothing to play here.'))), (e) => toast(String(e)))
+  const songs = (get: () => Promise<Page>) => get().then((p) => (p.tracks.length ? shuffle(p.tracks) : toast(tx('Nothing to play here.'))), (e) => toast(why(e)))
   const open = (i: Item) => openPage(id, i.kind as 'album', i.id)
-  const play = (i: Item) => void cardTracks(id, i).then((t) => queue.play(t), (e) => toast(String(e)))
+  const play = (i: Item) => void cardTracks(id, i).then((t) => queue.play(t), (e) => toast(why(e)))
   const cards = $derived(tab.startsWith('?') ? [...new Set(page?.items.map((i) => i.kind))].map((k) => [k === 'artist' ? 'Artists' : 'Albums', page!.items.filter((i) => i.kind === k)] as const) : [['', page?.items ?? []] as const])
 </script>
 

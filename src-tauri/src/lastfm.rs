@@ -55,10 +55,19 @@ pub async fn call(creds: &Creds, method: &str, mut params: BTreeMap<&str, String
         .map_err(|e| format!("network: {e}"))?;
     let body = r.text().await.map_err(|e| e.to_string())?;
     let j: serde_json::Value = serde_json::from_str(&body).map_err(|_| format!("unexpected reply from Last.fm: {body:.120}"))?;
-    match j.get("error") {
+    match j["error"].as_u64() {
+        // since December 2026
+        Some(33) => Err(PRO.into()),
         Some(code) => Err(format!("Last.fm error {code}: {}", j["message"].as_str().unwrap_or(""))),
         None => Ok(j),
     }
+}
+
+pub const PRO: &str = "Last.fm now wants the owner of an API key to have Last.fm Pro. ListenBrainz, below, does the same for free.";
+
+/// Whether Last.fm will never take this one (bad or missing details): it mustn't hold up the rest.
+pub fn hopeless(e: &str) -> bool {
+    ["Last.fm error 6:", "Last.fm error 7:"].iter().any(|c| e.starts_with(c))
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
@@ -91,6 +100,12 @@ mod tests {
         let p = BTreeMap::from([("method", "auth.getToken".to_string()), ("api_key", "abc".to_string()), ("format", "json".to_string())]);
         let expect = format!("{:x}", md5::compute(b"api_keyabcmethodauth.getTokensecret"));
         assert_eq!(sign(&p, "secret"), expect);
+    }
+
+    #[test]
+    fn knows_which_scrobbles_are_worth_keeping() {
+        assert!(hopeless("Last.fm error 6: Invalid parameters") && hopeless("Last.fm error 7: Invalid resource specified"));
+        assert!(!hopeless("Last.fm error 11: Service Offline") && !hopeless("network: timed out") && !hopeless(PRO) && !hopeless("Last.fm error 60: made up"));
     }
 
     #[test]

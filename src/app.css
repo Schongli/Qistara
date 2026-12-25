@@ -15,7 +15,7 @@
   --fill: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.06));
   --fill-2: light-dark(rgba(0, 0, 0, 0.085), rgba(255, 255, 255, 0.1));
   --text: light-dark(#1d1d1f, #f1f3f9);
-  --text-2: light-dark(#6e6e73, #8e95a5);
+  --text-2: light-dark(#616166, #9aa1b0);
   --text-3: light-dark(#a1a1a6, #646b7b);
   --sep: light-dark(rgba(0, 0, 0, 0.085), rgba(170, 180, 210, 0.12));
   /* burnished brass; a custom accent is set inline, made readable for the theme in use */

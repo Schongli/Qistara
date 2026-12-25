@@ -10,7 +10,7 @@
   // keep the menu inside the window, flipping at the right/bottom edges
   $effect(() => {
     if (!menu.open || !el) return
-    const r = el.getBoundingClientRect()
+    const r = { width: el.offsetWidth, height: el.offsetHeight } // (not its box on screen: that is still growing)
     pos = {
       x: Math.max(8, menu.x + r.width > innerWidth - 8 ? menu.right - r.width : menu.x),
       y: menu.y + r.height > innerHeight - 8 ? Math.max(8, menu.y - r.height) : menu.y,

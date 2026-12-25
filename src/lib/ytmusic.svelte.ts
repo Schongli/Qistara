@@ -10,6 +10,7 @@ import { kvLoad, kvSet } from './persist'
 import { nav, toast } from './nav.svelte'
 import { videoId, videoTrack } from './youtube.svelte'
 import type { Track } from './library.svelte'
+import { why } from './why'
 
 export interface Ref { name: string; id: string | null }
 export interface Item {
@@ -94,7 +95,7 @@ export async function loadHome(again = false) {
     ytm.home = r.shelves
     ytm.more = r.more
   } catch (e) {
-    ytm.error = String(e)
+    ytm.error = why(e)
   } finally {
     ytm.loading = false
   }
@@ -138,7 +139,7 @@ export async function loadLibrary(again = false) {
   try {
     ytm.library = await invoke<Shelf[]>('ytm_library', { hl: hl() })
   } catch (e) {
-    ytm.libraryError = String(e)
+    ytm.libraryError = why(e)
   }
 }
 
@@ -174,7 +175,7 @@ export async function playItem(i: Item, shuffle = false) {
     if (!p.tracks.length) return toast(tx('Nothing to play here.'))
     await playPage(p, shuffle)
   } catch (e) {
-    toast(String(e))
+    toast(why(e))
   }
 }
 
@@ -207,7 +208,7 @@ export async function startRadio(t: Track) {
     const more = await radioFor(t)
     await queue.play([t, ...more.filter((m) => m.id !== t.id)])
   } catch (e) {
-    toast(String(e))
+    toast(why(e))
   }
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // "Music Video…" on a song: link a video to it, from YouTube (a pasted link or a search) or from your library.
   // The song keeps playing from its own file; the video shows over it (musicvideo.svelte.ts).
   import { invoke } from '@tauri-apps/api/core'
@@ -34,7 +35,7 @@
       const q = `${track.artist} ${track.title} official music video`
       found = (await invoke<Video[]>('youtube_search', { query: q, cookies: ytCookies() })).slice(0, 5)
     } catch (e) {
-      error = String(e)
+      error = why(e)
     } finally {
       busy = false
     }

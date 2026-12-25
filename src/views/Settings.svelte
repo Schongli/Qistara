@@ -1,5 +1,6 @@
 <script lang="ts">
   import { systemLanguage, tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   import { KEY_STORE, SHOWS_VIDEO, SYSTEM } from '../lib/os'
   import { tick } from 'svelte'
   import { ask, open, save } from '@tauri-apps/plugin-dialog'
@@ -105,7 +106,7 @@
           settings.backdropArt = await invoke<string>('backdrop_set', { path })
           settings.backdrop = 'picture'
         } catch (e) {
-          backdropError = String(e)
+          backdropError = why(e)
         }
       }
     } else settings.backdrop = to as typeof settings.backdrop
@@ -181,7 +182,7 @@
       const text = tx('This replaces your playlists, history and settings with the backup’s: {0} and {1}. Qistara then restarts. What you have now is kept beside it, as library.db.before-restore.', plural(lists, 'playlist'), plural(songs, 'file'))
       if (await ask(text, { title: tx('Restore this backup?'), kind: 'warning', okLabel: tx('Restore') })) await invoke('backup_restore', { path })
     } catch (e) {
-      backupNote = String(e)
+      backupNote = why(e)
     }
   }
 
@@ -219,7 +220,7 @@
     if (shown('lyrics')) refreshDict()
   })
   async function removeDict() {
-    await invoke('japanese_remove').catch((e) => (learn.error = String(e)))
+    await invoke('japanese_remove').catch((e) => (learn.error = why(e)))
     refreshDict()
   }
 
@@ -233,7 +234,7 @@
       key = secret = ''
       await refresh()
     } catch (e) {
-      lastfm.error = String(e)
+      lastfm.error = why(e)
     }
   }
   async function logout() {
@@ -620,7 +621,7 @@
               <button class="btn primary press" disabled={!packPick} onclick={addPack}>{tx('Download')}</button>
             {:else}
               <span class="txt"><span>{tx('Add a language pack')}</span><span class="hint">{tx('Lists what Mozilla offers: about 100 pairs, each to or from English.')}</span></span>
-              <button class="btn press" onclick={() => loadCatalog().catch((e) => (mt.error = String(e)))}>{tx('Show Packs')}</button>
+              <button class="btn press" onclick={() => loadCatalog().catch((e) => (mt.error = why(e)))}>{tx('Show Packs')}</button>
             {/if}
           </div>
           {#if mt.error}<p class="line hint bad">{mt.error}</p>{/if}
@@ -734,7 +735,7 @@
   .find input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--text); }
   .find input::-webkit-search-cancel-button { display: none; }
   .find:focus-within kbd { display: none; }
-  kbd { font: 600 10px var(--font); color: var(--text-3); border: 1px solid var(--sep); border-radius: var(--r-xs); padding: 1px 4px; }
+  kbd { font: 600 10px var(--font); color: var(--text-2); border: 1px solid var(--sep); border-radius: var(--r-xs); padding: 1px 4px; }
   .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-bottom: 26px; }
   .tabs button {
     display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r);

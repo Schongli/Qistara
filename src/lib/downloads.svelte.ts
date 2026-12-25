@@ -8,6 +8,7 @@ import { addFolder, lib } from './library.svelte'
 import { toast } from './nav.svelte'
 import { kvLoad, kvSet } from './persist'
 import { settings } from './settings.svelte'
+import { why } from './why'
 
 // What a download keeps (ytdlp.rs Choice): video up to a height, or audio as published or as MP3.
 export type VideoQ = 'best' | '2160' | '1440' | '1080' | '720' | '480' | '360' | '240'
@@ -146,7 +147,7 @@ export async function install(tool: Tool) {
     if (tool === 'deno') await invoke('mpv_ytdl_sign_in', { cookies: settings.ytCookies }).catch(() => {})
     await refreshTools()
   } catch (e) {
-    dl.error = String(e)
+    dl.error = why(e)
   } finally {
     dl.installing = ''
   }
@@ -159,7 +160,7 @@ export async function updateYtdlp() {
     toast(await invoke<string>('ytdlp_update'))
     await refreshTools()
   } catch (e) {
-    dl.error = String(e)
+    dl.error = why(e)
   } finally {
     dl.updating = false
   }
@@ -187,7 +188,7 @@ export async function add(urls: string[], choice: Choice, dest: string, addToLib
     if (said) progress(said)
     if (addToLibrary && !inLibrary(dest)) await addFolder(dest)
   } catch (e) {
-    dl.error = String(e)
+    dl.error = why(e)
   }
 }
 

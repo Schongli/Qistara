@@ -99,7 +99,7 @@ fn library(lib: State<Lib>) -> Res<Library> {
   })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn add_folder(app: AppHandle, lib: State<Lib>, path: String) -> Res<()> {
   lib.db.lock().unwrap().execute("INSERT OR IGNORE INTO folders VALUES (?1)", [&path]).map_err(err)?;
   watch(&app);
@@ -107,7 +107,7 @@ fn add_folder(app: AppHandle, lib: State<Lib>, path: String) -> Res<()> {
   Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remove_folder(app: AppHandle, lib: State<Lib>, path: String) -> Res<()> {
   lib.db.lock().unwrap().execute("DELETE FROM folders WHERE path = ?1", [&path]).map_err(err)?;
   watch(&app);
@@ -405,10 +405,19 @@ async fn lastfm_scrobble(lib: State<'_, Lib>, lock: State<'_, ScrobbleLock>, s: 
     db::kv_get(&db, "lastfm.queue").ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
   };
   pending.push(s);
-  let mut left = Vec::new();
+  let (mut left, mut refused) = (Vec::new(), None);
   for item in pending {
-    if !left.is_empty() || lastfm::call(&c, "track.scrobble", lastfm::scrobble_params(&item)).await.is_err() {
+    if refused.is_some() {
       left.push(item); // keep order: once one fails, the rest wait too
+      continue;
+    }
+    match lastfm::call(&c, "track.scrobble", lastfm::scrobble_params(&item)).await {
+      Ok(_) => {}
+      Err(e) if lastfm::hopeless(&e) => log::warn!("{e} (a scrobble Last.fm won't take is left out)"),
+      Err(e) => {
+        left.push(item);
+        refused = Some(e);
+      }
     }
   }
   // keep the newest 2800: Last.fm ignores scrobbles older than two weeks anyway
@@ -416,7 +425,11 @@ async fn lastfm_scrobble(lib: State<'_, Lib>, lock: State<'_, ScrobbleLock>, s: 
   left.drain(..excess);
   let db = lib.db.lock().unwrap();
   db::kv_set(&db, "lastfm.queue", &serde_json::to_string(&left).map_err(err)?).map_err(err)?;
-  Ok(left.len())
+  // no connection is nothing to report: they go along with the next one
+  match refused {
+    Some(e) if e == lastfm::PRO => Err(e),
+    _ => Ok(left.len()),
+  }
 }
 
 /// Saves an exported playlist where the user chose. Only .m3u/.m3u8 files can be written this way.
@@ -429,13 +442,17 @@ fn write_playlist(path: String, text: String) -> Res<()> {
   std::fs::write(&path, text.as_bytes()).map_err(err)
 }
 
-/// Reads a text file the user picked: an Equalizer APO / AutoEQ preset, or an M3U playlist (any encoding).
-#[tauri::command]
+/// Reads a text file the user picked: an Equalizer APO / AutoEQ preset (.txt), or an M3U playlist (any encoding).
+#[tauri::command(async)]
 fn read_text(path: String, playlist: Option<bool>) -> Res<String> {
-  let (max, what) = if playlist == Some(true) { (16 << 20, "a playlist") } else { (1 << 20, "a preset") };
+  let (max, kinds) = if playlist == Some(true) { (16 << 20, &["m3u", "m3u8"][..]) } else { (1 << 20, &["txt"][..]) };
+  let ext = Path::new(&path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+  if !kinds.contains(&ext.as_str()) {
+    return Err(format!("Choose a .{} file.", kinds[0]));
+  }
   let m = std::fs::metadata(&path).map_err(err)?;
   if m.len() > max {
-    return Err(format!("This file is too large to be {what}."));
+    return Err("This file is too large.".into());
   }
   Ok(lyrics::decode_text(&std::fs::read(&path).map_err(err)?))
 }
@@ -710,8 +727,11 @@ fn rescan(app: AppHandle) {
   });
 }
 
+/// Not on the window's thread: a folder on a network drive that's away can take half a minute to say so.
 fn watch(app: &AppHandle) {
   let lib = app.state::<Lib>();
+  // one at a time, so the last one sees every folder there is
+  let mut watcher = lib.watcher.lock().unwrap();
   let folders = db::folders(&lib.db.lock().unwrap()).unwrap_or_default();
   let h = app.clone();
   match new_debouncer(Duration::from_secs(3), move |res: notify_debouncer_mini::DebounceEventResult| {
@@ -725,7 +745,7 @@ fn watch(app: &AppHandle) {
           log::warn!("cannot watch {f}: {e}");
         }
       }
-      *lib.watcher.lock().unwrap() = Some(d);
+      *watcher = Some(d);
     }
     Err(e) => log::warn!("folder watcher unavailable: {e}"),
   }
@@ -838,7 +858,8 @@ pub fn run() {
       desktop::open(app.handle(), std::env::args().skip(1), &std::env::current_dir().unwrap_or_default());
       ytdlp::sweep_cookies(app.handle());
       ytdlp::maintain(app.handle());
-      watch(app.handle());
+      let h = app.handle().clone();
+      std::thread::spawn(move || watch(&h));
       rescan(app.handle().clone());
       let controls = app.get_webview_window("main").and_then(|w| media_keys::init(&w));
       app.manage(media_keys::Media(Mutex::new(controls)));

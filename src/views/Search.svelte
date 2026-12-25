@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   import { activate } from '../lib/touch'
   import Artwork from '../components/Artwork.svelte'
   import AlbumGrid from './AlbumGrid.svelte'
@@ -78,7 +79,7 @@
 {/if}
 {#each there as { s, p } (s.id)}
   <h2 class="t-h2 on">{tx('On {0}', serverName(s))}</h2>
-  {#if p.items.length}<RemoteGrid items={p.items} row onopen={(i) => openPage(s.id, i.kind as 'album', i.id)} onplay={(i) => void cardTracks(s.id, i).then((t) => queue.play(t), (e) => toast(tx(String(e))))} menu={(i) => serverMenu(s.id, i)} />{/if}
+  {#if p.items.length}<RemoteGrid items={p.items} row onopen={(i) => openPage(s.id, i.kind as 'album', i.id)} onplay={(i) => void cardTracks(s.id, i).then((t) => queue.play(t), (e) => toast(why(e)))} menu={(i) => serverMenu(s.id, i)} />{/if}
   {#if p.tracks.length}<TrackTable tracks={p.tracks.slice(0, 12)} />{/if}
 {/each}
 {#if q && !knowsLink(q)}

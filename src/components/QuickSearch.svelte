@@ -53,7 +53,7 @@
   const song = (t: Track): Choice => ({ id: `song-${t.id}`, label: t.title, sub: [t.artist, t.album].filter(Boolean).join(' — '), art: t.art, run: (also) => (also ? queue.playNext([t]) : queue.play([t])) })
   const album = (a: Album): Choice => ({ id: `album-${a.key}`, label: a.title, sub: a.artist, art: a.art, run: (also) => (also ? queue.playNext(a.tracks) : nav.go({ name: 'album', key: a.key })) })
 
-  /** The YouTube songs Qistara knows: in your playlists, saved, or played before. */
+  /** The songs Qistara knows that aren't files, YouTube's and your servers': in your playlists, saved, or played before. */
   const known = $derived([...new Map([...lib.streams.values(), ...saved.songs].map((s) => [s.path, s])).values()])
   const groups = $derived.by(() => {
     if (knowsLink(query)) return [{ title: tx('Link'), items: [isYouTubeLink(query) ? act('link', tx('Open this link'), 'YoutubeLogo', () => followLink(query)) : act('link', tx('Import this playlist'), 'Playlist', () => followLink(query))] }]
@@ -63,7 +63,7 @@
     const pick = (list: Choice[], n: number) => best(q, list, (c) => [c.label], n)
     return [
       { title: tx('Songs'), items: r.songs.slice(0, 6).map(song) },
-      { title: tx('YouTube songs'), items: yt.map((s) => entryTrack(s.path) ?? null).filter((t): t is Track => !!t).map(song) },
+      { title: tx('Streamed songs'), items: yt.map((s) => entryTrack(s.path) ?? null).filter((t): t is Track => !!t).map(song) },
       { title: tx('Albums'), items: r.albums.slice(0, 4).map(album) },
       { title: tx('Artists'), items: r.artists.slice(0, 4).map((a) => ({ id: `artist-${a.name}`, label: a.name, art: a.art, round: true, run: (also: boolean) => (also ? queue.playNext(a.albums.flatMap((x) => x.tracks)) : nav.go({ name: 'artists', artist: a.name })) })) },
       { title: tx('Playlists'), items: best(q, lib.playlists, (p) => [p.name], 4).map((p) => ({ id: `list-${p.id}`, label: p.name, icon: p.rules ? 'Sparkle' : 'Playlist', run: (also: boolean) => (also ? queue.playNext(playlistTracks(p)) : nav.root({ name: 'playlist', id: p.id })) })) },

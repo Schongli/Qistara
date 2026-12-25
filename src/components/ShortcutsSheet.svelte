@@ -50,7 +50,7 @@
               {#if s.fixed || s.group === 'Video'}
                 <kbd>{display(s.keys, mac)}</kbd>
               {:else}
-                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label={tx('Change the keys for {0}', tx(s.label))} onclick={() => { changing = changing === s ? null : s; note = '' }}>
+                <button class="press" class:own={s.keys in settings.keys} class:rec={changing === s} aria-label={tx('{0}: change the keys for {1}', display(keysOf(s.keys, settings.keys), mac) || tx('None'), tx(s.label))} onclick={() => { changing = changing === s ? null : s; note = '' }}>
                   <kbd>{changing === s ? tx('Press keys…') : display(keysOf(s.keys, settings.keys), mac) || tx('None')}</kbd>
                 </button>
               {/if}

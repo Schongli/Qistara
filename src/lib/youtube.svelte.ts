@@ -14,6 +14,7 @@ import type { Track } from './library.svelte'
 import { endedEarly, lastReason, LIVE, streamedId } from './streamend'
 import { youtubeSongId } from './lyricsources'
 import { serverTrack } from './servers.svelte'
+import { why } from './why'
 
 type Video = { id: string; title: string; channel: string; duration: number | null }
 
@@ -69,7 +70,7 @@ async function run(title: string, cmd: string, args: Record<string, string>) {
     yt.tracks = (await invoke<Video[]>(cmd, { ...args, cookies: ytCookies() })).map(ytTrack)
     yt.title = title
   } catch (e) {
-    yt.error = String(e)
+    yt.error = why(e)
   } finally {
     yt.loading = false
   }

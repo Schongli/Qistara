@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // "Import from a Link…": a shared Spotify, Apple Music, Tidal or Deezer playlist becomes one of yours, played from your
   // own files where you have the song and from YT Music where you don't.
   import Artwork from './Artwork.svelte'
@@ -71,7 +72,7 @@
     <input bind:value={text} {@attach first} placeholder="https://open.spotify.com/playlist/…" aria-label={tx('Link to the playlist')} spellcheck="false" disabled={done !== null} />
     {#if !shared}<button class="btn press" disabled={!text.trim() || looking}>{looking ? tx('Reading…') : tx('Read')}</button>{/if}
   </form>
-  {#if err}<p class="err" role="alert">{tx(err)}</p>{/if}
+  {#if err}<p class="err" role="alert">{why(err)}</p>{/if}
   {#if shared}
     <div class="found">
       <Artwork art={null} src={shared.image} size="96px" radius="var(--r)" shadow={false} />

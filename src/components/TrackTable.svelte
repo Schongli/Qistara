@@ -11,7 +11,7 @@
   import { videoId, watchTrack } from '../lib/youtube.svelte'
   import { loveAny, lovedAny } from '../lib/ytsaved.svelte'
   import { dropzone, type Drag } from '../lib/dnd.svelte'
-  import { Selection, songRow } from '../lib/rows.svelte'
+  import { Selection, songGrid, songRow } from '../lib/rows.svelte'
   import { plural, time } from '../lib/format'
   import { settings } from '../lib/settings.svelte'
   import VirtualList from './VirtualList.svelte'
@@ -30,7 +30,7 @@
   const rowHeight = $derived(50 * (settings.density === 'compact' ? 0.7778 : 1))
 </script>
 
-<div class="table" class:counts class:numbered class:removable={!!onremove} role="list" data-rows>
+<div class="table" class:counts class:numbered class:removable={!!onremove} {...songGrid(tracks.length)}>
   <VirtualList items={tracks} {rowHeight} page overscan={8}>
     {#snippet empty()}<p class="t-sub empty">{tx('No songs here yet.')}</p>{/snippet}
     {#snippet row(t: Track, i: number)}
@@ -46,27 +46,27 @@
       class="row drop-line"
       class:on
       class:sel={sel.has(i, tracks)}
-      role="listitem"
+      aria-current={on || undefined}
       {...hover}
       {...row}
       onpointerdown={(e) => { hover?.onpointerdown(); row.onpointerdown(e) }}
       {@attach dropzone({ takes: (d) => !!ondropped && d.tracks.length > 0, drop: (d, after) => ondropped?.(d, i, after) })}
     >
-      <span class="num">{#if on}<Playing paused={mpv.pause} />{:else}{numbered ? (t.track ?? '') : i + 1}{/if}</span>
+      <span role="gridcell" class="num">{#if on}<Playing paused={mpv.pause} />{:else}{numbered ? (t.track ?? '') : i + 1}{/if}</span>
       {#if !numbered}<Artwork art={t.art} size="34px" radius="4px" shadow={false} />{/if}
-      <span class="txt"><span class="ellipsis">{t.title}</span><span class="t-sub ellipsis">{t.artist}</span></span>
-      {#if !numbered}<span class="album t-sub ellipsis">{t.album}</span>{/if}
-      {#if counts}<span class="plays t-sub">{plural(counts.get(t.id) ?? 0, "play")}</span>{/if}
-      <span class="rate">
+      <span role="gridcell" class="txt"><span class="ellipsis">{t.title}</span><span class="t-sub ellipsis">{t.artist}</span></span>
+      {#if !numbered}<span role="gridcell" class="album t-sub ellipsis">{t.album}</span>{/if}
+      {#if counts}<span role="gridcell" class="plays t-sub">{plural(counts.get(t.id) ?? 0, "play")}</span>{/if}
+      <span role="gridcell" class="rate">
         {#if !remote}<Stars value={t.rating} onchange={(v) => rate(t, v)} />
         {:else if yt && SHOWS_VIDEO}<button class="watch" aria-label={tx('Watch the video of {0}', t.title)} title={tx('Watch video')} onclick={() => queue.play([watchTrack(t)!])}><Icon name="FilmStrip" size={15} /></button>{/if}
       </span>
-      {#if loved === null}<span></span>{:else}
-        <button class="heart" class:loved aria-label={label} title={label} aria-pressed={loved} onclick={() => loveAny(t)}><Icon name="Heart" size={14} weight={loved ? 'fill' : 'regular'} /></button>
-      {/if}
-      <span class="tm t-sub">{time(t.duration)}</span>
+      <span role="gridcell" class="love">
+        {#if loved !== null}<button class="heart" class:loved aria-label={label} title={label} aria-pressed={loved} onclick={() => loveAny(t)}><Icon name="Heart" size={14} weight={loved ? 'fill' : 'regular'} /></button>{/if}
+      </span>
+      <span role="gridcell" class="tm t-sub">{time(t.duration)}</span>
       {#if onremove}
-        <button class="rm" aria-label={tx('Remove {0} from playlist', t.title)} onclick={() => onremove([i])}><Icon name="X" size={12} weight="bold" /></button>
+        <span role="gridcell"><button class="rm" aria-label={tx('Remove {0} from playlist', t.title)} onclick={() => onremove([i])}><Icon name="X" size={12} weight="bold" /></button></span>
       {/if}
     </div>
     {/snippet}
@@ -77,12 +77,12 @@
   .table { border-top: 1px solid var(--sep); }
   .table.counts { --plays: 72px; }
   .table.removable { --rm: 22px; }
-  /* an album's own songs: one cover and one name for all of them are above */
-  .table.numbered { --art:; --album:; }
   .row {
-    display: grid; grid-template-columns: 28px var(--art, 34px) minmax(160px, 2fr) var(--album, minmax(100px, 1.4fr)) var(--plays,) 78px 26px 48px var(--rm,);
+    display: grid; grid-template-columns: 28px 34px minmax(160px, 2fr) minmax(100px, 1.4fr) var(--plays,) 78px 26px 48px var(--rm,);
     align-items: center; gap: 12px; height: 100%; padding: 0 8px; border-radius: var(--r);
   }
+  /* an album's own songs: one cover and one name for all of them are above */
+  .numbered .row { grid-template-columns: 28px minmax(160px, 1fr) 78px 26px 48px; }
   .row:hover { background: var(--fill); }
   .row.on .txt > :first-child { color: var(--accent); }
   .row.sel { background: var(--fill-2); }
@@ -104,7 +104,8 @@
   .empty { padding: 16px 8px; }
   @media (hover: none) { .rate, .heart, .rm { opacity: 1; } }
   @media (max-width: 600px) {
-    .row { grid-template-columns: 22px var(--art, 34px) minmax(0, 1fr) auto auto; gap: 10px; padding: 0 4px; }
-    .album, .plays, .rate, .heart, .row > span:empty:not(.num) { display: none; }
+    .row { grid-template-columns: 22px 34px minmax(0, 1fr) auto auto; gap: 10px; padding: 0 4px; }
+    .numbered .row { grid-template-columns: 22px minmax(0, 1fr) auto auto; }
+    .album, .plays, .rate, .love { display: none; }
   }
 </style>

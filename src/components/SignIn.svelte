@@ -1,7 +1,9 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // Signing in to one of your music servers with its address, your name and password, or on Jellyfin with a Quick Connect
   // code. What the server is, is found out from its address before anything of yours is sent.
+  import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import { isLan } from '../lib/lan'
   import { KEY_STORE } from '../lib/os'
@@ -40,6 +42,8 @@
     else found = r
   }
   $effect(() => {
+    // what was found belongs to the address it was found at
+    if (address.trim() !== untrack(() => looked)) found = null
     if (!address.trim()) return
     // once you stop typing, so the name and the password find out sooner than Sign In would
     const t = setTimeout(look, 900)
@@ -107,7 +111,7 @@
     {#if found?.address.startsWith('http://') && !isLan(found.address)}
       <p class="warn">{tx('This address isn’t encrypted (http://): someone on the way could read your sign-in. Use https:// if the server has it.')}</p>
     {/if}
-    {#if err}<p class="err" role="alert">{tx(err)}</p>{/if}
+    {#if err}<p class="err" role="alert">{why(err)}</p>{/if}
     <div class="acts">
       <button class="btn primary big press" disabled={busy || !address.trim() || !user.trim() || (!password && found?.kind !== 'jellyfin')}>{busy ? tx('Signing In…') : tx('Sign In')}</button>
       {#if found?.kind === 'jellyfin'}<button type="button" class="btn big press" onclick={quick}>{tx('Use a code (Quick Connect)')}</button>{/if}

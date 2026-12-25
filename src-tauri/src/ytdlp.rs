@@ -1055,7 +1055,7 @@ impl Drop for CookieCopy {
 
 /// Reads `path` if it's a real cookies export (never a file of yours yt-dlp could overwrite).
 fn cookie_text(path: &str) -> Result<String, String> {
-    let gone = || "The cookies file isn't there anymore. Choose it again in Providers.".to_string();
+    let gone = || "The cookies file isn't there anymore. Choose it again in Accounts.".to_string();
     let p = Path::new(path);
     if !path.to_ascii_lowercase().ends_with(".txt") || std::fs::metadata(p).map_err(|_| gone())?.len() > 4 * 1024 * 1024 {
         return Err(gone());

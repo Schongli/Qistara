@@ -141,7 +141,7 @@
   </button>
 {/snippet}
 
-<nav class="side" class:open={ui.drawer} class:rail aria-label={tx('Library')}>
+<nav class="side" class:open={ui.drawer} class:rail aria-label={tx('Sidebar')}>
   <div class="brand" data-tauri-drag-region>
     <Logo size={22} />
     <span data-tauri-drag-region>Qistara</span>

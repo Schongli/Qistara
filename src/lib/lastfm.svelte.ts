@@ -7,6 +7,7 @@ import { whenPlayed } from './stats.svelte'
 import { lock } from './player.svelte'
 import type { Track } from './library.svelte'
 import { lookupSong, youtubeSongId } from './lyricsources'
+import { why } from './why'
 
 export const lastfm = $state({ configured: false, user: null as string | null, waiting: false, error: '', pending: 0 })
 
@@ -25,13 +26,13 @@ export async function connectListenBrainz(token: string) {
   try {
     listenbrainz.user = await invoke<string>('listenbrainz_connect', { token })
   } catch (e) {
-    listenbrainz.error = String(e)
+    listenbrainz.error = why(e)
   } finally {
     listenbrainz.busy = false
   }
 }
 export async function leaveListenBrainz() {
-  await invoke('listenbrainz_logout').catch((e) => (listenbrainz.error = String(e)))
+  await invoke('listenbrainz_logout').catch((e) => (listenbrainz.error = why(e)))
   Object.assign(listenbrainz, { user: null, pending: 0 })
 }
 
@@ -58,8 +59,8 @@ $effect.root(() => {
 whenPlayed((t, startedAt) => {
   if (!eligible(t)) return
   const listen = payload(t, Math.floor(startedAt))
-  if (lastfm.user) invoke<number>('lastfm_scrobble', listen).then((n) => (lastfm.pending = n), (e) => (lastfm.error = String(e)))
-  if (listenbrainz.user) invoke<number>('listenbrainz_listen', listen).then((n) => (listenbrainz.pending = n), (e) => (listenbrainz.error = String(e)))
+  if (lastfm.user) invoke<number>('lastfm_scrobble', listen).then((n) => (lastfm.pending = n), (e) => (lastfm.error = why(e)))
+  if (listenbrainz.user) invoke<number>('listenbrainz_listen', listen).then((n) => (listenbrainz.pending = n), (e) => (listenbrainz.error = why(e)))
 })
 
 export async function connect() {
@@ -68,7 +69,7 @@ export async function connect() {
     await invoke('lastfm_begin')
     lastfm.waiting = true
   } catch (e) {
-    lastfm.error = String(e)
+    lastfm.error = why(e)
   }
 }
 

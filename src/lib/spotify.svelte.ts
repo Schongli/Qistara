@@ -7,6 +7,7 @@ import { queue } from './queue.svelte'
 import { kvSet } from './persist'
 import type { RemoteTrack } from './spotify'
 import { importInto, type ImportResult } from './imports.svelte'
+import { why } from './why'
 
 export interface SpPlaylist { id: string; name: string; tracks: number; image: string | null }
 export interface SpPlayer {
@@ -47,11 +48,9 @@ refresh()
 // the sign-in finishes in the browser; Rust reports back with null (connected) or an error
 listen<string | null>('spotify-changed', async (e) => {
   spotify.waiting = false
-  spotify.error = e.payload ?? ''
+  spotify.error = e.payload ? why(e.payload) : ''
   await refresh()
 })
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export async function setClient(clientId: string) {
   spotify.error = ''
@@ -59,7 +58,7 @@ export async function setClient(clientId: string) {
     await invoke('spotify_set_client', { clientId })
     await refresh()
   } catch (e) {
-    spotify.error = message(e)
+    spotify.error = why(e)
   }
 }
 
@@ -69,7 +68,7 @@ export async function connect() {
     await invoke('spotify_begin')
     spotify.waiting = true
   } catch (e) {
-    spotify.error = message(e)
+    spotify.error = why(e)
   }
 }
 
@@ -90,7 +89,7 @@ export async function loadPlaylists() {
     spotify.liked = r.liked
     spotify.playlists = r.playlists
   } catch (e) {
-    spotify.error = message(e)
+    spotify.error = why(e)
   } finally {
     spotify.loading = false
   }
@@ -103,7 +102,7 @@ export async function importPlaylist(id: string, name: string) {
     const songs = await invoke<RemoteTrack[]>('spotify_tracks', { playlist: id === LIKED ? null : id })
     spotify.results = { ...spotify.results, [id]: await importInto(IMPORTS, id, name, songs) }
   } catch (e) {
-    spotify.results = { ...spotify.results, [id]: { found: 0, total: 0, missing: [], error: message(e) } }
+    spotify.results = { ...spotify.results, [id]: { found: 0, total: 0, missing: [], error: why(e) } }
   } finally {
     spotify.importing = ''
   }
@@ -115,7 +114,7 @@ export async function pollPlayer() {
     spotify.readAt = performance.now()
     spotify.remoteError = ''
   } catch (e) {
-    spotify.remoteError = message(e)
+    spotify.remoteError = why(e)
   }
 }
 
@@ -136,7 +135,7 @@ export async function control(action: Control) {
     await invoke('spotify_control', { action })
     setTimeout(pollPlayer, 500)
   } catch (e) {
-    spotify.remoteError = message(e)
+    spotify.remoteError = why(e)
   }
 }
 

@@ -10,6 +10,7 @@ import { lib, type Track } from './library.svelte'
 import { toast } from './nav.svelte'
 import { SHOWS_VIDEO } from './os'
 import { listenTrack, videoId, watchTrack } from './youtube.svelte'
+import { why } from './why'
 export { parseVideoId } from './videolink'
 
 /** yt: a YouTube video id; video: a video in the library; offset: seconds the song starts after the video does. */
@@ -62,7 +63,7 @@ async function attach(t: Track) {
     await cmd('video-add', src, 'select')
     mv.showing = true
   } catch (e) {
-    toast(tx("Couldn't show the music video: {0}", e instanceof Error ? e.message : e))
+    toast(tx("Couldn't show the music video: {0}", why(e)))
   } finally {
     if (mine === attaching) mv.busy = false
   }

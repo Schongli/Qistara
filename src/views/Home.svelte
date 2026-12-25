@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // Home: the song that plays (or played last) on its beam, what you go back to, then what's new from the artists you
   // follow, what you heard on YouTube lately, and your newest and most played albums.
   import AlbumGrid from './AlbumGrid.svelte'
@@ -154,7 +155,7 @@
     {#if p.items.length}
       <section>
         <div class="head"><h2 class="t-h2">{tx('New on {0}', serverName(s))}</h2><button class="see press" onclick={() => nav.root({ name: 'server', id: s.id })}>{tx('See all')}</button></div>
-        <RemoteGrid items={p.items.slice(0, 18)} row onopen={(i) => openPage(s.id, 'album', i.id)} onplay={(i) => void cardTracks(s.id, i).then((t) => queue.play(t), (e) => toast(tx(String(e))))} menu={(i) => serverMenu(s.id, i)} />
+        <RemoteGrid items={p.items.slice(0, 18)} row onopen={(i) => openPage(s.id, 'album', i.id)} onplay={(i) => void cardTracks(s.id, i).then((t) => queue.play(t), (e) => toast(why(e)))} menu={(i) => serverMenu(s.id, i)} />
       </section>
     {/if}
   {:catch}<!-- the server is off or out of reach: its own page says so -->{/await}

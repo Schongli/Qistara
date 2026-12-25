@@ -122,13 +122,22 @@ $effect.root(() => {
   })
   $effect(() => {
     const snapshot = $state.snapshot(settings)
-    if (!state.loaded) return
-    untrack(() => {
-      kvSet('settings', snapshot)
-      if (mpv.ready) applyAudio()
-    })
+    if (state.loaded) save(snapshot)
   })
+  // only what mpv is told: an accent or a zoom has nothing to do with the sound
   $effect(() => {
+    void [settings.bitPerfect, settings.soundCheck, settings.passthrough, settings.hwdec]
     if (mpv.ready && state.loaded) untrack(applyAudio)
   })
 })
+
+/** Saves at once, then at most every 0.4 s while a slider is dragged; the last value always. */
+let saved = 0
+let later: ReturnType<typeof setTimeout>
+function save(snapshot: Settings) {
+  clearTimeout(later)
+  const wait = saved + 400 - Date.now()
+  if (wait > 0) return void (later = setTimeout(() => save(snapshot), wait))
+  saved = Date.now()
+  void kvSet('settings', snapshot)
+}

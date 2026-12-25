@@ -41,14 +41,41 @@ interface Options {
 const names = (tracks: Track[]) => (tracks.length > 1 ? plural(tracks.length, 'song') : tracks[0].title)
 const coarse = typeof matchMedia === 'undefined' ? null : matchMedia('(pointer: coarse)')
 
-/** Spread onto the row of `list[i]`. */
+/** Spread onto what holds a list's rows: a grid to a screen reader, and one stop for Tab, which lands on the row you
+ *  picked or the first one in view. The arrows go on from there. */
+export const songGrid = (count: number, label = tx('Songs')) => !count ? { 'data-rows': '' } : ({
+  'data-rows': '',
+  role: 'grid',
+  tabindex: 0,
+  'aria-label': label,
+  'aria-rowcount': count,
+  'aria-multiselectable': true,
+  onfocusin(e: FocusEvent) {
+    const el = e.currentTarget as HTMLElement
+    if (e.target === el) {
+      const rows = [...el.querySelectorAll<HTMLElement>('[data-row]')]
+      const row = rows.find((r) => r.ariaSelected === 'true') ?? rows.find((r) => r.getBoundingClientRect().top > 90) ?? rows[0]
+      row?.focus()
+    }
+    // while the keyboard is inside, Shift+Tab goes on to what's before the list
+    el.tabIndex = -1
+  },
+  onfocusout(e: FocusEvent) {
+    const el = e.currentTarget as HTMLElement
+    if (!el.contains(e.relatedTarget as Node | null)) el.tabIndex = 0
+  },
+})
+
+/** Spread onto the row of `list[i]`, in a songGrid; what's in it is marked role="gridcell". */
 export function songRow(sel: Selection, list: Track[], i: number, { list: from, onremove, play, onplay = (n) => queue.play(list, n) }: Options = {}) {
   const how = (e: MouseEvent) => ({ toggle: e.ctrlKey || e.metaKey, range: e.shiftKey })
   const touched = (e: MouseEvent) => coarse?.matches || (e as PointerEvent).pointerType === 'touch'
   const onRow = (e: Event) => !(e.target as Element).closest('button, input, select')
   return {
     'data-row': i,
+    role: 'row' as const,
     tabindex: -1,
+    'aria-rowindex': i + 1,
     'aria-selected': sel.has(i, list),
     onpointerdown(e: PointerEvent) {
       if (e.pointerType === 'touch' || !onRow(e)) return

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tx } from '../lib/i18n.svelte'
+  import { why } from '../lib/why'
   // A YT Music album, playlist or artist: the header with Play, Shuffle and Radio, the songs, then the shelves.
   import Icon from '../components/Icon.svelte'
   import PageHead from '../components/PageHead.svelte'
@@ -19,7 +20,7 @@
     p = null
     err = ''
     const want = id
-    page(kind, want).then((r) => id === want && (p = r), (e) => id === want && (err = String(e)))
+    page(kind, want).then((r) => id === want && (p = r), (e) => id === want && (err = why(e)))
   }
   $effect(load)
   const tracks = $derived(p?.tracks.map(songTrack) ?? [])
@@ -28,10 +29,10 @@
   async function more() {
     const was = p
     if (!was) return
-    const next = await morePage(was).catch((e) => (toast(String(e)), { ...was, more: null }))
+    const next = await morePage(was).catch((e) => (toast(why(e)), { ...was, more: null }))
     if (p === was) p = next
   }
-  const play = (shuffle = false) => p && playPage(p, shuffle).catch((e) => toast(String(e)))
+  const play = (shuffle = false) => p && playPage(p, shuffle).catch((e) => toast(why(e)))
   const artistLink = (a: { id: string | null }) => a.id && nav.go({ name: 'ytmArtist', id: a.id })
 </script>
 

@@ -5,6 +5,7 @@ import { tx } from './i18n.svelte'
 import { invoke } from '@tauri-apps/api/core'
 import { settings, settingsLoaded } from './settings.svelte'
 import { toast } from './nav.svelte'
+import { why } from './why'
 
 export interface Account { name: string; handle: string | null; photo: string | null }
 
@@ -29,9 +30,9 @@ export async function signIn() {
     settings.ytCookies = 'account'
     toast(tx('Signed in to YouTube as {0}.', account.info.name))
   } catch (e) {
-    const why = String(e)
+    const said = String(e)
     // closing the window is how you change your mind; "busy" means it's already open (and now in front)
-    if (why !== 'closed' && why !== 'busy') account.error = why
+    if (said !== 'closed' && said !== 'busy') account.error = why(e)
   } finally {
     account.busy = false
   }

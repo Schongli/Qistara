@@ -50,11 +50,11 @@
   .backdrop::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.28); }
   header { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 4px; }
   /* the window's caption buttons (Caps.svelte) take the top right: the tabs go on a row below them */
-  :global(.has-caps) header { padding-top: 38px; }
+  :global(.has-caps) header { padding-top: calc(var(--top-h) + 4px); }
   @media (max-width: 600px) {
     .panel { position: fixed; z-index: 45; inset: 0 0 var(--player-h) 0; width: auto; border-left: 0; }
     /* the sheet starts below the caption buttons, so they stay in reach */
-    :global(.has-caps) .panel { top: 32px; }
+    :global(.has-caps) .panel { top: var(--top-h); }
     :global(.has-caps) header { padding-top: 8px; }
   }
   .tabs { display: flex; gap: 2px; min-width: 0; }

@@ -15,6 +15,7 @@
   import { plural, totalTime } from '../lib/format'
   import { albumArtist, albumKey, lib, type Entry, type Track } from '../lib/library.svelte'
   import { nav } from '../lib/nav.svelte'
+  import { albumRoute } from '../lib/servers.svelte'
   import { bars, startOf, streak, totals, type Bar, type Day } from '../lib/recap'
   import { openSearch } from '../lib/ytmusic.svelte'
 
@@ -50,7 +51,10 @@
   // "YouTube" and "YT Music" stand in for an album that isn't known
   const albums = $derived(tally((t) => (t.id > 0 || !/^(youtube|yt music)?$/i.test(t.album) ? albumKey(t) : '')))
   const openArtist = (name: string) => (lib.artists.some((a) => a.name === name) ? nav.go({ name: 'artists', artist: name }) : openSearch(name))
-  const openAlbum = (t: Track) => (t.id > 0 ? nav.go({ name: 'album', key: albumKey(t) }) : openSearch(`${t.album} ${t.artist}`))
+  const openAlbum = (t: Track) => {
+    const to = albumRoute(t)
+    return to ? nav.go(to) : openSearch(`${t.album} ${t.artist}`)
+  }
 
   const total = $derived(when && totals(when.days, period, now))
   const run = $derived(when && streak(when.days, now))
@@ -73,7 +77,7 @@
     <div><dt>{tx('Time listened')}</dt><dd>{totalTime(total.secs)}</dd></div>
     <div><dt>{tx('Plays')}</dt><dd>{total.plays.toLocaleString()}</dd></div>
     <div><dt>{tx('Days with music')}</dt><dd>{total.days.toLocaleString()}</dd></div>
-    <div><dt>{tx('Days in a row')}</dt><dd>{run.current.toLocaleString()}</dd><p class="t-sub">{tx('Longest: {0}', run.longest.toLocaleString())}</p></div>
+    <div><dt>{tx('Days in a row')}</dt><dd>{run.current.toLocaleString()}</dd><dd class="t-sub">{tx('Longest: {0}', run.longest.toLocaleString())}</dd></div>
   </dl>
   <div class="charts">
     <section>
@@ -119,7 +123,7 @@
   .tiles { display: flex; flex-wrap: wrap; gap: 8px 44px; margin: 4px 0 24px; }
   dt { font-size: 12px; color: var(--text-2); }
   dd { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
-  .tiles p { margin: 0; }
+  dd.t-sub { font-size: 12px; font-weight: 400; letter-spacing: 0; }
   .charts, .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; margin-bottom: 20px; }
   .cards { margin-bottom: 28px; }
   section { min-width: 0; padding: 14px; border-radius: var(--r-lg); background: var(--fill); }

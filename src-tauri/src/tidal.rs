@@ -115,7 +115,7 @@ async fn access(app: &AppHandle, renew: bool) -> Result<String, String> {
         && Instant::now() < *until {
             return Ok(t.clone());
         }
-    let mut c = load().filter(|c| c.refresh.is_some()).ok_or("Sign in to Tidal in Providers first.")?;
+    let mut c = load().filter(|c| c.refresh.is_some()).ok_or("Sign in to Tidal in Accounts first.")?;
     let refresh = c.refresh.clone().unwrap_or_default();
     let j = token_request(&[("grant_type", "refresh_token"), ("refresh_token", &refresh), ("client_id", &c.client_id)]).await?;
     let (token, until) = read_token(&mut c, &j)?;
@@ -154,7 +154,7 @@ async fn get(app: &AppHandle, path: &str, query: &[(&str, String)]) -> Result<Va
             _ => format!("Tidal error {status}: {why}"),
         });
     }
-    Err("Tidal keeps rejecting the sign-in. Sign in again in Providers.".into())
+    Err("Tidal keeps rejecting the sign-in. Sign in again in Accounts.".into())
 }
 
 /// Every page of a JSON:API list: (data, included by "type:id").

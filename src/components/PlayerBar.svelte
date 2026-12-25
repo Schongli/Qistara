@@ -13,7 +13,7 @@
   import { mpv, playing, seek, togglePause } from '../lib/player.svelte'
   import { queue } from '../lib/queue.svelte'
   import { nav, ui } from '../lib/nav.svelte'
-  import { albumKey } from '../lib/library.svelte'
+  import { albumRoute } from '../lib/servers.svelte'
   import { loveAny, lovedAny } from '../lib/ytsaved.svelte'
   import { videoId } from '../lib/youtube.svelte'
   import { quality, time } from '../lib/format'
@@ -22,6 +22,7 @@
 
   const t = $derived(queue.current)
   const loved = $derived(t ? lovedAny(t) : null)
+  const album = $derived(t && albumRoute(t))
   const youtube = $derived(!!t && !!videoId(t))
   const loveLabel = $derived(youtube ? (loved ? tx('Remove from saved songs') : tx('Save this song')) : loved ? tx('Unlove') : tx('Love'))
   const q = $derived(t ? quality(t) : null)
@@ -35,6 +36,7 @@
   const mute = () => (vol > 0 ? ((before = vol), setVolume(0)) : setVolume(before))
   const toggle = (p: 'lyrics' | 'queue' | 'session') => (ui.panel = ui.panel === p ? '' : p)
   let signalOpen = $state(false)
+  const badgeText = $derived(q?.badge ?? (t?.codec || tx('Info')))
   let badge = $state<HTMLButtonElement | null>(null)
 </script>
 
@@ -45,7 +47,7 @@
         <Artwork art={t.art} size="52px" radius="6px" shadow={false} />
       </button>
       <div class="meta">
-        <button class="title ellipsis" disabled={t.id <= 0} onclick={() => nav.go({ name: 'album', key: albumKey(t) })}>{live && icy ? icy : t.title}</button>
+        <button class="title ellipsis" disabled={!album} onclick={() => album && nav.go(album)}>{live && icy ? icy : t.title}</button>
         <div class="sub ellipsis">{live ? (icy ? t.title : tx('Live stream')) : t.artist}</div>
       </div>
       {#if loved !== null}
@@ -77,7 +79,7 @@
 
   <div class="right">
     {#if t}
-      <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={signal.verdict.bitPerfect ? tx('Signal path: bit-perfect') : tx('Signal path')} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{q?.badge ?? (t.codec || tx('Info'))}</button>
+      <button bind:this={badge} class="badge sig" class:pure={signal.verdict.bitPerfect} aria-label={`${badgeText}. ${signal.verdict.bitPerfect ? tx('Signal path: bit-perfect') : tx('Signal path')}`} aria-expanded={signalOpen} title={q?.detail} onclick={() => (signalOpen = !signalOpen)}>{badgeText}</button>
     {/if}
     {#if hasVideo(t)}
       <button class="icon-btn press vid" class:on={videoShowing(t)} aria-label={videoShowing(t) ? tx('Hide video') : tx('Show video')} aria-pressed={videoShowing(t)} title={withKeys('Video', 'Ctrl+Shift+V')} onclick={() => toggleVideo()}><Icon name="FilmStrip" size={18} /></button>
