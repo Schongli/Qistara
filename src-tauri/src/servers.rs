@@ -196,6 +196,9 @@ pub fn plain(e: reqwest::Error) -> String {
         }
         why = w.source();
     }
+    if e.is_connect() {
+        return "The server isn't answering. Is it on, and are its address and port right?".into();
+    }
     format!("Can't reach the server: {}", e.without_url())
 }
 

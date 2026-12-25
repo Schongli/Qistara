@@ -1250,5 +1250,6 @@ const id: Record<string, string> = {
   'Unknown Artist': 'Artis Tidak Diketahui',
   'Unknown Genre': 'Genre Tidak Diketahui',
   'music.example.com · 192.168.1.5:4533': 'musik.contoh.id · 192.168.1.5:4533',
+  "The server isn't answering. Is it on, and are its address and port right?": 'Server tidak menjawab. Apakah menyala, dan apakah alamat serta portnya benar?',
 }
 export default id

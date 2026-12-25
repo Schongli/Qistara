@@ -537,7 +537,7 @@ busy.
 
 **"YouTube needs a JavaScript runtime."** Choose **Get Deno** in Downloads › Tools, or install Node.js 20 or newer.
 
-**"There's no Navidrome, Subsonic or Jellyfin server at that address."** Open the same address in a browser on this computer:
+**"The server isn't answering", or "There's no Navidrome, Subsonic or Jellyfin server at that address."** Open the same address in a browser on this computer:
 if its page doesn't come up there either, check the port and that you're on the same network or VPN. Behind a reverse
 proxy, include the path (`https://example.com/navidrome`).
 

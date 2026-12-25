@@ -302,10 +302,16 @@ mod tests {
 
     #[test]
     fn errors_never_show_the_sign_in() {
+        let ask = |port: u16| tauri::async_runtime::block_on(get(&login(format!("http://127.0.0.1:{port}")), "ping", &[])).unwrap_err();
+        // one that hangs up on every request
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        std::thread::spawn(move || l.incoming().flatten().for_each(|mut s| drop(std::io::Read::read(&mut s, &mut [0; 1024]))));
+        let e = ask(port);
+        assert!(e.starts_with("Can't reach the server") && !e.contains("someone") && !e.contains("t="), "{e}");
         // a port nothing listens on
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let e = tauri::async_runtime::block_on(get(&login(format!("http://127.0.0.1:{port}")), "ping", &[])).unwrap_err();
-        assert!(e.starts_with("Can't reach the server") && !e.contains("someone") && !e.contains("t="), "{e}");
+        assert!(ask(port).starts_with("The server isn't answering."));
     }
 
     #[test]
