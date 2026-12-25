@@ -3,7 +3,7 @@
 // Developer Program: the developer token is an ES256 JWT signed here with it. You sign in to your Apple ID in
 // your browser, on a loopback page that runs Apple's MusicKit JS and hands the Music User Token back.
 // Key and token stay in Credential Manager; requests go to fixed api.music.apple.com library paths.
-use crate::spotify::{random, Playlist, Playlists, Track};
+use crate::spotify::{random, Attempts, Playlist, Playlists, Track};
 use base64::{engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -169,10 +169,12 @@ pub fn valid_user_token(t: &str) -> bool {
     (20..=4096).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_graphic())
 }
 
-fn serve(listener: &TcpListener, port: u16, dev: &str, state: &str) -> Result<String, String> {
+static ATTEMPTS: Attempts = Attempts::new();
+
+fn serve(listener: &TcpListener, port: u16, dev: &str, state: &str, current: impl Fn() -> bool) -> Result<String, String> {
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let end = Instant::now() + Duration::from_secs(600);
-    while Instant::now() < end {
+    while Instant::now() < end && current() {
         match listener.accept() {
             Ok((mut s, _)) => {
                 let (head, body) = read_request(&mut s);
@@ -204,9 +206,12 @@ pub fn apple_begin(app: AppHandle) -> Result<(), String> {
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let state = random(16)?;
     app.opener().open_url(format!("http://127.0.0.1:{port}/"), None::<&str>).map_err(|e| e.to_string())?;
+    let mine = ATTEMPTS.begin();
     std::thread::spawn(move || {
-        let done = serve(&listener, port, &dev, &state).and_then(|t| crate::keys::store(SERVICE, &Creds { user_token: Some(t), ..c }));
-        let _ = app.emit("apple-changed", done.err());
+        let done = serve(&listener, port, &dev, &state, || ATTEMPTS.current(mine)).and_then(|t| crate::keys::store(SERVICE, &Creds { user_token: Some(t), ..c }));
+        if ATTEMPTS.current(mine) {
+            let _ = app.emit("apple-changed", done.err());
+        }
     });
     Ok(())
 }

@@ -1236,5 +1236,9 @@ const id: Record<string, string> = {
   'Choose a .{0} file.': 'Pilih file .{0}.',
   'This file is too large.': 'File ini terlalu besar.',
   'Last.fm now wants the owner of an API key to have Last.fm Pro. ListenBrainz, below, does the same for free.': 'Last.fm sekarang mengharuskan pemilik API key punya Last.fm Pro. ListenBrainz, di bawah, melakukan hal yang sama secara gratis.',
+  'Open the Browser Again': 'Buka Browser Lagi',
+  'Skipped {0} that isn’t music.': '{0} yang bukan musik dilewati.',
+  'Skip what isn’t music': 'Lewati yang bukan musik',
+  'Jumps over talking, sketches and sponsors in music videos, using data from SponsorBlock (sponsor.ajay.app). It’s asked for a group of about 90 videos at a time, so it doesn’t learn which one you play.': 'Melompati obrolan, sketsa, dan sponsor di video musik, memakai data SponsorBlock (sponsor.ajay.app). Qistara meminta data untuk sekitar 90 video sekaligus, jadi layanan itu tidak tahu mana yang kamu putar.',
 }
 export default id

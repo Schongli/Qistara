@@ -549,6 +549,7 @@
       <h2 class="t-h2">{tx('Streaming')}</h2>
       <p class="t-sub">{tx('YouTube and YT Music play from Qistara’s own streaming engine: it asks YouTube for a song or video directly and fetches the next songs ahead, so they start at once. What it can’t open plays through yt-dlp instead.')}</p>
       <div class="group">
+        <Toggle bind:checked={settings.skipTalk} label={tx('Skip what isn’t music')} hint={tx('Jumps over talking, sketches and sponsors in music videos, using data from SponsorBlock (sponsor.ajay.app). It’s asked for a group of about 90 videos at a time, so it doesn’t learn which one you play.')} />
         <div class="line">
           <span class="txt"><span>{tx('Test streaming')}</span><span class="hint" aria-live="polite">{testing ? tx('Testing…') : streamTest || tx('Times how long a song takes to be found and to start sounding, and checks seeking in it')}</span></span>
           <button class="btn press" onclick={testStreaming} disabled={testing}>{tx('Test')}</button>

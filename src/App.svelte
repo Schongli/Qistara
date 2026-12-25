@@ -73,6 +73,7 @@
   import './lib/notch.svelte'
   import './lib/touch'
   import './lib/session.svelte'
+  import './lib/skip.svelte'
   import './lib/update.svelte'
   import { takeOpened } from './lib/desktop.svelte'
   import { capture, restore } from './lib/scrollmemo'

@@ -192,7 +192,7 @@
         {:else if spotify.configured}
           <p class="t-sub">{tx('Approve Qistara in the browser window that opens. It never sees your Spotify password.')}</p>
           <div class="actions">
-            <button class="btn primary press" onclick={connectSpotify} disabled={spotify.waiting}>{spotify.waiting ? tx('Waiting for your browser…') : tx('Sign In to Spotify…')}</button>
+            <button class="btn primary press" onclick={connectSpotify}>{spotify.waiting ? tx('Open the Browser Again') : tx('Sign In to Spotify…')}</button>
             <button class="btn press" onclick={() => disconnect(true)}>{tx('Use a Different Client ID')}</button>
           </div>
         {:else}
@@ -207,7 +207,8 @@
             <button class="btn press" onclick={() => setClient(clientId.trim())} disabled={!clientId.trim()}>{tx('Save')}</button>
           </div>
         {/if}
-        {#if spotify.error}<p class="err">{spotify.error}</p>{/if}
+        {#if spotify.waiting}<p class="t-sub" role="status">{tx('Waiting for your browser…')}</p>{/if}
+        {#if spotify.error}<p class="err" role="alert">{spotify.error}</p>{/if}
       </div>
 {/snippet}
 {#snippet appleSteps()}
@@ -220,7 +221,7 @@
         {:else if apple.s.configured}
           <p class="t-sub">{tx('A page opens in your browser: click Sign In there and approve with your Apple ID. Qistara never sees your password.')}</p>
           <div class="actions">
-            <button class="btn primary press" onclick={apple.connect} disabled={apple.s.waiting}>{apple.s.waiting ? tx('Waiting for your browser…') : tx('Sign In to Apple Music…')}</button>
+            <button class="btn primary press" onclick={apple.connect}>{apple.s.waiting ? tx('Open the Browser Again') : tx('Sign In to Apple Music…')}</button>
             <button class="btn press" onclick={() => apple.disconnect(true)}>{tx('Use a Different Key')}</button>
           </div>
         {:else}
@@ -235,7 +236,8 @@
             <button class="btn press" onclick={pickKey} disabled={!teamId.trim() || !keyId.trim()}>{tx('Choose .p8 Key…')}</button>
           </div>
         {/if}
-        {#if apple.s.error}<p class="err">{apple.s.error}</p>{/if}
+        {#if apple.s.waiting}<p class="t-sub" role="status">{tx('Waiting for your browser…')}</p>{/if}
+        {#if apple.s.error}<p class="err" role="alert">{apple.s.error}</p>{/if}
       </div>
 {/snippet}
 {#snippet tidalSteps()}
@@ -248,7 +250,7 @@
         {:else if tidal.s.configured}
           <p class="t-sub">{tx('Approve Qistara in the browser window that opens. It never sees your Tidal password.')}</p>
           <div class="actions">
-            <button class="btn primary press" onclick={tidal.connect} disabled={tidal.s.waiting}>{tidal.s.waiting ? tx('Waiting for your browser…') : tx('Sign In to Tidal…')}</button>
+            <button class="btn primary press" onclick={tidal.connect}>{tidal.s.waiting ? tx('Open the Browser Again') : tx('Sign In to Tidal…')}</button>
             <button class="btn press" onclick={() => tidal.disconnect(true)}>{tx('Use a Different Client ID')}</button>
           </div>
         {:else}
@@ -263,7 +265,8 @@
             <button class="btn press" onclick={() => tidal.setup({ clientId: tidalClient.trim() })} disabled={!tidalClient.trim()}>{tx('Save')}</button>
           </div>
         {/if}
-        {#if tidal.s.error}<p class="err">{tidal.s.error}</p>{/if}
+        {#if tidal.s.waiting}<p class="t-sub" role="status">{tx('Waiting for your browser…')}</p>{/if}
+        {#if tidal.s.error}<p class="err" role="alert">{tidal.s.error}</p>{/if}
       </div>
 {/snippet}
 

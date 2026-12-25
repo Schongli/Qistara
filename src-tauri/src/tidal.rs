@@ -2,7 +2,7 @@
 // favourite tracks for import, matched to your own files. Tidal's API allows third-party apps no full-length
 // playback, so nothing plays from Tidal here. The refresh token lives in Credential Manager, the access
 // token in memory; requests go to fixed openapi.tidal.com paths and ids are checked first.
-use crate::spotify::{challenge, random, wait_for_code, Playlist, Playlists, Track};
+use crate::spotify::{challenge, random, wait_for_code, Attempts, Playlist, Playlists, Track};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -230,16 +230,28 @@ async fn finish(app: &AppHandle, mut c: Creds, code: &str, verifier: &str) -> Re
     store(&c)
 }
 
-#[tauri::command]
+static ATTEMPTS: Attempts = Attempts::new();
+
+#[tauri::command(async)]
 pub fn tidal_begin(app: AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let c = load().filter(|c| !c.client_id.is_empty()).ok_or("Add your Client ID first.")?;
-    let listener = TcpListener::bind(("127.0.0.1", PORT)).map_err(|_| format!("Port {PORT} is in use by another program; close it and try again."))?;
+    // an attempt before this one lets go of the port within a moment
+    let mine = ATTEMPTS.begin();
+    let bind = || TcpListener::bind(("127.0.0.1", PORT));
+    let listener = bind()
+        .or_else(|_| {
+            std::thread::sleep(Duration::from_millis(400));
+            bind()
+        })
+        .map_err(|_| format!("Port {PORT} is in use by another program; close it and try again."))?;
     let (verifier, state) = (random(64)?, random(16)?);
     app.opener().open_url(authorize_url(&c.client_id, &challenge(&verifier), &state), None::<&str>).map_err(|e| e.to_string())?;
     std::thread::spawn(move || {
-        let done = wait_for_code(&listener, &state, Duration::from_secs(300), "Tidal").and_then(|code| tauri::async_runtime::block_on(finish(&app, c, &code, &verifier)));
-        let _ = app.emit("tidal-changed", done.err());
+        let done = wait_for_code(&listener, &state, Duration::from_secs(300), "Tidal", || ATTEMPTS.current(mine)).and_then(|code| tauri::async_runtime::block_on(finish(&app, c, &code, &verifier)));
+        if ATTEMPTS.current(mine) {
+            let _ = app.emit("tidal-changed", done.err());
+        }
     });
     Ok(())
 }

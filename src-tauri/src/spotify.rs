@@ -90,11 +90,28 @@ pub fn parse_callback(request: &str, state: &str, name: &str) -> Result<String, 
 const PAGE: &str = "<!doctype html><meta charset=utf-8><title>Qistara</title>\
 <body style=\"font:16px system-ui;display:grid;place-items:center;height:90vh;margin:0\"><p>";
 
-/// Waits for the browser to come back to our loopback port; other requests (favicon, preconnects) are ignored.
-pub fn wait_for_code(listener: &TcpListener, state: &str, limit: Duration, name: &str) -> Result<String, String> {
+/// Which attempt to sign in counts: pressing Sign In again (the browser tab was closed) ends the wait of the one before.
+#[derive(Default)]
+pub struct Attempts(std::sync::atomic::AtomicU64);
+impl Attempts {
+    pub const fn new() -> Self {
+        Self(std::sync::atomic::AtomicU64::new(0))
+    }
+    pub fn begin(&self) -> u64 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+    pub fn current(&self, mine: u64) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == mine
+    }
+}
+static ATTEMPTS: Attempts = Attempts::new();
+
+/// Waits for the browser to come back to our loopback port; other requests (favicon, preconnects) are ignored. It gives
+/// up once `current` says a newer attempt has begun.
+pub fn wait_for_code(listener: &TcpListener, state: &str, limit: Duration, name: &str, current: impl Fn() -> bool) -> Result<String, String> {
     listener.set_nonblocking(true).map_err(err)?;
     let end = Instant::now() + limit;
-    while Instant::now() < end {
+    while Instant::now() < end && current() {
         match listener.accept() {
             Ok((mut s, _)) => {
                 let _ = s.set_nonblocking(false);
@@ -272,10 +289,13 @@ pub fn spotify_begin(app: AppHandle) -> Result<(), String> {
     let verifier = random(64)?;
     let state = random(16)?;
     app.opener().open_url(authorize_url(&c.client_id, port, &challenge(&verifier), &state), None::<&str>).map_err(err)?;
+    let mine = ATTEMPTS.begin();
     std::thread::spawn(move || {
-        let done = wait_for_code(&listener, &state, Duration::from_secs(300), "Spotify")
+        let done = wait_for_code(&listener, &state, Duration::from_secs(300), "Spotify", || ATTEMPTS.current(mine))
             .and_then(|code| tauri::async_runtime::block_on(finish(&app, c, &code, port, &verifier)));
-        let _ = app.emit("spotify-changed", done.err());
+        if ATTEMPTS.current(mine) {
+            let _ = app.emit("spotify-changed", done.err());
+        }
     });
     Ok(())
 }

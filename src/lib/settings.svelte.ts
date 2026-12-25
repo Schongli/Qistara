@@ -42,6 +42,8 @@ const defaults = {
   // new downloads join the library
   downloadFolder: '', downloadKind: 'audio' as 'audio' | 'video', downloadVideo: '1080' as VideoQ, downloadAudio: 'original' as AudioQ,
   downloadToLibrary: true,
+  // skip what isn't the song in YouTube's music videos, as SponsorBlock marks it (skip.svelte.ts); it asks that service
+  skipTalk: false,
   // Settings › General: closing the window leaves Qistara playing in the tray (desktop.svelte.ts)
   closeToTray: false,
   // Settings › General › Updates: look for a new version once a day (update.svelte.ts)

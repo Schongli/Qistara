@@ -9,11 +9,18 @@
 
   // row: one line that scrolls sideways (Home)
   let { albums, title = '', showArtist = true, row = false }: { albums: Album[]; title?: string; showArtist?: boolean; row?: boolean } = $props()
+  // thousands of tiles take half a second to make: the first screens come at once, the rest right after, a few at a time
+  let made = $state(120)
+  $effect(() => {
+    if (made >= albums.length) return
+    const t = setTimeout(() => (made += 240), 16)
+    return () => clearTimeout(t)
+  })
 </script>
 
 {#if title}<h1 class="t-title">{title}</h1>{/if}
 <div class="grid" class:row data-scroll={row || undefined} role="list">
-  {#each albums as a (a.key)}
+  {#each albums.slice(0, made) as a (a.key)}
     <div class="tile" data-key={a.key} oncontextmenu={(e) => openMenu(e, trackMenu(a.tracks, { album: a }))} role="listitem">
       <div class="cover">
         <button class="open press" aria-label={tx('Open {0}', a.title)} onclick={() => nav.go({ name: 'album', key: a.key })}>
